@@ -26,7 +26,15 @@
 2. 每完成一个小功能就提交,提交说明写清楚做了什么。
 3. 推送前必须先执行 `git pull --rebase origin main`;出现冲突,**停下来告诉用户**,不要强行覆盖。
 4. 禁止 `git push --force`、`git reset --hard`、`git clean -fd`、删除他人文件。
-5. 提交前必须通过:`./tools/run.sh --test tests/*.test.ts` 和 `./tools/run.sh tools/check-levels.ts`。
+5. 提交前必须通过这四条(缺一不可):
+   ```sh
+   ./tools/run.sh --test tests/*.test.ts
+   ./tools/run.sh --test tests/cat/*.test.ts
+   ./tools/run.sh tools/check-levels.ts
+   ./tools/run.sh tools/audit-levels.ts
+   ```
+   注意:`tests/*.test.ts` 这个通配符**扫不到 `tests/cat/`**,猫咪测试必须单独跑一条,
+   否则改坏了也显示全绿。`tools/audit-levels.ts` 是关卡体检,发布前必跑。
 6. **收工必须提交**。所有窗口共用同一个工作目录,任何人留下的未提交改动都会让**别人**的 `git pull --rebase` 直接失败(`error: please commit or stash them`)。离开前把手上改动 commit 掉,哪怕说明写"WIP";不要带着未提交状态过夜。
 7. **绝不动别人的未提交改动**。工作区里不是自己负责的文件(见上面的归属表)处于 `M` / `D` / `??` 状态时,禁止 `git stash`、`git pull --rebase --autostash`、`git checkout -- <文件>`、`git restore`、`git clean`,也不要顺手替别人提交。发现挡路,就在汇报里说明并告诉用户,由对方窗口处理。
 8. **pull 失败先看是不是真的落后**。`git pull --rebase` 报错时按这个顺序查:

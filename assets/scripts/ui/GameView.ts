@@ -34,6 +34,8 @@ export class GameView extends Component {
   private state: GameState | null = null;
   /** 每次刷新都会清空重建的画面容器 */
   private content: Node | null = null;
+  /** 短暂显示的提示文字(操作被拒绝时用),空字符串表示不显示 */
+  private hint = '';
 
   start() {
     // 手机竖屏:按宽度适配
@@ -53,20 +55,40 @@ export class GameView extends Component {
   private startLevel(index: number) {
     this.levelIndex = index;
     this.state = new GameState(this.levels[index]);
+    this.hint = '';
+    this.unscheduleAllCallbacks();
     this.refresh();
+  }
+
+  /** 显示一条短提示,1.8 秒后自动消失 */
+  private flashHint(text: string) {
+    this.hint = text;
+    this.unscheduleAllCallbacks();
+    this.scheduleOnce(() => {
+      this.hint = '';
+      this.refresh();
+    }, 1.8);
   }
 
   // ===================== 点击处理 =====================
 
   private onTapItem(i: number) {
     if (!this.state) return;
-    this.state.tapItem(i);
+    const r = this.state.tapItem(i);
+    // 操作被拒绝时必须给玩家解释,否则就是"点了没反应",玩家会以为游戏坏了
+    if (!r.ok && r.reason === 'slot-full') {
+      const name = ITEM_NAME[this.state.items[i].type] || '这件';
+      this.flashHint('「' + name + '」暂时没地方放,暂存槽也满了');
+    }
     this.refresh();
   }
 
   private onTapSlot(s: number) {
     if (!this.state) return;
-    this.state.tapSlot(s);
+    const r = this.state.tapSlot(s);
+    if (!r.ok && r.reason === 'no-bin') {
+      this.flashHint('要等对应的箱子出现,才能放进去');
+    }
     this.refresh();
   }
 
@@ -85,6 +107,7 @@ export class GameView extends Component {
     this.drawBins(root, state);
     this.drawBoard(root, state);
     this.drawSlots(root, state);
+    if (this.hint) this.drawHint(root);
 
     if (state.status === 'won') this.drawResult(root, true, state);
     else if (state.status === 'lost') this.drawResult(root, false, state);
@@ -222,6 +245,17 @@ export class GameView extends Component {
         n.on(Node.EventType.TOUCH_END, () => this.onTapSlot(s));
       }
     }
+  }
+
+  /** 底部提示条:告诉玩家刚才那一下为什么没成。放在最下方,不挡任何可点区域 */
+  private drawHint(root: Node) {
+    const HINT_Y = -580;
+    const n = this.makeNode('hint', root, 0, HINT_Y, 640, 46);
+    const g = n.addComponent(Graphics);
+    g.fillColor = new Color(70, 55, 40, 225);
+    g.roundRect(-320, -23, 640, 46, 23);
+    g.fill();
+    this.makeLabel(n, this.hint, 0, 0, 20, COLOR.cream);
   }
 
   /** 胜利 / 失败弹窗 */

@@ -60,3 +60,36 @@ git pull --rebase origin main
 
 按协作规则,M 不改 `assets/`、`tests/`、`tools/`,请在本文件末尾追加"验收结论 + 具体不合格项",
 由用户转给窗口 A 修。修完后 A 会重跑上面四条命令再请 M 复核。
+
+---
+
+## M 验收结论
+
+**通过。** 以下是 M 在本机(拉取 origin/main 后)实跑的真实输出,不是转述 A 的数字。
+
+| 步骤 | 真实结果 |
+|---|---|
+| 1 `check-levels.ts` | 10/10 全部 ✔,末行「全部 10 个关卡合格」 |
+| 2 `tests/*.test.ts` | `tests 42 / pass 42 / fail 0`,`duration_ms 2366` |
+| 3 `audit-levels.ts` | 10 关全 ✔,末行「体检通过:全部 10 关」;第 8~10 关「猫咪捣乱安全:1/2/3 次捣乱后仍然可解」「暂存槽有余量:最少 3/4/4 格」 |
+| 4 `level-stats.ts` | 第 8~10 关 = 30/36/42 件,最大堆叠 2/3/3,最少暂存槽 3/4/4,路线步数 39/47/53 |
+
+与请求文件里列的数字**逐项一致**。
+
+### 边界核对(逐条查了 `git show`)
+
+1. ✅ 文件归属合规。`8266bf1` 只动了 `levels/level_08~10.json`、`logic/Types.ts`、`logic/LevelValidator.ts`、`tests/levels.test.ts`、`tools/level-stats.ts`、新增 `tools/audit-levels.ts`、`docs/status/A.md`、`CHANGELOG.md`(追加)、`docs/requests/A-to-C-…`。**没有**动 `ui/`、`level/`、`logic/cat/`、`tests/cat/`。
+2. ✅ 前 7 关未改动。提交区间内 `level_01~07.json` 无任何记录。
+3. ✅ 猫咪只开数据、界面未接线 —— 作为中间状态**可接受**。但记一条风险:第 8~10 关 `cat.enabled=true`,C 一旦接线,这三关会**立即**出现猫。C 接线并真机试玩之前,不要在第 8~10 关下"难度已定"的结论。
+4. ✅ 关键物品无界面表现,请求已转 C,已知。
+5. ✅ 件数口径变化(28/30/30 → 30/36/42)确认为用户新规格,`tests/levels.test.ts` 设计表已同步。
+6. ✅ 难度为求解器推算、无真人数据,已列入 `docs/status/A.md` 风险。
+
+### M 另外跑的两项(不在 A 的清单里)
+
+- `tests/cat/*.test.ts`:**29 项通过,0 失败**。(提醒:`tests/*.test.ts` 这个通配符**扫不到 `tests/cat/`**,所以上面第 2 步的 42 项**不含**猫咪测试;真实总数是 42 + 29 = 71 项。)
+- 工作区状态:拉取后 `git status -sb` 干净,本地与 `origin/main` 齐平。
+
+### 遗留(不阻塞验收)
+
+第 10 关 42 件、暂存槽 5 格而最优玩法要占 4 格,只剩 1 格余量,真人失败率可能偏高。等 C 跑通界面、用户实玩后凭手感再调,不在本轮返工。

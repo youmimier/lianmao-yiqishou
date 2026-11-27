@@ -1,10 +1,12 @@
 # 窗口 B:猫咪系统(纯逻辑)进度
 
-最后更新:2025-11-27(阶段三,第一次交付)
+最后更新:2025-11-27(阶段三,第二次提交:接到真实 GameState + 性能修复)
 
 ## 已完成
 
 猫咪逻辑全部用**纯 TypeScript** 实现,`assets/scripts/logic/cat/` 下没有 `import 'cc'`、没有 enum、类型都用 `import type`,Node 可以直接跑测试。
+
+**已经用真实 `GameState` 跑通**(A 已按 `docs/requests/B-to-A-relocate-item.md` 实现 `relocateItem`),测试替身 `tests/cat/FakeCatHost.ts` 已删除,测试走的就是正式代码路径。
 
 ### 1. 状态机(`logic/cat/CatSystem.ts`)
 
@@ -14,18 +16,16 @@ IDLE 待机 ──倒计时 20~30s──> WALK 走向目标 ──walkSeconds─
 ```
 
 - **时间完全外部传入**:只有 `update(dt)` 推进,不用 `setTimeout`、不用真实时钟,可以暂停、可以精确测试。
-- 一次 `update` 传很大的 dt(切后台回来)会按状态顺序把时间追平,不会丢状态。
-- `update(0)`、负数、NaN 直接忽略。
+- 一次 `update` 传很大的 dt(切后台回来)会按状态顺序把时间追平;`update(0)`、负数、NaN 直接忽略。
 - 状态变化都记成事件(`drainEvents()` 取走),界面窗口 C 按事件播动画即可。
 - 默认时长:走动 0.9s、抬爪预警 1.6s、扒拉 0.5s、逃跑 0.9s(都可传入覆盖)。
 - 也就是说**从判定到真正挪动物品至少 2.5 秒**,预警足够长。
 
 ### 2. 判定节奏与次数
 
-- 间隔取 `level.cat.intervalMin ~ intervalMax`(关卡配置,现在是 20~30 秒),每次判定重新抽。
+- 间隔取 `level.cat.intervalMin ~ intervalMax`(现在是 20~30 秒),每次判定重新抽。
 - 每关最多 `level.cat.maxMischief`(3 次);次数记在 `GameState.mischiefCount` 上(读档也不会超)。
-- 次数用完后猫咪自己离场(`isGone` 为真),不再判定。
-- `enabled=false` 或 `maxMischief=0` 的关卡完全不动。
+- 次数用完后猫咪自己离场(`isGone`),不再判定;`enabled=false` 或 `maxMischief=0` 的关卡完全不动。
 - 游戏胜负已分:猫咪立刻停止,进行中的捣乱取消。
 
 ### 3. 预警与驱赶
@@ -36,88 +36,104 @@ IDLE 待机 ──倒计时 20~30s──> WALK 走向目标 ──walkSeconds─
 
 ### 4. 安全检查(`logic/cat/CatSafety.ts`)
 
-选目标 + 选落点,四条硬规则,任何一条不满足就取消这次捣乱(不计数):
+选目标 + 选落点。三条硬规则:
 
 | 规则 | 实现 |
 |---|---|
 | 只能扒拉场上、没被压住的物品 | `host.isTappable(i)`,暂存槽里和已入箱的都被排除 |
-| 每次只影响一件物品 | 一次只 `relocateItem` 一件 |
-| 物品总数/去向不变 | 预判前后比 `itemStatus` 串,一件不差才放行 |
-| 扒拉后不能死局 | 在**复制出来的状态**上先试,再 `solveState()` 校验;`unsolvable` 和 `unknown`(搜索超限)都当不安全 |
+| 每次只影响一件物品、物品总数与去向不变 | 一次只 `relocateItem` 一件;慢路还会在克隆上比对 `itemStatus` 串 |
+| 扒拉后不能死局 | 见下面的"快路 / 慢路" |
+
+**快路(默认,不跑求解器)**:落点既不压住别人、也不被别人压住,也就是**一件遮挡关系都没改变**。
+这种搬家之后场上能点的物品只多不少,局面只会更宽松,可以证明不会造成死局,所以不需要求解器。
+
+**慢路(兜底,跑求解器)**:实在找不到空位(密集关卡的极端情况),才允许改变遮挡的落点,
+这时用 `solveState()` 预判"搬完以后还能通关",`unsolvable` 和 `unknown`(搜索超限)一律当不安全,放弃本次捣乱。
 
 - 落点随机(外部注入 rng),要求整件物品在房间内、离原位 ≥ 60px。
-- 执行前**再校验一次**:预警 2.5 秒里玩家可能已经把目标物品收走了,那就取消(`reason: 'unsafe'`)。
-- 找不到安全目标/落点时这次不捣乱,排下一次(`reason: 'no-candidate'`)。
+- 执行前**按同样的方式重新校验一次**:2.5 秒预警里玩家可能已经把目标物品收走了 → 取消(`reason: 'unsafe'`)。
+- 找不到安全目标/落点:这次不捣乱,排下一次(`reason: 'no-candidate'`)。
+
+> 为什么加"快路":一开始每个候选落点都跑求解器,实测在 30 件物品的关卡上一次判定要 **878ms**(会明显卡帧)。
+> 改成"先找空位(纯几何、可证明安全),找不到才跑求解器"之后,10 个关卡的最慢一帧降到 **3.7ms**。
 
 ### 5. 依赖外部注入
 
 - `rng: () => number`:随机数全部外部给,同一 seed 完全可复现,测试可断言每一条时间线。
-- `canStillWin: (host) => boolean`:可解性预判。正式接 `Solver`,`unknown` 一律当不安全。
+- `canStillWin: (host) => boolean`:可解性预判,**只允许读、不许改传入的状态**;`unknown` 必须返回 false。
+  生产环境写法 `(h) => solveState(h as GameState).verdict === 'solvable'`。
 
 ## 新增/修改的文件
 
 ```
 新增  assets/scripts/logic/cat/CatTypes.ts      类型、CatHost 端口、时间参数、事件
-新增  assets/scripts/logic/cat/CatSafety.ts     目标选择、落点采样、安全检查
+新增  assets/scripts/logic/cat/CatSafety.ts     目标选择、落点采样、快路/慢路安全检查
 新增  assets/scripts/logic/cat/CatSystem.ts     状态机 + 捣乱执行
-新增  tests/cat/FakeCatHost.ts                  测试替身(GameState 还没有 relocateItem)
 新增  tests/cat/catHelpers.ts                   测试用的组装/推进/统计工具
 新增  tests/cat/statemachine.test.ts            状态机与节奏 15 项
-新增  tests/cat/mischief.test.ts                捣乱与安全检查 10 项
-新增  docs/requests/B-to-A-relocate-item.md     给 A 的接口请求
+新增  tests/cat/mischief.test.ts                捣乱与安全检查 13 项
+新增  docs/requests/B-to-A-relocate-item.md     给 A 的接口请求(A 已完成)
 新增  docs/status/B.md                          本文件
 追加  CHANGELOG.md / BUG_LOG.md
+删除  tests/cat/FakeCatHost.ts                  GameState 有了 relocateItem,测试替身正式退休
 ```
 
-没有改 `logic/` 下 A 的任何文件,没有改 `tests/` 下 A 的测试(只是 import 了 `tests/helpers.ts` 里的 `makeLevel/makeItem/makeRng`)。
+没有改 `logic/` 下 A 的任何文件,没有改 `tests/` 下 A 的测试(只 import 了 `tests/helpers.ts` 里的 `makeLevel/makeItem/makeRng`)。
 
 ## 测试结果(真实输出)
 
 ```
 $ ./tools/run.sh --test tests/*.test.ts tests/cat/*.test.ts
-ℹ tests 48
-ℹ pass 48
+ℹ tests 66
+ℹ pass 66
 ℹ fail 0
-ℹ duration_ms 3589.115032
+ℹ duration_ms 1528.868154
+
+$ ./tools/run.sh tools/check-levels.ts
+全部 10 个关卡合格
 ```
 
-其中猫咪部分 25 项,包括:
+猫咪部分 28 项,包括:
 
-- 状态顺序 `IDLE → WALK → PREPARE_MISCHIEF → MISCHIEF → RUN_AWAY → IDLE`
-- 20 秒前不判定、判定间隔落在 20~30 秒、两次判定至少隔 20 秒
-- 预警期间物品不动;预警中点猫可驱赶(WALK 和 PREPARE 两段都测了)
-- 扒拉开始后点猫无效
+- 状态顺序 `IDLE → WALK → PREPARE_MISCHIEF → MISCHIEF → RUN_AWAY → IDLE`、判定间隔 20~30 秒、两次判定至少隔 20 秒
+- 预警期间物品不动(WALK / PREPARE 两段都能点猫驱赶)、扒拉开始后点猫无效、待机点猫不重置倒计时
 - **捣乱后物品总数不变、每件物品去向不变,只有一件换了位置**
 - **捣乱后仍可解**(单项 + 随机关卡 15 个、共 45 次捣乱,每次之后都跑求解器)
-- 构造了一个"把 A 拖到 H 下面就会被压死、场上再无有效操作"的关卡,验证这种落点会被拒绝、换空地就放行
-- 被压住的物品、暂存槽里的物品都不能被扒
-- 预判函数恒为 false(模拟搜索超限)时,猫一次都不捣乱
-- 预警期间目标被玩家收走 → 执行时取消
-- 每关最多 3 次、用完后离场;关卡没开猫 / maxMischief=0 时不动
+- 构造"把 A 拖到 H 下面就会被压死、场上再无有效操作"的关卡,验证这种落点被拒绝、换空地放行
+- 快路:空地落点不改变任何遮挡关系,搬完可点的物品只多不少
+- 慢路:用 600×600 地毯盖住房间造出"没有空位"的局面,验证走求解器、且仍可解;预判说不可解时一步不动
+- 被压住的物品、暂存槽里的物品都不能被扒;每关最多 3 次、用完后离场;关卡没开猫 / maxMischief=0 时不动
 - 游戏结束后猫不再行动;一次大 dt 与多步推进结果一致
 
-```
-$ ./tools/run.sh tools/check-levels.ts
-✔ level_01.json:8 件物品,3 只箱子 可通关(最短找到 8 步,搜索 8 个状态)
-✔ level_02.json:12 件物品,4 只箱子 可通关(最短找到 12 步,搜索 12 个状态)
-全部 2 个关卡合格
-```
+**真实 10 个关卡的冒烟测试**(把 cat 打开跑一遍,临时脚本,不入库):
 
-另外用真实关卡 JSON(把 cat 打开)跑过 smoke test:两关各捣乱 3 次,结束后都仍可解;**单帧最慢 4.2ms**(level_01,那一帧要试若干候选落点,每个跑一次求解器),其余帧 <0.1ms。手机上 20~30 秒才出现一次,可以先接受;如果觉得卡,把 `planAttempts` 从 12 调小即可。
+```
+level_01 捣乱3/3 单帧最慢0.8ms 仍可解=solvable
+level_02 …3/3 …2.4ms…   level_03 …3/3 …0.3ms…
+level_04 …3/3 …3.7ms…   level_05 …3/3 …0.1ms…
+level_06 …3/3 …0.0ms…   level_07 …3/3 …0.1ms…
+level_08 …3/3 …0.1ms…   level_09 …3/3 …0.1ms…
+level_10 …3/3 …0.1ms…
+全部关卡单帧最慢 3.7ms
+```
 
 ## 需要别人配合
 
-1. **A**:`GameState` 加 `relocateItem(index, x, y)`,见 `docs/requests/B-to-A-relocate-item.md`。在 A 完成前,猫咪只在测试里跑(用 `tests/cat/FakeCatHost.ts` 替身),**尚未接进正式代码**,界面还看不到猫。
-2. **A / 你**:`COLLAB.md` 第 26 行的提交前检查是 `./tools/run.sh --test tests/*.test.ts`,**不包含 `tests/cat/`**。建议改成 `tests/*.test.ts tests/cat/*.test.ts`,否则以后合并时猫咪测试不会被执行。这属于协作规则文件,我没擅自改。
-3. **C**:接界面时的用法写在 `CatSystem.ts` 文件头注释里,`update(dt)` + `tap()` + `drainEvents()` 三件事。
+1. **C**:接界面时用 `new CatSystem({ host: game, config: level.cat, rng, canStillWin })`,
+   每帧 `cat.update(dt)`,点猫 `cat.tap()`,`drainEvents()` 取事件播动画。细节见 `CatSystem.ts` 文件头注释。
+2. **C / A**:`rng` 建议用 `Math.random` 包一层;`canStillWin` 用 `(h) => solveState(h as GameState).verdict === 'solvable'`。
+   注意它会**同步**跑求解器,只有慢路(找不到空位)才会调用,正常情况下不花钱。
+3. **A**:`COLLAB.md` 第 26 行的提交前检查是 `./tools/run.sh --test tests/*.test.ts`,**不包含 `tests/cat/`**,
+   建议改成 `tests/*.test.ts tests/cat/*.test.ts`,否则猫咪测试不会被执行。这属于协作规则文件,我没擅自改。
 
 ## 待确认的设计问题(需要你拍板)
 
-1. **驱赶可以 100% 躲掉捣乱**:取消不计数、之后重新等 20~30 秒。如果玩家每次都盯着屏幕戳猫,本关可以做到 0 次捣乱 → 白拿三星。要不要"驱赶也消耗一次机会"或"驱赶后 5 秒内再来"?**我没有擅自改规则**,现在完全按锁定的设计实现。
-2. **现有两关所有物品都是 layer 0**:同层永远不会互相压住,所以现阶段猫咪捣乱只是"换个位置",不改变难度。等 A 做出有层级的关卡,安全检查才会真正起过滤作用(测试里已经用手工关卡验证过)。
-3. **`unknown` 一律当不安全**:复杂关卡搜索超限时猫会"变懒"。现在的关卡很小,不会出现;以后关卡变大可以考虑放宽。
+1. **驱赶可以 100% 躲掉捣乱**:取消不计数、之后重新等 20~30 秒。玩家一直戳猫就能做到本关 0 次捣乱 → 白拿三星。
+   要不要"驱赶也消耗一次机会"或"驱赶后 5 秒内再来"?**我没有擅自改规则**,现在完全按锁定的设计实现。
+2. **捣乱现在不改遮挡**(快路优先):搬家不会压住别人,所以对"难度"没有影响,主要是打乱玩家的手感和位置记忆。
+   如果希望猫真的能添乱,可以把 `CatTiming.fallbackAttempts` 调大(会更常走慢路),代价是判定那一帧要跑求解器。
 
 ## 下一步
 
-- 等 A 补 `relocateItem` → 删掉测试替身,改用真实 `GameState` 跑一遍(测试文件里换成 `host: game` 即可),再交给 C 接界面。
-- 你确认上面第 1 条设计问题后,如需调整我再改(改动只在 `CatSystem.tap()`/`reschedule()` 几行)。
+- 等 C 接界面后,回来根据实际观感调 `CatTiming` 的几个时长(走动/抬爪/扒拉/逃跑)。
+- 如果以后关卡更大、求解更慢,可以给 `canStillWin` 传更小的 nodeLimit(`solveState(game, 30000)`),`unknown` 会自动变成"这次不捣乱"。

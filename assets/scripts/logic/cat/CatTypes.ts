@@ -24,6 +24,13 @@ export interface MischiefPlan {
   from: Point;
   /** 扒拉后的落点 */
   to: Point;
+  /**
+   * 这个计划是怎么被判定为安全的:
+   * geometry = 落点不改变任何遮挡关系,局面只会更宽松,可证明不会死局(不跑求解器);
+   * solver   = 落点会改变遮挡关系,已经用求解器预判过仍然可解。
+   * 执行前要按同样的方式重新校验一遍。
+   */
+  verified: 'geometry' | 'solver';
 }
 
 /**
@@ -67,8 +74,13 @@ export interface CatTiming {
   mischiefSeconds: number;
   /** 逃跑动作时间(结束后回到待机,重新开始下一次判定倒计时) */
   runAwaySeconds: number;
-  /** 一次捣乱最多尝试几个候选落点(每个候选都要跑一次可解性预判,不宜太大) */
+  /** 找"不动遮挡"的落点最多试几次(这类落点不用跑求解器,便宜) */
   planAttempts: number;
+  /**
+   * 找不到安全空位时,再试几个"会改变遮挡"的落点(每个都要跑一次求解器预判,很贵)。
+   * 密集关卡上求解一次可能上百毫秒,所以这里必须小。
+   */
+  fallbackAttempts: number;
   /** 落点与原位置的最小距离(px)。太近的话玩家看不出发生过什么 */
   minMoveDistance: number;
 }
@@ -79,7 +91,8 @@ export const DEFAULT_CAT_TIMING: CatTiming = {
   prepareSeconds: 1.6,
   mischiefSeconds: 0.5,
   runAwaySeconds: 0.9,
-  planAttempts: 12,
+  planAttempts: 40,
+  fallbackAttempts: 1,
   minMoveDistance: 60,
 };
 
@@ -91,6 +104,7 @@ export function makeCatTiming(over?: Partial<CatTiming>): CatTiming {
     mischiefSeconds: DEFAULT_CAT_TIMING.mischiefSeconds,
     runAwaySeconds: DEFAULT_CAT_TIMING.runAwaySeconds,
     planAttempts: DEFAULT_CAT_TIMING.planAttempts,
+    fallbackAttempts: DEFAULT_CAT_TIMING.fallbackAttempts,
     minMoveDistance: DEFAULT_CAT_TIMING.minMoveDistance,
   };
   if (over) {
@@ -99,6 +113,7 @@ export function makeCatTiming(over?: Partial<CatTiming>): CatTiming {
     if (over.mischiefSeconds !== undefined) t.mischiefSeconds = over.mischiefSeconds;
     if (over.runAwaySeconds !== undefined) t.runAwaySeconds = over.runAwaySeconds;
     if (over.planAttempts !== undefined) t.planAttempts = over.planAttempts;
+    if (over.fallbackAttempts !== undefined) t.fallbackAttempts = over.fallbackAttempts;
     if (over.minMoveDistance !== undefined) t.minMoveDistance = over.minMoveDistance;
   }
   return t;

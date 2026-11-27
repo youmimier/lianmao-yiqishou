@@ -25,7 +25,7 @@ import type {
 } from './CatTypes';
 import { makeCatTiming } from './CatTypes';
 import type { SolvableCheck } from './CatSafety';
-import { findMischiefPlan, isSafeRelocation } from './CatSafety';
+import { findMischiefPlan, isSafeFreeMove, isSafeRelocation } from './CatSafety';
 
 export interface CatSystemOptions {
   /** 猫咪看到/改动的游戏状态 */
@@ -247,8 +247,12 @@ export class CatSystem {
       this.cancel('no-candidate', plan ? plan.itemIndex : -1);
       return;
     }
-    // 重新校验:目标还在场上且没被压住、落点合法、物品去向不变、关卡仍可解
-    if (!isSafeRelocation(this.host, plan.itemIndex, plan.to.x, plan.to.y, this.canStillWin)) {
+    // 重新校验(按当初判定的方式重新验一遍,预警期间场上可能已经变了)
+    const ok =
+      plan.verified === 'geometry'
+        ? isSafeFreeMove(this.host, plan.itemIndex, plan.to.x, plan.to.y)
+        : isSafeRelocation(this.host, plan.itemIndex, plan.to.x, plan.to.y, this.canStillWin);
+    if (!ok) {
       this.cancel('unsafe', plan.itemIndex);
       return;
     }

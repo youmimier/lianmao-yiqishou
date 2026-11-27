@@ -10,8 +10,8 @@ const { ccclass } = _decorator;
 // ===== 屏幕布局(设计分辨率 720 x 1280,原点在屏幕中心,y 向上) =====
 const DESIGN_W = 720;
 const DESIGN_H = 1280;
-const BIN_Y = 480; // 分类箱一行的中心高度
-const BOARD_CENTER_Y = 20; // 房间区域中心高度
+const BIN_Y = 455; // 分类箱一行的中心高度
+const BOARD_CENTER_Y = 5; // 房间区域中心高度
 const SLOT_Y = -470; // 暂存槽一行的中心高度
 const BIN_W = 200;
 const BIN_H = 150;
@@ -107,9 +107,9 @@ export class GameView extends Component {
   }
 
   private drawHeader(root: Node, level: LevelData, state: GameState) {
-    this.makeLabel(root, '第 ' + level.id + ' 关  ' + level.name, 0, 600, 34, COLOR.text);
+    this.makeLabel(root, '第 ' + level.id + ' 关  ' + level.name, 0, 612, 34, COLOR.text);
     const left = state.remaining;
-    this.makeLabel(root, '剩余 ' + left + ' 件', 0, 560, 26, COLOR.brown);
+    this.makeLabel(root, '剩余 ' + left + ' 件', 0, 570, 26, COLOR.brown);
   }
 
   /** 顶部三个分类箱:显示当前出场的箱子与已装数量 */

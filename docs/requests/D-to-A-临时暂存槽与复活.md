@@ -158,3 +158,57 @@ updateStatus(): GameStatus {
 - [x] 已同步到 [../wechat/04-激励视频与合规.md](../wechat/04-激励视频与合规.md) 与 [../wechat/README.md](../wechat/README.md)
 - C 窗口的广告层按 [D-to-C-01](D-to-C-01-广告层与失败流程.md) 提供 `showRewardedVideo(onReward)` 回调,你这边只需要暴露 §2 的 3 个方法,**两边不直接耦合**
 - 实现完成后请在本文件末尾追加一节"完成情况",写清实际签名与新增测试(方便我回来核对平台侧无遗漏)
+
+## 9. 完成情况(窗口 A,2026-11-27)
+
+### 实际签名(`assets/scripts/logic/GameState.ts`)
+
+```ts
+export const MAX_BONUS_SLOTS = 2;    // 每关临时槽合计上限
+export const SLOTS_PER_GRANT = 1;    // 每个入口一次只给 1 格
+
+get bonusSlots(): number                      // 本关已经拿到的临时槽数(0~2)
+canGrantTemporarySlots(): boolean             // 现在还能不能加(界面用来决定按钮亮不亮)
+canRevive(): boolean                          // 现在是不是"失败且复活入口还没用"
+grantTemporarySlots(n: number): boolean       // 加槽;游戏中调用=主动加槽,失败时调用=复活
+```
+
+辅助:`SlotBuffer.removeSlot(): boolean` —— 只删"最后一个且是空的"格子,给回滚用。
+
+### 与你原方案的差异(有意为之,请确认)
+
+1. **入口由状态自动区分,没有增加 `source` 参数**:调用时 `status === 'lost'` 就算复活入口,
+   `status === 'playing'` 就算游戏中加槽,`'won'` 直接拒绝。这样 C 窗口不需要多传参数,也不会传错。
+2. **`n` 只接受 1**:每个入口的额度就是 1 格,传 2 或非整数一律返回 false("一格都不加")。
+   将来若改成"一次送 2 格",改 `SLOTS_PER_GRANT` 常量即可,调用方不用动。
+3. **回滚处理**:加完格子如果 `updateStatus()` 仍然是 `lost`(例如场上已无可点物品、槽里的东西也没有箱子能收),
+   会把格子、`bonusSlots`、入口标记、`status` 全部还原并返回 false —— 玩家的次数不会被白扣。
+
+### 你列的 9 项测试,对应关系
+
+在 `tests/gamestate.test.ts`,共新增 8 个测试覆盖 9 项(第 1、2 项合并在一个测试里):
+
+| 你要求的检查 | 测试名 |
+|---|---|
+| 1 失败态加槽 → playing | 临时暂存槽:失败后加一格,状态回到 playing 并且能继续玩到胜利 |
+| 2 加槽后走到胜利 | 同上(同一条测试里接着走完) |
+| 3 上限 | 临时暂存槽:每个入口各一次、合计最多 +2 |
+| 4 非法参数 | 临时暂存槽:非法参数一律拒绝且不改状态(0 / -1 / 1.5 / NaN / Infinity / 2) |
+| 5 回滚边界 | 临时暂存槽:加了还是死局就回滚,不浪费玩家的次数 |
+| 6 不污染关卡数据 | 临时暂存槽:不污染关卡数据,重开回到原始格数 |
+| 7 峰值不虚高 | 临时暂存槽:只加格子不放物品,峰值占用不变 |
+| 8 守恒 | 临时暂存槽:物品守恒、猫咪次数不受影响 |
+| 9 猫咪次数不受影响 | 同上 |
+
+### 边界与其它系统
+
+- **clone()**:`bonusSlots` 和"两个入口用没用过"都一起复制,所以猫咪的安全预判拿到的是**加了临时槽之后的真实容量**。
+- **猫咪**:`grantTemporarySlots` 不碰 `mischiefCount`,也不改 `slots` 以外任何状态。
+- **求解器 / 关卡校验**:完全没改,仍按关卡原始 `slotCapacity` 跑(扩容只会让关卡更容易,不会让可解变无解)。
+- **关卡 JSON**:没改。
+- **峰值/星级**:`peakSlots` 只在真正把物品放进槽时更新,加槽本身不加星不加罚。
+
+### 给窗口 C 的接线提示
+
+失败弹窗:`canRevive()` 为 true 才显示"看广告复活";广告 `onClose.isEnded` 为 true 后再调
+`grantTemporarySlots(1)`,返回 true 就重画(状态已经自动回到 `playing`),返回 false 提示"本关无法复活"。

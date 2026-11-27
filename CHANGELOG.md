@@ -71,3 +71,11 @@
 - 机会数记为 `CatSystem.spent`(初值取 `GameState.mischiefCount`,重建不重复算);被赶走不写入 `mischiefCount`,所以**不影响星级**(星级仍只看真被扒拉的次数)。
 - `isGone` 改为"机会用完且已回待机",逃跑动画播放期间点猫返回 `no-mischief-pending` 而不是 `cat-gone`。
 - 测试 28 → 29 项(新增"连续驱赶 3 次"),整套 67 项通过。
+
+## 临时暂存槽与复活(窗口 A,应答窗口 D)
+- `GameState` 新增 `bonusSlots` / `canGrantTemporarySlots()` / `canRevive()` / `grantTemporarySlots(n)`:
+  游戏中加槽与失败后复活共用一套机制,两个入口各 1 次、每次 +1、每关合计最多 +2。
+- 复活不是重开:加槽后重新判定胜负,失败状态自动回到 `playing`;加完仍无解则整笔回滚(不白扣次数)。
+- `SlotBuffer` 新增 `removeSlot()`;`clone()` 复制临时槽与入口使用情况,猫咪安全预判拿到真实容量。
+- 新增 8 个测试覆盖窗口 D 列的 9 项检查,`tests/` 测试总数 42 → 50。
+- 详细签名与逐条对照写在 `docs/requests/D-to-A-临时暂存槽与复活.md` 第 9 节。

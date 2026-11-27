@@ -4,6 +4,11 @@ import { BinQueue } from './BinQueue';
 import { SlotBuffer } from './SlotBuffer';
 import { computeBlockers } from './Occlusion';
 
+/** 每关临时暂存槽的合计上限(看广告加槽 + 看广告复活,各 1 格,合计 +2) */
+export const MAX_BONUS_SLOTS = 2;
+/** 每次"看广告"给的格数(两个入口都是 +1) */
+export const SLOTS_PER_GRANT = 1;
+
 /** 一步操作:点场上的物品,或点暂存槽里的物品 */
 export interface Move {
   type: 'item' | 'slot';
@@ -65,6 +70,11 @@ export class GameState {
   peakSlots: number;
   /** 统计:猫咪捣乱次数(阶段三使用) */
   mischiefCount: number;
+  /** 本关临时增加的暂存槽格数(看广告获得,只在本关有效,重开归零) */
+  private bonus = 0;
+  /** 两个入口各自是否已经用过:游戏中主动加槽 / 失败后复活 */
+  private usedInGameGrant: boolean;
+  private usedReviveGrant: boolean;
 
   constructor(level: LevelData, shared?: { blockers: number[][] }) {
     this.level = level;
@@ -77,6 +87,8 @@ export class GameState {
     this.moveCount = 0;
     this.peakSlots = 0;
     this.mischiefCount = 0;
+    this.usedInGameGrant = false;
+    this.usedReviveGrant = false;
   }
 
   /** 复制一份状态(求解器和"预判"使用)。关卡数据与遮挡关系共享,不复制 */
@@ -91,6 +103,10 @@ export class GameState {
     g.moveCount = this.moveCount;
     g.peakSlots = this.peakSlots;
     g.mischiefCount = this.mischiefCount;
+    // 临时槽和"用过哪个入口"也要一起复制,否则克隆出来的容量不对(猫咪预判会误判)
+    g.bonus = this.bonus;
+    g.usedInGameGrant = this.usedInGameGrant;
+    g.usedReviveGrant = this.usedReviveGrant;
     return g;
   }
 
@@ -217,6 +233,64 @@ export class GameState {
       this.status = 'lost';
     }
     return this.status;
+  }
+
+  // ===== 看广告获得的临时暂存槽(规则见 docs/requests/D-to-A-临时暂存槽与复活.md)=====
+
+  /** 本关已经拿到的临时暂存槽格数(0~2,只在本关有效,重开/换关归零) */
+  get bonusSlots(): number {
+    return this.bonus;
+  }
+
+  /**
+   * 现在能不能再加一格临时暂存槽。
+   * 两个入口各只能用一次:游戏进行中一次(加槽),失败后一次(复活)。
+   * 界面拿它决定按钮要不要点亮,但真正的校验在 grantTemporarySlots 里。
+   */
+  canGrantTemporarySlots(): boolean {
+    if (this.bonus >= MAX_BONUS_SLOTS) return false;
+    if (this.status === 'playing') return !this.usedInGameGrant;
+    if (this.status === 'lost') return !this.usedReviveGrant;
+    return false; // 已胜利,没有再加槽的意义
+  }
+
+  /** 当前是否可以"看广告复活"(失败状态 + 复活入口还没用过) */
+  canRevive(): boolean {
+    return this.status === 'lost' && this.canGrantTemporarySlots();
+  }
+
+  /**
+   * 给本关暂存槽临时加 n 格。游戏进行中调用 = 主动加槽;失败后调用 = 复活。
+   * 每个入口每关只能用一次、每次只能 +1,合计最多 +2。
+   *
+   * 返回 false 且完全不改状态的情况:
+   *   n 不是正整数、这个入口已经用过、总上限已到、已胜利、
+   *   或者加完格子局面依然无解(这时会把格子回滚,不白扣玩家的次数)。
+   */
+  grantTemporarySlots(n: number): boolean {
+    if (!Number.isInteger(n) || n < 1) return false;
+    if (!this.canGrantTemporarySlots()) return false;
+    // 每个入口只给 SLOTS_PER_GRANT 格,一次要更多就是调用方弄错了
+    if (n !== SLOTS_PER_GRANT) return false;
+
+    const before = this.status;
+    // 失败状态是"算出来的"(见 updateStatus):先回到 playing 才允许它重新判定
+    this.status = 'playing';
+    this.slots.addSlot();
+    this.bonus += 1;
+    if (before === 'lost') this.usedReviveGrant = true;
+    else this.usedInGameGrant = true;
+
+    if (this.updateStatus() === 'lost') {
+      // 加了格子还是死局(例如场上没东西可点、槽里的物品也没有箱子能收):全量回滚
+      this.slots.removeSlot();
+      this.bonus -= 1;
+      if (before === 'lost') this.usedReviveGrant = false;
+      else this.usedInGameGrant = false;
+      this.status = before;
+      return false;
+    }
+    return true;
   }
 
   /** 列出当前所有有效操作 */

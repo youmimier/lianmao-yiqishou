@@ -281,6 +281,173 @@ test('relocateItem:挪完仍然能正常通关', () => {
   assert.equal(g.tapItem(0).status, 'won');
 });
 
+// ===== 看广告获得的临时暂存槽 / 复活(docs/requests/D-to-A-临时暂存槽与复活.md)=====
+
+/**
+ * 造一个"槽满且没有有效操作"的局面:
+ * 三件物品叠在一起 —— 最下面 a1(有箱子),中间 d2、最上面 d1(分类 d 的箱子排第 2,开局不在场)。
+ * 暂存槽只有 1 格:点走 d1 之后,d2 想进槽没位置,a1 又被 d2 压着 → 判负。
+ */
+function trappedLevel() {
+  const bins = [
+    { category: 'a', capacity: 1 },
+    { category: 'd', capacity: 2 },
+  ];
+  const items = [makeItem('a1', 'a', 0, 0, 200, 200), makeItem('d2', 'd', 1, 1, 210, 200), makeItem('d1', 'd', 2, 2, 220, 200)];
+  return makeLevel({ items, bins, slotCapacity: 1, visibleBins: 1 });
+}
+
+test('临时暂存槽:失败后加一格,状态回到 playing 并且能继续玩到胜利', () => {
+  const level = trappedLevel();
+  const g = new GameState(level);
+  assert.equal(g.tapItem(2).ok, true, '先把最上面的 d1 放进暂存槽');
+  assert.equal(g.status, 'lost', '槽满且没有有效操作,应判负');
+  assert.equal(g.canRevive(), true);
+
+  assert.equal(g.grantTemporarySlots(1), true, '复活应该成功');
+  assert.equal(g.status, 'playing', '加槽后必须重新判定成 playing');
+  assert.equal(g.slots.capacity, 2);
+  assert.equal(g.bonusSlots, 1);
+  assert.ok(g.hasValidMove());
+
+  // 接着玩完:再收 d2 → 解锁 a1 → 收 a1,第一只箱子装满,d 箱出现 → 把槽里的两件 d 收掉
+  assert.equal(g.tapItem(1).ok, true);
+  assert.equal(g.tapItem(0).ok, true);
+  assert.equal(g.bins.canAccept('d'), true, 'a 收满后 d 箱应该出现');
+  assert.equal(g.tapSlot(0).ok, true);
+  assert.equal(g.tapSlot(1).status, 'won');
+  assert.equal(g.remaining, 0);
+});
+
+/** 四件叠一起的死局:a1 在最下面,上面压着 d3 / d2 / d1;分类 d 的箱子排在第 2 只 */
+function deepTrappedLevel() {
+  const bins = [
+    { category: 'a', capacity: 1 },
+    { category: 'd', capacity: 3 },
+  ];
+  const items = [
+    makeItem('a1', 'a', 0, 0, 200, 200),
+    makeItem('d3', 'd', 1, 1, 210, 200),
+    makeItem('d2', 'd', 2, 2, 220, 200),
+    makeItem('d1', 'd', 3, 3, 230, 200),
+  ];
+  return makeLevel({ items, bins, slotCapacity: 1, visibleBins: 1 });
+}
+
+test('临时暂存槽:每个入口各一次、合计最多 +2', () => {
+  const g = new GameState(deepTrappedLevel());
+  // 游戏中主动加槽:一次成功,再来一次失败
+  assert.equal(g.canGrantTemporarySlots(), true);
+  assert.equal(g.grantTemporarySlots(1), true, '游戏中加槽');
+  assert.equal(g.slots.capacity, 2);
+  assert.equal(g.grantTemporarySlots(1), false, '同一个入口不能用第二次');
+  assert.equal(g.slots.capacity, 2, '失败时不能加格子');
+
+  // 用掉两格之后仍然会走进死局(还剩 d3 没地方放,a1 被压着)
+  assert.equal(g.tapItem(3).ok, true);
+  assert.equal(g.tapItem(2).ok, true);
+  assert.equal(g.status, 'lost');
+  assert.equal(g.canRevive(), true, '复活入口还没用过');
+
+  // 复活再 +1,这次能一路收完
+  assert.equal(g.grantTemporarySlots(1), true, '复活成功');
+  assert.equal(g.slots.capacity, 3);
+  assert.equal(g.bonusSlots, 2);
+  assert.equal(g.canGrantTemporarySlots(), false);
+  assert.equal(g.canRevive(), false);
+  assert.equal(g.grantTemporarySlots(1), false, '合计上限 +2 已到');
+  assert.equal(g.slots.capacity, 3);
+
+  assert.equal(g.tapItem(1).ok, true, '最后一件 d 进槽');
+  assert.equal(g.tapItem(0).ok, true, 'a1 解锁后入箱');
+  assert.equal(g.tapSlot(0).ok, true);
+  assert.equal(g.tapSlot(1).ok, true);
+  assert.equal(g.tapSlot(2).status, 'won');
+});
+
+test('临时暂存槽:非法参数一律拒绝且不改状态', () => {
+  const g = new GameState(trappedLevel());
+  const cap = g.slots.capacity;
+  const sig = g.signature();
+  for (const bad of [0, -1, 1.5, NaN, Infinity]) {
+    assert.equal(g.grantTemporarySlots(bad), false, '参数 ' + String(bad) + ' 应该被拒绝');
+    assert.equal(g.slots.capacity, cap);
+    assert.equal(g.bonusSlots, 0);
+    assert.equal(g.signature(), sig);
+  }
+  // 每个入口只 +1,一次要 2 格属于调用错误
+  assert.equal(g.grantTemporarySlots(2), false);
+  assert.equal(g.slots.capacity, cap);
+});
+
+test('临时暂存槽:加了还是死局就回滚,不浪费玩家的次数', () => {
+  // 这个关卡里分类 d 完全没有箱子:槽里的 d 永远收不掉,加格子也救不回来
+  const bins = [{ category: 'a', capacity: 1 }];
+  const items = [makeItem('d1', 'd', 0), makeItem('d2', 'd', 1), makeItem('a1', 'a', 2)];
+  const g = new GameState(makeLevel({ items, bins, slotCapacity: 2 }));
+  g.tapItem(0); // d1 进槽
+  g.tapItem(1); // d2 进槽,槽满
+  g.tapItem(2); // a1 入箱,a 箱装满后队列用完
+  assert.equal(g.status, 'lost');
+
+  const capBefore = g.slots.capacity;
+  assert.equal(g.grantTemporarySlots(1), false, '加完仍无解必须返回 false');
+  assert.equal(g.slots.capacity, capBefore, '必须把加的格子回滚掉');
+  assert.equal(g.bonusSlots, 0, '回滚后不能算作已经用掉');
+  assert.equal(g.status, 'lost', '状态要回到失败');
+  assert.equal(g.canRevive(), true, '回滚后复活入口仍然可用(只是这关救不活)');
+});
+
+test('临时暂存槽:不污染关卡数据,重开回到原始格数', () => {
+  const level = trappedLevel();
+  const g = new GameState(level);
+  g.grantTemporarySlots(1);
+  assert.equal(g.slots.capacity, 2);
+  assert.equal(level.slotCapacity, 1, '关卡数据不能被改');
+  const fresh = new GameState(level);
+  assert.equal(fresh.slots.capacity, 1, '重开本关必须回到原始格数');
+  assert.equal(fresh.bonusSlots, 0);
+  assert.equal(fresh.canGrantTemporarySlots(), true, '重开后两个入口都重新可用');
+});
+
+test('临时暂存槽:只加格子不放物品,峰值占用不变', () => {
+  const g = new GameState(trappedLevel());
+  assert.equal(g.peakSlots, 0);
+  g.grantTemporarySlots(1);
+  assert.equal(g.peakSlots, 0, 'peakSlots 只在真正放东西时才更新');
+});
+
+test('临时暂存槽:物品守恒、猫咪次数不受影响', () => {
+  const g = new GameState(trappedLevel());
+  g.tapItem(2);
+  g.mischiefCount = 1;
+  const before = g.itemStatus.slice();
+  assert.equal(g.grantTemporarySlots(1), true);
+  // 物品去向一件都没变
+  assert.deepEqual(g.itemStatus, before);
+  let board = 0;
+  let slot = 0;
+  let stored = 0;
+  for (const s of g.itemStatus) {
+    if (s === 'board') board++;
+    else if (s === 'slot') slot++;
+    else stored++;
+  }
+  assert.equal(board + slot + stored, g.items.length);
+  assert.equal(slot, g.slots.used);
+  assert.equal(g.mischiefCount, 1, '临时槽不能重置猫咪捣乱次数');
+});
+
+test('临时暂存槽:胜利之后不能再加', () => {
+  const g = new GameState(makeLevel({ items: [makeItem('1', 'a', 0)], bins: [{ category: 'a', capacity: 1 }] }));
+  g.tapItem(0);
+  assert.equal(g.status, 'won');
+  assert.equal(g.canGrantTemporarySlots(), false);
+  assert.equal(g.canRevive(), false);
+  assert.equal(g.grantTemporarySlots(1), false);
+  assert.equal(g.slots.capacity, 5);
+});
+
 test('星级:按捣乱次数与暂存槽峰值', () => {
   const items = [makeItem('1', 'a', 0)];
   const g = new GameState(makeLevel({ items, bins: [{ category: 'a', capacity: 1 }] }));

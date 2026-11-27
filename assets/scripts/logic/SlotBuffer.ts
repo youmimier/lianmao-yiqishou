@@ -50,8 +50,20 @@ export class SlotBuffer {
     return v;
   }
 
-  /** 扩容(后续"看广告获得额外暂存槽"使用) */
+  /** 扩容(看广告获得额外暂存槽时使用) */
   addSlot(): void {
     this.slots.push(-1);
+  }
+
+  /**
+   * 撤销一格扩容(加槽后仍然救不活局面时回滚用)。
+   * 只允许删掉"最后一个并且是空的"格子,避免把玩家的物品一起删掉。
+   * 返回是否成功。
+   */
+  removeSlot(): boolean {
+    if (this.slots.length === 0) return false;
+    if (this.slots[this.slots.length - 1] >= 0) return false;
+    this.slots.pop();
+    return true;
   }
 }

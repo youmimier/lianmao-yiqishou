@@ -102,14 +102,18 @@ export class GameView extends Component {
     this.state = state;
     this.hint = '';
     this.unscheduleAllCallbacks();
-    // 猫咪和 GameState 一起重建。GameState 本身就是 CatHost,不需要适配层
-    this.cat = new CatSystem({
-      host: state,
-      config: state.level.cat,
-      rng: () => Math.random(),
-      // 只在"找不到空位"的兜底路径才会真的跑求解器,正常不花钱
-      canStillWin: (h) => solveState(h as GameState).verdict === 'solvable',
-    });
+    // 猫咪和 GameState 一起重建。GameState 本身就是 CatHost,不需要适配层。
+    // 只有关卡开了猫才创建实例;第 1~7 关 cat.enabled 为 false,连对象都不存在,
+    // 也就不会有任何计时器、随机数或求解器调用在后台跑。
+    this.cat = state.level.cat && state.level.cat.enabled
+      ? new CatSystem({
+          host: state,
+          config: state.level.cat,
+          rng: () => Math.random(),
+          // 只在"找不到空位"的兜底路径才会真的跑求解器,正常不花钱
+          canStillWin: (h) => solveState(h as GameState).verdict === 'solvable',
+        })
+      : null;
     this.catClock = 0;
     this.catPos = { x: CAT_HOME.x, y: CAT_HOME.y };
     if (this.catNode) {
@@ -397,13 +401,17 @@ export class GameView extends Component {
       this.makeLabel(n, q.fills[e] + ' / ' + spec.capacity, 0, -22, 30, COLOR.text);
       // 还在排队等待的箱子数量提示(预设顺序,玩家可以据此规划)
     }
-    // 后续箱子的预告
+    // 后续箱子的预告。挑战关有 10~12 只箱子轮换,只写名字玩家没法规划,
+    // 所以带上"已装 / 容量",玩家能提前算好要不要先暂存。
     const upcoming: string[] = [];
     let seen = 0;
     for (let e = 0; e < q.specs.length; e++) {
       if (q.positions.indexOf(e) >= 0 || q.fills[e] >= q.specs[e].capacity) continue;
       seen++;
-      if (upcoming.length < 3) upcoming.push(styleOf(q.specs[e].category).name);
+      if (upcoming.length < 3) {
+        const sp = q.specs[e];
+        upcoming.push(styleOf(sp.category).name + ' ' + q.fills[e] + '/' + sp.capacity);
+      }
     }
     if (seen > 0) this.makeLabel(root, '接下来:' + upcoming.join(' → '), 0, BIN_Y - BIN_H / 2 - 28, 24, COLOR.brown);
   }
@@ -422,15 +430,15 @@ export class GameView extends Component {
       const sx = spec.x - ROOM_WIDTH / 2;
       const sy = BOARD_CENTER_Y + ROOM_HEIGHT / 2 - spec.y;
       const n = this.makeNode('item' + i, root, sx, sy, w, h);
-      this.drawItemBody(n, spec.category, spec.type, w, h, state.isBlocked(i));
+      this.drawItemBody(n, spec.category, spec.type, w, h, state.isBlocked(i), spec.key === true);
       if (!state.isBlocked(i)) {
         n.on(Node.EventType.TOUCH_END, () => this.onTapItem(i));
       }
     }
   }
 
-  /** 画一件物品的占位图:圆角色块 + 名字。被压住时变暗 */
-  private drawItemBody(n: Node, category: string, type: string, w: number, h: number, blocked: boolean) {
+  /** 画一件物品的占位图:圆角色块 + 名字。被压住时变暗;关键物品右上角带标记 */
+  private drawItemBody(n: Node, category: string, type: string, w: number, h: number, blocked: boolean, isKey = false) {
     const g = n.addComponent(Graphics);
     const st = styleOf(category);
     g.fillColor = rgb(st.color);
@@ -446,6 +454,20 @@ export class GameView extends Component {
       g.fillColor = new Color(60, 45, 30, 120);
       g.roundRect(-w / 2, -h / 2, w, h, 20);
       g.fill();
+    }
+    // 关键物品标记:右上角一个带浅色描边的小圆点。
+    // 画在遮罩之后,所以物品被压暗时这个标记依然清楚可见——它本来就是给
+    // "被压住、又属于第一只箱子要收的类别"的物品用的。
+    if (isKey) {
+      const kx = w / 2 - 16;
+      const ky = h / 2 - 16;
+      g.fillColor = rgb(COLOR.brown);
+      g.circle(kx, ky, 10);
+      g.fill();
+      g.strokeColor = rgb(COLOR.cream);
+      g.lineWidth = 3;
+      g.circle(kx, ky, 10);
+      g.stroke();
     }
   }
 
@@ -472,7 +494,7 @@ export class GameView extends Component {
         const spec = state.items[idx];
         // 此刻有对应箱子可收的暂存物品正常显示,否则稍暗,提示"还不能放"
         const canPlace = state.bins.canAccept(spec.category);
-        this.drawItemBody(n, spec.category, spec.type, SLOT_SIZE, SLOT_SIZE, !canPlace);
+        this.drawItemBody(n, spec.category, spec.type, SLOT_SIZE, SLOT_SIZE, !canPlace, spec.key === true);
         n.on(Node.EventType.TOUCH_END, () => this.onTapSlot(s));
       }
     }

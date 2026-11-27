@@ -1,0 +1,11 @@
+# Cocos Creator 3.x 自动生成的缓存,不进版本库
+library/
+temp/
+local/
+build/
+native/
+.idea/
+# 系统文件
+.DS_Store
+Thumbs.db
+node_modules/

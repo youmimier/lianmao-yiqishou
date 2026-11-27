@@ -1,0 +1,241 @@
+import type { GameStatus, ItemSpec, ItemStatus, LevelData } from './Types';
+import { BinQueue } from './BinQueue';
+import { SlotBuffer } from './SlotBuffer';
+import { computeBlockers } from './Occlusion';
+
+/** 一步操作:点场上的物品,或点暂存槽里的物品 */
+export interface Move {
+  type: 'item' | 'slot';
+  /** type=item 时是物品下标;type=slot 时是格子号 */
+  index: number;
+}
+
+/** 点击的结果,界面根据它播放动画 */
+export interface TapResult {
+  ok: boolean;
+  /** 失败原因(ok=false 时) */
+  reason?: 'not-playing' | 'blocked' | 'not-on-board' | 'slot-empty' | 'slot-full' | 'no-bin';
+  /** 物品去向 */
+  kind?: 'bin' | 'slot';
+  /** 被操作的物品下标 */
+  itemIndex?: number;
+  /** 进入的显示位(kind=bin)或格子号(kind=slot) */
+  target?: number;
+  /** 该物品放入后箱子是否装满(kind=bin) */
+  binCompleted?: boolean;
+  /** 箱子装满后该位置换上的新箱子队列序号,-1 表示位置变空 */
+  nextEntry?: number;
+  /** 本次操作后,因为上层物品被拿走而新解锁的物品下标 */
+  unlocked?: number[];
+  /** 本次操作后的游戏状态 */
+  status?: GameStatus;
+}
+
+/**
+ * 一局游戏的全部规则状态。纯逻辑,不涉及任何画面。
+ * 界面只做两件事:把玩家点击传给 tapItem / tapSlot;根据返回结果播放动画。
+ *
+ * 规则摘要:
+ * 1. 只有"没被压住"的场上物品可以点击。
+ * 2. 点击物品:对应分类的箱子正在显示且没满 → 直接入箱;否则放入暂存槽;槽满则点击无效。
+ * 3. 点击暂存槽里的物品:若此刻有对应分类的箱子可收 → 入箱;否则无效。
+ * 4. 每次操作后检查:全部入箱 → 胜利;没有任何有效操作 → 失败。
+ *    "槽满"本身不等于失败,只有"槽满且没有任何有效操作"才失败。
+ */
+export class GameState {
+  readonly level: LevelData;
+  readonly items: ItemSpec[];
+  /** 每件物品当前位置:board 场上 / slot 暂存槽 / stored 已入箱 */
+  itemStatus: ItemStatus[];
+  /** 压住每件物品的物品下标(加载时算好,关卡内不变) */
+  readonly blockers: number[][];
+  bins: BinQueue;
+  slots: SlotBuffer;
+  status: GameStatus;
+  /** 统计:有效操作次数、暂存槽历史最大占用数(用于星级评价) */
+  moveCount: number;
+  peakSlots: number;
+  /** 统计:猫咪捣乱次数(阶段三使用) */
+  mischiefCount: number;
+
+  constructor(level: LevelData, shared?: { blockers: number[][] }) {
+    this.level = level;
+    this.items = level.items;
+    this.itemStatus = level.items.map(() => 'board' as ItemStatus);
+    this.blockers = shared ? shared.blockers : computeBlockers(level.items);
+    this.bins = new BinQueue(level.bins, level.visibleBins);
+    this.slots = new SlotBuffer(level.slotCapacity);
+    this.status = 'playing';
+    this.moveCount = 0;
+    this.peakSlots = 0;
+    this.mischiefCount = 0;
+  }
+
+  /** 复制一份状态(求解器和"预判"使用)。关卡数据与遮挡关系共享,不复制 */
+  clone(): GameState {
+    const g = new GameState(this.level, { blockers: this.blockers });
+    g.itemStatus = this.itemStatus.slice();
+    g.bins = this.bins.clone();
+    g.slots = this.slots.clone();
+    g.status = this.status;
+    g.moveCount = this.moveCount;
+    g.peakSlots = this.peakSlots;
+    g.mischiefCount = this.mischiefCount;
+    return g;
+  }
+
+  /** 场上是否仍有压住它的物品 */
+  isBlocked(i: number): boolean {
+    for (const b of this.blockers[i]) {
+      if (this.itemStatus[b] === 'board') return true;
+    }
+    return false;
+  }
+
+  /** 物品当前是否可点击(在场上,且没被压住) */
+  isTappable(i: number): boolean {
+    return this.itemStatus[i] === 'board' && !this.isBlocked(i);
+  }
+
+  /** 还没入箱的物品数 */
+  get remaining(): number {
+    let n = 0;
+    for (const s of this.itemStatus) if (s !== 'stored') n++;
+    return n;
+  }
+
+  /** 点击场上物品 */
+  tapItem(i: number): TapResult {
+    if (this.status !== 'playing') return { ok: false, reason: 'not-playing' };
+    if (this.itemStatus[i] !== 'board') return { ok: false, reason: 'not-on-board' };
+    if (this.isBlocked(i)) return { ok: false, reason: 'blocked' };
+
+    const spec = this.items[i];
+    const binPos = this.bins.findPosition(spec.category);
+    let result: TapResult;
+    if (binPos >= 0) {
+      result = this.putIntoBin(i, binPos);
+    } else if (this.slots.hasSpace) {
+      const slotIndex = this.slots.add(i);
+      this.itemStatus[i] = 'slot';
+      if (this.slots.used > this.peakSlots) this.peakSlots = this.slots.used;
+      result = { ok: true, kind: 'slot', itemIndex: i, target: slotIndex };
+    } else {
+      return { ok: false, reason: 'slot-full' };
+    }
+    return this.finishMove(i, result);
+  }
+
+  /** 点击暂存槽里的物品 */
+  tapSlot(slotIndex: number): TapResult {
+    if (this.status !== 'playing') return { ok: false, reason: 'not-playing' };
+    const i = this.slots.slots[slotIndex];
+    if (i === undefined || i < 0) return { ok: false, reason: 'slot-empty' };
+
+    const binPos = this.bins.findPosition(this.items[i].category);
+    if (binPos < 0) return { ok: false, reason: 'no-bin' };
+    this.slots.take(slotIndex);
+    const result = this.putIntoBin(i, binPos);
+    return this.finishMove(i, result);
+  }
+
+  /** 内部:物品入箱 */
+  private putIntoBin(i: number, binPos: number): TapResult {
+    const put = this.bins.put(binPos);
+    this.itemStatus[i] = 'stored';
+    return {
+      ok: true,
+      kind: 'bin',
+      itemIndex: i,
+      target: binPos,
+      binCompleted: put.completed,
+      nextEntry: put.nextEntry,
+    };
+  }
+
+  /** 内部:一步操作完成后的统一收尾——计数、解锁列表、胜负判定 */
+  private finishMove(i: number, result: TapResult): TapResult {
+    this.moveCount += 1;
+    // 找出因为这件物品离开场上而新解锁的物品
+    const unlocked: number[] = [];
+    for (let j = 0; j < this.items.length; j++) {
+      if (this.itemStatus[j] === 'board' && this.blockers[j].indexOf(i) >= 0 && !this.isBlocked(j)) {
+        unlocked.push(j);
+      }
+    }
+    result.unlocked = unlocked;
+    this.updateStatus();
+    result.status = this.status;
+    return result;
+  }
+
+  /**
+   * 重新判定胜负。
+   * 胜利:所有物品都已入箱。
+   * 失败:没有任何有效操作(见 listMoves)。
+   */
+  updateStatus(): GameStatus {
+    if (this.status !== 'playing') return this.status;
+    if (this.remaining === 0) {
+      this.status = 'won';
+    } else if (!this.hasValidMove()) {
+      this.status = 'lost';
+    }
+    return this.status;
+  }
+
+  /** 列出当前所有有效操作 */
+  listMoves(): Move[] {
+    const moves: Move[] = [];
+    const slotHasSpace = this.slots.hasSpace;
+    // 暂存槽里的物品:只要对应箱子能收,就是有效操作
+    for (let s = 0; s < this.slots.slots.length; s++) {
+      const i = this.slots.slots[s];
+      if (i >= 0 && this.bins.canAccept(this.items[i].category)) moves.push({ type: 'slot', index: s });
+    }
+    // 场上可点击的物品:能入箱,或暂存槽还有空位
+    for (let i = 0; i < this.items.length; i++) {
+      if (!this.isTappable(i)) continue;
+      if (slotHasSpace || this.bins.canAccept(this.items[i].category)) moves.push({ type: 'item', index: i });
+    }
+    return moves;
+  }
+
+  /** 是否还有有效操作(比 listMoves 快,找到一个就返回) */
+  hasValidMove(): boolean {
+    for (let s = 0; s < this.slots.slots.length; s++) {
+      const i = this.slots.slots[s];
+      if (i >= 0 && this.bins.canAccept(this.items[i].category)) return true;
+    }
+    const slotHasSpace = this.slots.hasSpace;
+    for (let i = 0; i < this.items.length; i++) {
+      if (!this.isTappable(i)) continue;
+      if (slotHasSpace || this.bins.canAccept(this.items[i].category)) return true;
+    }
+    return false;
+  }
+
+  /** 执行一步操作 */
+  apply(move: Move): TapResult {
+    return move.type === 'item' ? this.tapItem(move.index) : this.tapSlot(move.index);
+  }
+
+  /**
+   * 计算星级(只在 won 之后有意义)。
+   * 三星:猫咪捣乱次数与暂存槽峰值都在三星条件内;两星同理;否则一星。
+   */
+  stars(): number {
+    if (this.status !== 'won') return 0;
+    const { two, three } = this.level.stars;
+    if (this.mischiefCount <= three.maxMischief && this.peakSlots <= three.maxPeakSlots) return 3;
+    if (this.mischiefCount <= two.maxMischief && this.peakSlots <= two.maxPeakSlots) return 2;
+    return 1;
+  }
+
+  /** 状态签名:求解器去重用 */
+  signature(): string {
+    let s = '';
+    for (const st of this.itemStatus) s += st === 'board' ? 'b' : st === 'slot' ? 's' : 'x';
+    return s + '|' + this.bins.signature();
+  }
+}

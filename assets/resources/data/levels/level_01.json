@@ -1,0 +1,27 @@
+{
+  "id": 1,
+  "name": "第一次整理",
+  "theme": "livingroom",
+  "slotCapacity": 5,
+  "visibleBins": 3,
+  "bins": [
+    { "category": "toy", "capacity": 3 },
+    { "category": "stationery", "capacity": 3 },
+    { "category": "tableware", "capacity": 2 }
+  ],
+  "items": [
+    { "id": "i01", "type": "block",   "category": "toy",        "x": 100, "y": 100, "layer": 0 },
+    { "id": "i02", "type": "pencil",  "category": "stationery", "x": 250, "y": 120, "layer": 0 },
+    { "id": "i03", "type": "cup",     "category": "tableware",  "x": 400, "y": 100, "layer": 0 },
+    { "id": "i04", "type": "bear",    "category": "toy",        "x": 540, "y": 130, "layer": 0 },
+    { "id": "i05", "type": "scissors","category": "stationery", "x": 120, "y": 300, "layer": 0 },
+    { "id": "i06", "type": "plate",   "category": "tableware",  "x": 280, "y": 320, "layer": 0 },
+    { "id": "i07", "type": "ball",    "category": "toy",        "x": 430, "y": 300, "layer": 0 },
+    { "id": "i08", "type": "notebook","category": "stationery", "x": 560, "y": 330, "layer": 0 }
+  ],
+  "cat": { "enabled": false, "intervalMin": 20, "intervalMax": 30, "maxMischief": 0 },
+  "stars": {
+    "two":   { "maxMischief": 0, "maxPeakSlots": 3 },
+    "three": { "maxMischief": 0, "maxPeakSlots": 1 }
+  }
+}

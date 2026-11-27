@@ -1,0 +1,139 @@
+{
+  "id": 2,
+  "name": "熟悉暂存槽",
+  "theme": "livingroom",
+  "slotCapacity": 5,
+  "visibleBins": 3,
+  "bins": [
+    {
+      "category": "toy",
+      "capacity": 2
+    },
+    {
+      "category": "stationery",
+      "capacity": 4
+    },
+    {
+      "category": "tableware",
+      "capacity": 4
+    },
+    {
+      "category": "toy",
+      "capacity": 2
+    }
+  ],
+  "items": [
+    {
+      "id": "i01",
+      "type": "block",
+      "category": "toy",
+      "x": 90,
+      "y": 90,
+      "layer": 0
+    },
+    {
+      "id": "i02",
+      "type": "pencil",
+      "category": "stationery",
+      "x": 230,
+      "y": 100,
+      "layer": 0
+    },
+    {
+      "id": "i03",
+      "type": "cup",
+      "category": "tableware",
+      "x": 380,
+      "y": 90,
+      "layer": 0
+    },
+    {
+      "id": "i04",
+      "type": "bear",
+      "category": "toy",
+      "x": 530,
+      "y": 110,
+      "layer": 0
+    },
+    {
+      "id": "i05",
+      "type": "scissors",
+      "category": "stationery",
+      "x": 100,
+      "y": 250,
+      "layer": 0
+    },
+    {
+      "id": "i06",
+      "type": "plate",
+      "category": "tableware",
+      "x": 250,
+      "y": 270,
+      "layer": 0
+    },
+    {
+      "id": "i07",
+      "type": "ball",
+      "category": "toy",
+      "x": 400,
+      "y": 250,
+      "layer": 0
+    },
+    {
+      "id": "i08",
+      "type": "notebook",
+      "category": "stationery",
+      "x": 540,
+      "y": 270,
+      "layer": 0
+    },
+    {
+      "id": "i09",
+      "type": "spoon",
+      "category": "tableware",
+      "x": 110,
+      "y": 430,
+      "layer": 0
+    },
+    {
+      "id": "i10",
+      "type": "car",
+      "category": "toy",
+      "x": 260,
+      "y": 440,
+      "layer": 0
+    },
+    {
+      "id": "i11",
+      "type": "bowl",
+      "category": "tableware",
+      "x": 410,
+      "y": 430,
+      "layer": 0
+    },
+    {
+      "id": "i12",
+      "type": "eraser",
+      "category": "stationery",
+      "x": 550,
+      "y": 450,
+      "layer": 0
+    }
+  ],
+  "cat": {
+    "enabled": false,
+    "intervalMin": 20,
+    "intervalMax": 30,
+    "maxMischief": 0
+  },
+  "stars": {
+    "two": {
+      "maxMischief": 0,
+      "maxPeakSlots": 4
+    },
+    "three": {
+      "maxMischief": 0,
+      "maxPeakSlots": 2
+    }
+  }
+}

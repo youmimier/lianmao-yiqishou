@@ -1,0 +1,84 @@
+// 核心逻辑层的数据类型。
+// 注意:logic/ 目录下的文件必须是"纯 TypeScript",不能 import 'cc'(Cocos 引擎),
+// 这样才能在没有 Cocos 的环境里自动测试。
+// 另外:类型导入请写 `import type`,不要使用 enum 和"构造函数参数属性",
+// 这是为了让 Node 能直接运行这些文件做测试,同时 Cocos 也能正常编译。
+
+/** 物品默认尺寸(房间坐标系,单位 px) */
+export const DEFAULT_ITEM_SIZE = 110;
+
+/** 房间坐标系尺寸:原点在左上角,x 向右,y 向下 */
+export const ROOM_WIDTH = 640;
+export const ROOM_HEIGHT = 640;
+
+/** 一件物品的关卡配置 */
+export interface ItemSpec {
+  /** 关卡内唯一编号,如 "i01" */
+  id: string;
+  /** 物品种类(对应 items.json 里的素材),如 "block" */
+  type: string;
+  /** 所属分类,如 "toy"。每个物品的分类固定 */
+  category: string;
+  /** 物品中心点坐标(房间坐标系) */
+  x: number;
+  y: number;
+  /** 尺寸,不写则用默认值 */
+  w?: number;
+  h?: number;
+  /** 层级:数字越大越在上面,会压住层级更低且重叠的物品 */
+  layer: number;
+}
+
+/** 分类箱队列里的一项:某个分类的一只箱子 */
+export interface BinSpec {
+  category: string;
+  /** 这只箱子能装几件 */
+  capacity: number;
+}
+
+/** 猫咪参数(第一版阶段三才使用) */
+export interface CatConfig {
+  enabled: boolean;
+  /** 两次捣乱判定的间隔范围(秒) */
+  intervalMin: number;
+  intervalMax: number;
+  /** 每关最多捣乱次数 */
+  maxMischief: number;
+}
+
+/** 星级评价条件。三星要求同时满足,不满足三星再看两星,否则一星 */
+export interface StarRule {
+  /** 允许的猫咪捣乱次数上限 */
+  maxMischief: number;
+  /** 允许的暂存槽同时占用数上限(峰值) */
+  maxPeakSlots: number;
+}
+
+export interface LevelData {
+  id: number;
+  name: string;
+  theme: string;
+  /** 暂存槽数量 */
+  slotCapacity: number;
+  /** 同时显示的分类箱数量(第一版固定 3) */
+  visibleBins: number;
+  /** 分类箱队列,按顺序出场:前 visibleBins 只一开始就显示 */
+  bins: BinSpec[];
+  items: ItemSpec[];
+  cat: CatConfig;
+  stars: { two: StarRule; three: StarRule };
+}
+
+/** 物品当前所在位置 */
+export type ItemStatus = 'board' | 'slot' | 'stored';
+
+/** 游戏状态 */
+export type GameStatus = 'playing' | 'won' | 'lost';
+
+/** 取物品尺寸 */
+export function itemW(spec: ItemSpec): number {
+  return spec.w === undefined ? DEFAULT_ITEM_SIZE : spec.w;
+}
+export function itemH(spec: ItemSpec): number {
+  return spec.h === undefined ? DEFAULT_ITEM_SIZE : spec.h;
+}

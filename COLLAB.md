@@ -27,6 +27,13 @@
 3. 推送前必须先执行 `git pull --rebase origin main`;出现冲突,**停下来告诉用户**,不要强行覆盖。
 4. 禁止 `git push --force`、`git reset --hard`、`git clean -fd`、删除他人文件。
 5. 提交前必须通过:`./tools/run.sh --test tests/*.test.ts` 和 `./tools/run.sh tools/check-levels.ts`。
+6. **收工必须提交**。所有窗口共用同一个工作目录,任何人留下的未提交改动都会让**别人**的 `git pull --rebase` 直接失败(`error: please commit or stash them`)。离开前把手上改动 commit 掉,哪怕说明写"WIP";不要带着未提交状态过夜。
+7. **绝不动别人的未提交改动**。工作区里不是自己负责的文件(见上面的归属表)处于 `M` / `D` / `??` 状态时,禁止 `git stash`、`git pull --rebase --autostash`、`git checkout -- <文件>`、`git restore`、`git clean`,也不要顺手替别人提交。发现挡路,就在汇报里说明并告诉用户,由对方窗口处理。
+8. **pull 失败先看是不是真的落后**。`git pull --rebase` 报错时按这个顺序查:
+   - `git status`:有别人的未提交改动 → 见第 7 条,不要 stash,告诉用户
+   - `git rev-list --count HEAD..origin/main`:结果为 `0` 说明**根本不落后**,别的窗口的 rebase 已经把你的提交搬到了最新之上,直接 `git push` 即可
+   - 只有在确实落后、且工作区干净时才 rebase
+9. **网络抖动不算冲突**。`github.com:443` 会间歇性 `Connection timed out` / `Error in the HTTP2 framing layer`,这与写法无关。隔 15~20 秒重试 `push` 通常 2~4 次就能成功;连续失败再报告用户。**不要**因为推不上去就 `--force`。
 
 ## 纯逻辑代码约束(A、B)
 `logic/` 下禁止 `import 'cc'`、禁止 enum、禁止构造函数参数属性;类型导入用 `import type`。这样 Node 能直接跑测试。

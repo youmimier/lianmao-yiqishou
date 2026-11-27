@@ -54,6 +54,11 @@
 
 | `docs/requests/D-to-A-临时暂存槽与复活.md` | 奖励设计已定(复活 + 临时槽,两个都要)。需要 A 在 GameState 提供 `grantTemporarySlots / canGrantTemporarySlots / canRevive`,并处理"updateStatus 会卡住 lost 状态"、上限强制、极端无解的**回滚**、猫咪/求解器/存档边界,附 9 条必写测试 | P1 |
 
+## 我改过的共享文件(已获用户批准)
+- `COLLAB.md`:Git 规则新增第 6~9 条(收工必须提交 / 绝不动别人的未提交改动 / pull 失败先用 `git rev-list --count HEAD..origin/main` 确认是否真落后 / 网络抖动重试而非强推)。
+  起因:本窗口推送时 `git pull --rebase` 连续 10 次失败,原因不是冲突也不是网络,而是另有窗口留了未提交的 `tests/cat/` 改动;用 stash 绕过会抽走别人的在写代码,所以改为先查是否真落后,结果发现根本不落后,直接 push 成功。
+- `CHANGELOG.md`:追加"阶段五准备(微信平台调研,窗口 D)"一节(按共享文件"只追加"的约定)。
+
 ## 未核实项(必须明说)
 
 1. **"个人主体能否开通流量主"** —— 官方开通条件只写 UV>500 等,全文未提主体类型,也没有正面肯定句。建议以后台实际点击为准。

@@ -31,3 +31,8 @@
 - `GameState` 新增 `relocateItem(index, x, y)`:猫把场上物品挪位置,只改坐标、不改去向,重算遮挡并重新判定胜负;越界/不在场上/已结束返回 false 且不改状态(应答 `docs/requests/B-to-A-relocate-item.md`)。
 - `GameState.items` 改为关卡物品的**副本**,`clone()` 复制当前物品;`relocateItem` 整体替换 `blockers`,修掉 `BUG_LOG.md` 潜在隐患-1 / -2。
 - 新增 5 项 `relocateItem` 测试,测试总数 33 → 38。`GameState` 现在结构上满足猫咪系统的 `CatHost`,窗口 B 可直接接线。
+
+## 难度调整(第 8~10 关,窗口 A)
+- 按要求调低第 8~10 关:重排布局,单件更多、堆得更少,最少暂存槽从 4 / 4 / 4 降到 3 / 3 / 3(暂存槽余量 1 格 → 2 格)。
+- 星级条件同步:第 8~10 关三星 3 格、两星 5 格。第 10 关仍保留唯一的四层堆,第 9 关仍有 4 叠三层。
+- `tests/levels.test.ts` 的难度约定表同步更新,10 关全部可通关,38 项测试通过。

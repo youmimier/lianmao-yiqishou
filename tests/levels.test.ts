@@ -26,7 +26,7 @@ const ITEM_COUNT: { [id: number]: number } = {
  * 改关卡后如果这个数变了,说明难度被改了,要同步更新 docs/status/A.md 和星级条件。
  */
 const MIN_SLOTS: { [id: number]: number } = {
-  3: 0, 4: 1, 5: 2, 6: 3, 7: 3, 8: 4, 9: 4, 10: 4,
+  3: 0, 4: 1, 5: 2, 6: 3, 7: 3, 8: 3, 9: 3, 10: 3,
 };
 
 /** 分类只能用这 6 种(界面 Palette.ts 里有对应的名字和颜色) */

@@ -46,24 +46,26 @@ test('预警阶段:从判定到真正挪动物品至少 走动+抬爪 那么久,
   assert.notDeepEqual(positions(game), before, '扒拉后确实有一件物品换了位置');
 });
 
-test('预警阶段点猫可以驱赶:逃跑、本次捣乱取消、不计数', () => {
+test('预警阶段点猫可以驱赶:逃跑、本次捣乱取消、物品不动,但消耗一次机会', () => {
   const { cat, game } = makeCatRig(simpleLevel(), { seed: 14 });
   cat.update(20.05);
   assert.equal(cat.state, 'WALK');
   const before = positions(game);
+  assert.equal(cat.quotaLeft, 3);
   const r = cat.tap();
   assert.equal(r.hit, true);
   assert.equal(r.cancelled, true);
   assert.equal(r.state, 'RUN_AWAY');
   assert.ok(r.itemIndex >= 0, '告诉界面这次要取消的是哪件物品');
   assert.deepEqual(positions(game), before, '取消后物品一点没动');
-  assert.equal(game.mischiefCount, 0, '取消的捣乱不计数');
+  assert.equal(game.mischiefCount, 0, '被驱赶不算"捣乱过一次",不影响星级');
+  assert.equal(cat.quotaLeft, 2, '驱赶也消耗一次机会');
 
   // 逃跑动画结束 → 回到待机,重新排期
   cat.update(0.9);
   assert.equal(cat.state, 'IDLE');
   assert.ok(Math.abs(cat.checkTimer - 20) < 1e-6);
-  // 再过 20 秒还会判定(取消不消耗本关次数)
+  // 再过 20 秒还会判定(还剩机会)
   cat.update(20.01);
   assert.equal(cat.state, 'WALK');
 });
@@ -75,6 +77,29 @@ test('抬爪阶段点猫同样可以驱赶', () => {
   const r = cat.tap();
   assert.equal(r.cancelled, true);
   assert.equal(game.mischiefCount, 0);
+  assert.equal(cat.quotaLeft, 2);
+});
+
+test('驱赶 3 次后猫咪离场:不能靠一直戳猫把捣乱全躲掉,但也没真被捣乱', () => {
+  const { cat, game } = makeCatRig(simpleLevel(), { seed: 30 });
+  const before = positions(game);
+  const worlds: number[] = [];
+  for (let k = 0; k < 3; k++) {
+    cat.update(20.05); // 判定 → WALK
+    assert.equal(cat.state, 'WALK', '第 ' + (k + 1) + ' 次判定');
+    const r = cat.tap();
+    assert.equal(r.cancelled, true);
+    cat.update(0.95); // 逃跑结束
+    assert.equal(cat.state, 'IDLE');
+    worlds.push(cat.quotaLeft);
+  }
+  assert.deepEqual(worlds, [2, 1, 0], '每驱赶一次少一次机会');
+  assert.equal(cat.isGone, true, '机会用完,猫咪离场');
+  assert.equal(game.mischiefCount, 0, '三次都被赶走了,一次也没真捣乱');
+  assert.deepEqual(positions(game), before, '物品全程没动');
+  run(cat, 200);
+  assert.equal(cat.state, 'IDLE');
+  assert.equal(game.mischiefCount, 0, '之后也不会再来');
 });
 
 test('扒拉动作已经开始就来不及了', () => {
@@ -98,6 +123,7 @@ test('待机时点猫没有影响,也不会重置倒计时(不能被刷)', () =>
   assert.equal(r.reason, 'no-mischief-pending');
   assert.equal(cat.state, 'IDLE');
   assert.equal(cat.checkTimer, timer, '倒计时不受影响');
+  assert.equal(cat.quotaLeft, 3, '待机时点猫也不扣机会');
   cat.update(10.05);
   assert.equal(cat.state, 'WALK', '还是按原定时间判定');
 });

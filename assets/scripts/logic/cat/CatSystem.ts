@@ -3,8 +3,9 @@
 // 设计要点:
 //   * 时间完全由外部传入的 update(dt) 推进,不用真实时钟 —— 可以精确测试、可以暂停。
 //   * 随机数由外部注入(rng),同一 seed 的进程完全可复现。
-//   * 每 intervalMin~intervalMax 秒判定一次;判定成功才行动;每关最多 maxMischief 次。
-//   * 捣乱前一定有预警(WALK 走过去 + PREPARE_MISCHIEF 抬爪),这段时间点猫就能驱赶。
+//   * 每 intervalMin~intervalMax 秒判定一次;判定成功才行动;每关最多 maxMischief 次机会。
+//   * 捣乱前一定有预警(WALK 走过去 + PREPARE_MISCHIEF 抬爪),这段时间点猫就能驱赶,
+//     但**驱赶同样消耗一次机会**(防止玩家一直戳猫把捣乱全躲掉)。
 //   * 目标与落点必须通过 CatSafety 的安全检查(只碰未被压住的场上物品、物品总数不变、不会死局),
 //     任何一项不通过就取消本次捣乱,不计数。
 //
@@ -62,6 +63,12 @@ export class CatSystem {
   plan: MischiefPlan | null;
   /** 事件队列,界面用 drainEvents() 取走 */
   events: CatEvent[];
+  /**
+   * 本关已经消耗掉的"机会"数:捣乱成功一次算一次,**被玩家驱赶一次也算一次**。
+   * 这样玩家不能靠一直戳猫把捣乱全躲掉。上限是 config.maxMischief。
+   * 初始值取 GameState.mischiefCount,读档/重建时已经发生的捣乱不会重复计算。
+   */
+  spent: number;
 
   constructor(opts: CatSystemOptions) {
     this.host = opts.host;
@@ -74,22 +81,23 @@ export class CatSystem {
     this.stateTimer = 0;
     this.plan = null;
     this.events = [];
+    // 已经成功捣乱过的次数记在 GameState 上,重建猫咪系统时接着算,不重复消耗机会
+    this.spent = Math.max(0, Math.floor(this.host.mischiefCount));
     // 第一次判定也从"开局后 20~30 秒"开始算
     this.checkTimer = this.isEnabled() ? this.pickInterval() : Infinity;
   }
 
-  /** 本关还允许捣乱几次(次数记在 GameState 上,读档后也正确) */
+  /** 本关还剩几次机会(捣乱成功和被驱赶都会消耗) */
   get quotaLeft(): number {
     const max = Math.max(0, Math.floor(this.config.maxMischief));
-    return Math.max(0, max - Math.max(0, Math.floor(this.host.mischiefCount)));
+    return Math.max(0, max - this.spent);
   }
 
-  /** 猫咪是否已经永远不会再行动(关卡没开猫,或本关次数已用完) */
+  /** 猫咪是否已经离场(关卡没开猫,或本关机会用完并播完最后一段动画) */
   get isGone(): boolean {
     if (!this.isEnabled()) return true;
-    if (this.quotaLeft > 0) return false;
-    // 次数用完:等手上这次动作播完才真正离场
-    return this.state === 'IDLE' || this.state === 'RUN_AWAY';
+    // 机会用完了,还要等手上这次动作(扒拉/逃跑)播完才真的不在画面里
+    return this.quotaLeft <= 0 && this.state === 'IDLE';
   }
 
   /** 当前预警锁定的目标物品下标;-1 表示没有 */
@@ -163,6 +171,8 @@ export class CatSystem {
     if (this.state === 'WALK' || this.state === 'PREPARE_MISCHIEF') {
       const itemIndex = this.targetItem;
       this.plan = null;
+      // 驱赶也算消耗一次机会:否则玩家一直戳猫就能把捣乱全躲掉
+      this.spent += 1;
       this.emit({ type: 'cancelled', reason: 'shooed', itemIndex, time: this.elapsed });
       this.enter('RUN_AWAY', this.timing.runAwaySeconds);
       return { hit: true, cancelled: true, itemIndex, reason: 'shooed', state: this.state };
@@ -262,8 +272,9 @@ export class CatSystem {
       this.cancel('unsafe', plan.itemIndex);
       return;
     }
-    // 计一次捣乱(影响星级)。数量守恒由 CatSafety 保证
+    // 计一次捣乱(影响星级),并消耗一次机会。数量守恒由 CatSafety 保证
     this.host.mischiefCount += 1;
+    this.spent += 1;
     this.emit({ type: 'mischief', itemIndex: plan.itemIndex, from, to: { x: plan.to.x, y: plan.to.y }, time: this.elapsed });
     this.enter('MISCHIEF', this.timing.mischiefSeconds);
   }

@@ -40,7 +40,7 @@ export interface LevelStats {
 }
 
 /** 统计遮挡:最大堆叠深度、开局被压住的物品数、遮挡对数 */
-function occlusionStats(level: LevelData): { maxDepth: number; blockedAtStart: number; coverPairs: number } {
+export function occlusionStats(level: LevelData): { maxDepth: number; blockedAtStart: number; coverPairs: number } {
   const blockers = computeBlockers(level.items);
   let blockedAtStart = 0;
   for (const b of blockers) if (b.length > 0) blockedAtStart++;

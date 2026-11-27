@@ -1,5 +1,6 @@
 import type { LevelData } from './Types';
 import { itemW, itemH, ROOM_WIDTH, ROOM_HEIGHT } from './Types';
+import { isCovering } from './Occlusion';
 
 /**
  * 检查关卡配置本身是否合法(不含"能否通关",那个由 Solver 判断)。
@@ -23,6 +24,16 @@ export function validateLevel(level: LevelData): string[] {
     if (it.x - hw < 0 || it.x + hw > ROOM_WIDTH || it.y - hh < 0 || it.y + hh > ROOM_HEIGHT) {
       err('物品 ' + it.id + ' 超出房间范围');
     }
+  }
+
+  // 关键物品必须是"真的被压住"的:否则它其实一开局就能点,标记写错了
+  for (let i = 0; i < level.items.length; i++) {
+    if (!level.items[i].key) continue;
+    let covered = false;
+    for (let j = 0; j < level.items.length; j++) {
+      if (i !== j && isCovering(level.items[j], level.items[i])) covered = true;
+    }
+    if (!covered) err('物品 ' + level.items[i].id + ' 标了关键物品,但并没有被别的物品压住');
   }
 
   // 每种分类:物品数量必须等于该分类所有箱子的容量之和,否则永远收不完或有空箱

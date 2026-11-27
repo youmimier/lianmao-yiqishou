@@ -11,13 +11,23 @@ import { validateLevel } from '../assets/scripts/logic/LevelValidator';
 import { isCovering } from '../assets/scripts/logic/Occlusion';
 import { solveLevel } from '../assets/scripts/logic/Solver';
 import { GameState } from '../assets/scripts/logic/GameState';
-import { minSlotsNeeded } from '../tools/level-stats';
+import { minSlotsNeeded, occlusionStats } from '../tools/level-stats';
 
 const LEVEL_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'resources', 'data', 'levels');
 
 /** 设计约定:每关的物品件数 */
 const ITEM_COUNT: { [id: number]: number } = {
-  1: 8, 2: 12, 3: 16, 4: 20, 5: 20, 6: 24, 7: 24, 8: 28, 9: 30, 10: 30,
+  1: 8, 2: 12, 3: 16, 4: 20, 5: 20, 6: 24, 7: 24, 8: 30, 9: 36, 10: 42,
+};
+
+/** 设计约定:每关的最大堆叠深度(1 = 完全不叠) */
+const MAX_DEPTH: { [id: number]: number } = {
+  1: 1, 2: 1, 3: 1, 4: 2, 5: 2, 6: 2, 7: 3, 8: 2, 9: 3, 10: 3,
+};
+
+/** 设计约定:第 8~10 关的猫咪捣乱次数上限;第 1~7 关还没开猫 */
+const CAT_MISCHIEF: { [id: number]: number } = {
+  1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 1, 9: 2, 10: 3,
 };
 
 /**
@@ -26,7 +36,7 @@ const ITEM_COUNT: { [id: number]: number } = {
  * 改关卡后如果这个数变了,说明难度被改了,要同步更新 docs/status/A.md 和星级条件。
  */
 const MIN_SLOTS: { [id: number]: number } = {
-  3: 0, 4: 1, 5: 2, 6: 3, 7: 3, 8: 3, 9: 3, 10: 3,
+  3: 0, 4: 1, 5: 2, 6: 3, 7: 3, 8: 3, 9: 4, 10: 4,
 };
 
 /** 分类只能用这 6 种(界面 Palette.ts 里有对应的名字和颜色) */
@@ -66,6 +76,46 @@ test('第 3~10 关:分类 4~6 种、同时显示 3 个箱子、暂存槽 5 格',
     assert.equal(level.visibleBins, 3, '第 ' + level.id + ' 关同时显示的箱子数');
     assert.equal(level.slotCapacity, 5, '第 ' + level.id + ' 关暂存槽格数');
     for (const c of cats) assert.ok(ALLOWED_CATEGORIES.indexOf(c) >= 0, '第 ' + level.id + ' 关出现未知分类 ' + c);
+  }
+});
+
+test('最大堆叠深度符合设计(第 8 关 2 层,第 9、10 关 3 层)', () => {
+  for (const level of levels) {
+    assert.equal(occlusionStats(level).maxDepth, MAX_DEPTH[level.id], '第 ' + level.id + ' 关最大堆叠深度不对');
+  }
+});
+
+test('猫咪配置:第 1~7 关不开猫,第 8~10 关分别 1 / 2 / 3 次', () => {
+  for (const level of levels) {
+    const expect = CAT_MISCHIEF[level.id];
+    assert.equal(level.cat.maxMischief, expect, '第 ' + level.id + ' 关捣乱次数不对');
+    assert.equal(level.cat.enabled, expect > 0, '第 ' + level.id + ' 关猫咪开关不对');
+    assert.ok(level.cat.intervalMin <= level.cat.intervalMax, '第 ' + level.id + ' 关判定间隔反了');
+  }
+});
+
+test('关键物品:第 8~10 关各有一批被压住的关键物品,且都是第一只箱子要收的类别', () => {
+  for (const level of levels.filter((l) => l.id >= 8)) {
+    const keys = level.items.filter((i) => i.key);
+    assert.ok(keys.length >= 3, '第 ' + level.id + ' 关关键物品太少');
+    const firstCat = level.bins[0].category;
+    for (const it of keys) {
+      assert.equal(it.category, firstCat, '关键物品 ' + it.id + ' 不是第一只箱子要收的类别');
+      assert.ok(level.items.some((o) => o !== it && isCovering(o, it)), '关键物品 ' + it.id + ' 没被压住');
+    }
+  }
+});
+
+test('重新开始能完全恢复初始状态', () => {
+  for (const level of levels) {
+    const a = new GameState(level);
+    const b = new GameState(level);
+    assert.equal(a.signature(), b.signature(), '第 ' + level.id + ' 关两次开局的初始状态不一致');
+    const res = solveLevel(level);
+    for (const m of res.path.slice(0, 3)) a.apply(m);
+    const again = new GameState(level);
+    assert.equal(again.signature(), b.signature(), '第 ' + level.id + ' 关玩过之后重开没有恢复初始');
+    assert.deepEqual(again.items, b.items, '第 ' + level.id + ' 关重开后物品坐标没有恢复');
   }
 });
 
@@ -125,6 +175,7 @@ test('难度曲线:第 3~10 关最少暂存槽数符合设计,且逐关不下降
 test('星级条件:三星不松于两星、不超过暂存槽容量、也不比理论最优还苛刻', () => {
   for (const level of levels) {
     assert.ok(level.stars.three.maxPeakSlots <= level.stars.two.maxPeakSlots, '第 ' + level.id + ' 关星级顺序反了');
+    assert.ok(level.stars.three.maxMischief <= level.stars.two.maxMischief, '第 ' + level.id + ' 关三星允许的捣乱次数比两星还多');
     assert.ok(level.stars.two.maxPeakSlots <= level.slotCapacity, '第 ' + level.id + ' 关两星条件超过暂存槽容量');
     assert.ok(level.stars.three.maxPeakSlots >= minSlotsOf(level), '第 ' + level.id + ' 关三星条件比最优解还苛刻');
   }

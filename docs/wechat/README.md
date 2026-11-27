@@ -53,3 +53,9 @@
 ## 注意:本窗口不改代码
 
 按 COLLAB.md,窗口 D 只写 `docs/wechat/` 和 `docs/status/D.md`。报告里提到的代码改动(广告接入、包体优化)都只是建议,由 A/B/C 窗口去实现。
+
+调研结论中需要别人动手的部分,已按协作规则写成请求文件:
+
+- [../requests/D-to-C-01-广告层与失败流程.md](../requests/D-to-C-01-广告层与失败流程.md)
+- [../requests/D-to-C-02-合规页面.md](../requests/D-to-C-02-合规页面.md)
+- [../requests/D-to-C-03-存档与隐私边界.md](../requests/D-to-C-03-存档与隐私边界.md)

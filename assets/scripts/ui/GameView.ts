@@ -1,7 +1,9 @@
-import { _decorator, Component, Node, Graphics, Label, UITransform, Color, view, ResolutionPolicy, Vec3 } from 'cc';
+import { _decorator, Component, Node, Graphics, Label, UITransform, Color, EventTouch, view, ResolutionPolicy, Vec3 } from 'cc';
 import type { LevelData } from '../logic/Types';
 import { itemW, itemH, ROOM_WIDTH, ROOM_HEIGHT } from '../logic/Types';
 import { GameState } from '../logic/GameState';
+import { solveState } from '../logic/Solver';
+import { CatSystem } from '../logic/cat/CatSystem';
 import { loadAllLevels } from '../level/LevelLoader';
 import { COLOR, ITEM_NAME, styleOf } from './Palette';
 
@@ -17,14 +19,29 @@ const BIN_W = 200;
 const BIN_H = 130;
 const SLOT_SIZE = 110;
 
+// ===== 猫咪(纯表现,规则全在 logic/cat/ 里)=====
+const CAT_RADIUS = 38; // 画的半径
+const CAT_HIT = 150; // 点击热区(比画的大一圈,手指好点)
+const CAT_WALK_SPEED = 900; // 走向目标的速度(px/秒)
+const CAT_RUN_SPEED = 1500; // 逃跑速度
+/** 待机时猫待的位置(房间右下角附近,屏幕坐标) */
+const CAT_HOME = { x: ROOM_WIDTH / 2 - 60, y: BOARD_CENTER_Y - ROOM_HEIGHT / 2 + 60 };
+
 function rgb(c: [number, number, number], a = 255): Color {
   return new Color(c[0], c[1], c[2], a);
+}
+
+function clamp(v: number, lo: number, hi: number): number {
+  if (v < lo) return lo;
+  if (v > hi) return hi;
+  return v;
 }
 
 /**
  * 游戏界面(阶段二原型)。
  * 挂在场景的 Canvas 节点上即可,所有画面由代码在运行时绘制,无需摆放节点。
- * 职责只有两件事:① 把玩家点击交给 GameState;② 根据 GameState 重新画出画面。
+ * 职责只有三件事:① 把玩家点击交给 GameState;② 根据 GameState 重新画出画面;
+ * ③ 每帧推进猫咪系统并按事件播动画。
  * 游戏规则全部在 logic/ 里,这里不做任何规则判断。
  */
 @ccclass('GameView')
@@ -36,11 +53,38 @@ export class GameView extends Component {
   private content: Node | null = null;
   /** 短暂显示的提示文字(操作被拒绝时用),空字符串表示不显示 */
   private hint = '';
+  /** 猫咪逻辑(关卡没开猫时也不会行动,isGone 为真) */
+  private cat: CatSystem | null = null;
+  /** 猫的画面节点:常驻,不随 refresh() 重建,保证动画连续、点击不断 */
+  private catNode: Node | null = null;
+  /** 猫的三层画布:警报圈 / 身体 / 五官。分层是为了各用一种颜色,互不串色 */
+  private catAlertNode: Node | null = null;
+  private catBodyNode: Node | null = null;
+  private catFaceNode: Node | null = null;
+  /** 猫当前画面位置(屏幕坐标) */
+  private catPos = { x: CAT_HOME.x, y: CAT_HOME.y };
+  /** 猫的表现计时(只用于抖动/眨眼这类小动画) */
+  private catClock = 0;
 
   start() {
     // 手机竖屏:按宽度适配
     view.setDesignResolutionSize(DESIGN_W, DESIGN_H, ResolutionPolicy.FIXED_WIDTH);
     this.content = this.makeNode('content', this.node);
+    // 猫的节点放在 content 之后:画在物品上面,点击也先命中它
+    this.catNode = this.makeNode('cat', this.node, this.catPos.x, this.catPos.y, CAT_HIT, CAT_HIT);
+    this.catAlertNode = this.makeNode('alert', this.catNode);
+    this.catBodyNode = this.makeNode('body', this.catNode);
+    this.catFaceNode = this.makeNode('face', this.catNode);
+    // 各层先各自建好 Graphics,之后每帧只 clear + 重画,不用反复 addComponent
+    this.catAlertNode.addComponent(Graphics);
+    this.catBodyNode.addComponent(Graphics);
+    this.catFaceNode.addComponent(Graphics);
+    this.catNode.active = false;
+    this.catNode.on(Node.EventType.TOUCH_END, (ev: EventTouch) => {
+      // 吞掉这次点击,免得穿透到下面的物品
+      ev.propagationStopped = true;
+      this.onTapCat();
+    });
     this.showMessage('加载中...');
     loadAllLevels(
       (levels) => {
@@ -54,10 +98,33 @@ export class GameView extends Component {
   /** 开始(或重新开始)某一关。重新开始会创建全新的 GameState,所有状态完全重置 */
   private startLevel(index: number) {
     this.levelIndex = index;
-    this.state = new GameState(this.levels[index]);
+    const state = new GameState(this.levels[index]);
+    this.state = state;
     this.hint = '';
     this.unscheduleAllCallbacks();
+    // 猫咪和 GameState 一起重建。GameState 本身就是 CatHost,不需要适配层
+    this.cat = new CatSystem({
+      host: state,
+      config: state.level.cat,
+      rng: () => Math.random(),
+      // 只在"找不到空位"的兜底路径才会真的跑求解器,正常不花钱
+      canStillWin: (h) => solveState(h as GameState).verdict === 'solvable',
+    });
+    this.catClock = 0;
+    this.catPos = { x: CAT_HOME.x, y: CAT_HOME.y };
+    if (this.catNode) {
+      this.catNode.setPosition(new Vec3(this.catPos.x, this.catPos.y, 0));
+      this.catNode.active = false; // 先在 update 里根据 isGone 决定显示
+    }
     this.refresh();
+  }
+
+  /** 每帧:推进猫咪逻辑 → 处理事件 → 更新画面 */
+  update(dt: number) {
+    if (!this.cat) return;
+    this.cat.update(dt);
+    this.handleCatEvents();
+    this.drawCat(dt);
   }
 
   /** 显示一条短提示,1.8 秒后自动消失 */
@@ -90,6 +157,170 @@ export class GameView extends Component {
       this.flashHint('要等对应的箱子出现,才能放进去');
     }
     this.refresh();
+  }
+
+  // ===================== 猫咪 =====================
+
+  /**
+   * 点猫 = 驱赶。
+   * 只有预警阶段(猫走过去 + 抬爪)点它才有用:猫逃跑、本次捣乱取消,但会消耗一次机会。
+   */
+  private onTapCat() {
+    const cat = this.cat;
+    if (!cat) return;
+    const r = cat.tap();
+    if (r.cancelled) {
+      this.flashHint('猫被你赶走了,还剩 ' + cat.quotaLeft + ' 次机会');
+      this.refresh();
+    } else if (r.reason === 'too-late') {
+      this.flashHint('它已经扒完了,赶不上啦');
+      this.refresh();
+    }
+  }
+
+  /** 把猫咪事件翻译成画面动作。逻辑状态已经是唯一真相,这里只负责表现 */
+  private handleCatEvents() {
+    const cat = this.cat;
+    if (!cat) return;
+    for (const e of cat.drainEvents()) {
+      if (e.type === 'mischief') {
+        // 物品在逻辑上已经被挪走了,重画一次让它出现在新位置
+        this.refresh();
+      }
+      // 'cancelled' 里只有玩家自己驱赶(shooed)需要提示,已经在 onTapCat 里给了;
+      // unsafe / no-candidate / game-over 玩家无感,不打扰
+    }
+  }
+
+  /** 每帧根据猫咪状态移动并重画猫本身(不碰物品节点,避免整屏重建) */
+  private drawCat(dt: number) {
+    const cat = this.cat;
+    const node = this.catNode;
+    const state = this.state;
+    if (!cat || !node) return;
+    // 关卡没开猫、机会用完、或者结算弹窗出来时不画猫
+    const visible = !cat.isGone && state !== null && state.status === 'playing';
+    if (!visible) {
+      if (node.active) node.active = false;
+      return;
+    }
+    if (!node.active) node.active = true;
+
+    this.catClock += dt;
+    const target = this.catTarget();
+    const speed = cat.state === 'RUN_AWAY' ? CAT_RUN_SPEED : CAT_WALK_SPEED;
+    const dx = target.x - this.catPos.x;
+    const dy = target.y - this.catPos.y;
+    const dist = Math.hypot(dx, dy);
+    const step = speed * dt;
+    if (dist > step && dist > 0.001) {
+      this.catPos.x += (dx / dist) * step;
+      this.catPos.y += (dy / dist) * step;
+    } else {
+      this.catPos.x = target.x;
+      this.catPos.y = target.y;
+    }
+    node.setPosition(new Vec3(this.catPos.x, this.catPos.y, 0));
+    this.paintCat();
+  }
+
+  /** 猫当前该待的位置(屏幕坐标):预警时站在目标物品旁边,逃跑时跑向最近的屏幕边缘 */
+  private catTarget(): { x: number; y: number } {
+    const cat = this.cat;
+    const state = this.state;
+    if (!cat || !state) return CAT_HOME;
+    const loX = -DESIGN_W / 2 + CAT_RADIUS;
+    const hiX = DESIGN_W / 2 - CAT_RADIUS;
+    const loY = BOARD_CENTER_Y - ROOM_HEIGHT / 2 + CAT_RADIUS;
+    const hiY = BOARD_CENTER_Y + ROOM_HEIGHT / 2 - CAT_RADIUS;
+    if (cat.state === 'RUN_AWAY') {
+      const dir = this.catPos.x < 0 ? -1 : 1;
+      return { x: dir * (DESIGN_W / 2 + 240), y: this.catPos.y };
+    }
+    const i = cat.targetItem;
+    if (i >= 0) {
+      const spec = state.items[i];
+      const sx = spec.x - ROOM_WIDTH / 2;
+      const sy = BOARD_CENTER_Y + ROOM_HEIGHT / 2 - spec.y;
+      // 站在物品左下方,别把物品整个挡住
+      const off = itemW(spec) / 2 + CAT_RADIUS - 10;
+      return { x: clamp(sx - off, loX, hiX), y: clamp(sy - off, loY, hiY) };
+    }
+    return CAT_HOME;
+  }
+
+  /**
+   * 画猫(占位美术:圆脑袋 + 三角耳朵 + 眼睛 + 胡须)。
+   * 分三层各用一个 Graphics:颜色不同才不会互相串色,每帧只 clear 自己那一层。
+   */
+  private paintCat() {
+    const cat = this.cat;
+    const alert = this.catAlertNode;
+    const body = this.catBodyNode;
+    const face = this.catFaceNode;
+    if (!cat || !alert || !body || !face) return;
+    const r = CAT_RADIUS;
+    const preparing = cat.state === 'PREPARE_MISCHIEF';
+
+    // 第一层:抬爪预警的橙色警报圈 —— 玩家只有这 1.6 秒能点它,必须显眼
+    const ga = alert.getComponent(Graphics)!;
+    ga.clear();
+    if (preparing) {
+      ga.lineWidth = 6;
+      ga.strokeColor = new Color(226, 120, 90, 210);
+      ga.circle(0, 0, r + 14 + Math.sin(this.catClock * 14) * 5);
+      ga.stroke();
+    }
+
+    // 第二层:耳朵 + 脑袋(同一个颜色,先填后描边)
+    const gb = body.getComponent(Graphics)!;
+    gb.clear();
+    gb.fillColor = rgb(COLOR.wood);
+    gb.moveTo(-r * 0.78, r * 0.42);
+    gb.lineTo(-r * 0.30, r * 1.30);
+    gb.lineTo(-r * 0.02, r * 0.50);
+    gb.close();
+    gb.moveTo(r * 0.78, r * 0.42);
+    gb.lineTo(r * 0.30, r * 1.30);
+    gb.lineTo(r * 0.02, r * 0.50);
+    gb.close();
+    gb.circle(0, 0, r);
+    gb.fill();
+    gb.strokeColor = rgb(COLOR.brown);
+    gb.lineWidth = 4;
+    gb.circle(0, 0, r);
+    gb.stroke();
+
+    // 第三层:眼睛(预警时瞪大,平时偶尔眨一下)+ 胡须
+    const gf = face.getComponent(Graphics)!;
+    gf.clear();
+    gf.fillColor = rgb(COLOR.text);
+    gf.strokeColor = rgb(COLOR.text);
+    const blinking = !preparing && Math.sin(this.catClock * 2.2) > 0.985;
+    if (blinking) {
+      gf.lineWidth = 4;
+      gf.moveTo(-r * 0.36, r * 0.12);
+      gf.lineTo(-r * 0.16, r * 0.12);
+      gf.moveTo(r * 0.16, r * 0.12);
+      gf.lineTo(r * 0.36, r * 0.12);
+      gf.stroke();
+    } else {
+      const er = preparing ? 7 : 5;
+      gf.circle(-r * 0.26, r * 0.12, er);
+      gf.fill();
+      gf.circle(r * 0.26, r * 0.12, er);
+      gf.fill();
+    }
+    gf.lineWidth = 3;
+    gf.moveTo(-r * 0.45, -r * 0.22);
+    gf.lineTo(-r * 0.95, -r * 0.30);
+    gf.moveTo(-r * 0.45, -r * 0.34);
+    gf.lineTo(-r * 0.92, -r * 0.46);
+    gf.moveTo(r * 0.45, -r * 0.22);
+    gf.lineTo(r * 0.95, -r * 0.30);
+    gf.moveTo(r * 0.45, -r * 0.34);
+    gf.lineTo(r * 0.92, -r * 0.46);
+    gf.stroke();
   }
 
   // ===================== 绘制 =====================

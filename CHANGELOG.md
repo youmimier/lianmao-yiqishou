@@ -79,3 +79,9 @@
 - `SlotBuffer` 新增 `removeSlot()`;`clone()` 复制临时槽与入口使用情况,猫咪安全预判拿到真实容量。
 - 新增 8 个测试覆盖窗口 D 列的 9 项检查,`tests/` 测试总数 42 → 50。
 - 详细签名与逐条对照写在 `docs/requests/D-to-A-临时暂存槽与复活.md` 第 9 节。
+
+## 界面接线:猫咪进 GameView(窗口 B,按用户要求越界改 ui/)
+- `assets/scripts/ui/GameView.ts` 接上 `CatSystem`:`startLevel()` 重建、`update(dt)` 每帧推进、`drainEvents()` 处理事件、`onTapCat()` 驱赶、`drawCat()` 按状态画猫。
+- 猫用常驻节点 + 三层 Graphics(警报圈/身体/五官),不随 `refresh()` 重建;点击热区 150px 并吞掉冒泡。
+- 抬爪预警时套抖动橙色警报圈;驱赶后提示"还剩 N 次机会";扒拉已开始提示"赶不上啦"。
+- **未在 Cocos 中运行验证**(本机无 Cocos),只做了语法检查与逻辑层 79 项测试。

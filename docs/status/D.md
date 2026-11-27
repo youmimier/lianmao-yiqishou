@@ -51,7 +51,7 @@
 | `docs/requests/D-to-C-02-合规页面.md` | 启动页《健康游戏忠告》全文 + 信息标识页(三字段待用户确认后填)、设置页放隐私指引入口与联系邮箱 | P1 |
 | `docs/requests/D-to-C-03-存档与隐私边界.md` | SaveManager 只走本地存储 + 版本号 + try/catch;严禁调个人信息类接口以保住"未处理任何用户信息"的简化路径 | P0 |
 
-**还没发、可能需要的**:奖励设计(看广告 +1 临时暂存槽 / 复活)一旦用户拍板,要再写一份 `D-to-A-*.md`,因为改动落在 `logic/GameState.ts`(窗口 A 的地盘)。
+| `docs/requests/D-to-A-临时暂存槽与复活.md` | 奖励设计已定(复活 + 临时槽,两个都要)。需要 A 在 GameState 提供 `grantTemporarySlots / canGrantTemporarySlots / canRevive`,并处理"updateStatus 会卡住 lost 状态"、上限强制、极端无解的**回滚**、猫咪/求解器/存档边界,附 9 条必写测试 | P1 |
 
 ## 未核实项(必须明说)
 

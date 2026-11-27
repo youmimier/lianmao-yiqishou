@@ -1,4 +1,5 @@
 import type { GameStatus, ItemSpec, ItemStatus, LevelData } from './Types';
+import { itemW, itemH, ROOM_WIDTH, ROOM_HEIGHT } from './Types';
 import { BinQueue } from './BinQueue';
 import { SlotBuffer } from './SlotBuffer';
 import { computeBlockers } from './Occlusion';
@@ -44,11 +45,18 @@ export interface TapResult {
  */
 export class GameState {
   readonly level: LevelData;
-  readonly items: ItemSpec[];
+  /**
+   * 物品列表。这是关卡物品的**副本**:猫咪扒拉会改 x/y,
+   * 不能改到关卡原始数据(否则用同一个 LevelData 重开一局会从被挪过的位置开始)。
+   */
+  items: ItemSpec[];
   /** 每件物品当前位置:board 场上 / slot 暂存槽 / stored 已入箱 */
   itemStatus: ItemStatus[];
-  /** 压住每件物品的物品下标(加载时算好,关卡内不变) */
-  readonly blockers: number[][];
+  /**
+   * 压住每件物品的物品下标。正常游戏过程中不变;
+   * 猫咪扒拉改坐标后会整份重算并替换(不原地修改,避免影响共享它的克隆)。
+   */
+  blockers: number[][];
   bins: BinQueue;
   slots: SlotBuffer;
   status: GameStatus;
@@ -60,9 +68,9 @@ export class GameState {
 
   constructor(level: LevelData, shared?: { blockers: number[][] }) {
     this.level = level;
-    this.items = level.items;
-    this.itemStatus = level.items.map(() => 'board' as ItemStatus);
-    this.blockers = shared ? shared.blockers : computeBlockers(level.items);
+    this.items = level.items.map((it) => ({ ...it }));
+    this.itemStatus = this.items.map(() => 'board' as ItemStatus);
+    this.blockers = shared ? shared.blockers : computeBlockers(this.items);
     this.bins = new BinQueue(level.bins, level.visibleBins);
     this.slots = new SlotBuffer(level.slotCapacity);
     this.status = 'playing';
@@ -74,6 +82,8 @@ export class GameState {
   /** 复制一份状态(求解器和"预判"使用)。关卡数据与遮挡关系共享,不复制 */
   clone(): GameState {
     const g = new GameState(this.level, { blockers: this.blockers });
+    // 位置可能被猫咪改过,不能从关卡数据重新拷,要拷当前状态
+    g.items = this.items.map((it) => ({ ...it }));
     g.itemStatus = this.itemStatus.slice();
     g.bins = this.bins.clone();
     g.slots = this.slots.clone();
@@ -137,6 +147,31 @@ export class GameState {
     this.slots.take(slotIndex);
     const result = this.putIntoBin(i, binPos);
     return this.finishMove(i, result);
+  }
+
+  /**
+   * 猫咪扒拉:把场上物品挪到新的中心点坐标。
+   * 只改坐标,不改物品去向(board / slot / stored 一个都不动),然后重算遮挡与胜负。
+   * 返回是否成功。以下情况返回 false 且不改任何状态:
+   * 游戏已结束、下标非法、物品不在场上、坐标越界或不是有限数。
+   * 注意:这里不做可解性检查,调用方(猫咪系统)执行前会先用 Solver 预判。
+   */
+  relocateItem(index: number, x: number, y: number): boolean {
+    if (this.status !== 'playing') return false;
+    if (!Number.isInteger(index) || index < 0 || index >= this.items.length) return false;
+    if (this.itemStatus[index] !== 'board') return false;
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
+    const spec = this.items[index];
+    const hw = itemW(spec) / 2;
+    const hh = itemH(spec) / 2;
+    if (x - hw < 0 || x + hw > ROOM_WIDTH || y - hh < 0 || y + hh > ROOM_HEIGHT) return false;
+    if (spec.x === x && spec.y === y) return true;
+    spec.x = x;
+    spec.y = y;
+    // 遮挡跟坐标有关,整份重算;整体替换数组,免得改到克隆共享的那一份
+    this.blockers = computeBlockers(this.items);
+    this.updateStatus();
+    return true;
   }
 
   /** 内部:物品入箱 */

@@ -26,3 +26,8 @@
 - 星级条件改为按"暂存槽峰值占用"初定:三星 = 理论最优,两星 = 最优 +2(封顶 5 格)。
 - 新增 `docs/requests/A-to-C-新增占位物品名.md`(新分类的 12 种物品缺中文占位名)。
 - 新增 `docs/status/A.md`。
+
+## 阶段三(规则接口:猫咪扒拉,窗口 A)
+- `GameState` 新增 `relocateItem(index, x, y)`:猫把场上物品挪位置,只改坐标、不改去向,重算遮挡并重新判定胜负;越界/不在场上/已结束返回 false 且不改状态(应答 `docs/requests/B-to-A-relocate-item.md`)。
+- `GameState.items` 改为关卡物品的**副本**,`clone()` 复制当前物品;`relocateItem` 整体替换 `blockers`,修掉 `BUG_LOG.md` 潜在隐患-1 / -2。
+- 新增 5 项 `relocateItem` 测试,测试总数 33 → 38。`GameState` 现在结构上满足猫咪系统的 `CatHost`,窗口 B 可直接接线。

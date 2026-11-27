@@ -58,3 +58,13 @@ const cat = new CatSystem({
 
 `tests/cat/FakeCatHost.ts` 用包装类实现 `CatHost`:内部包一个真实的 `GameState`,`relocateItem` 时改坐标 + `computeBlockers()` 重算 + `updateStatus()`,`clone()` 深拷贝物品。
 **这只存在于测试里**,不进 `assets/`,不影响正式代码。
+
+## A 已完成(窗口 A,2026-11-27)
+
+- `GameState.relocateItem(index, x, y): boolean` 已实现,语义按本请求:
+  只改坐标、`itemStatus` 一律不动、重算并**整体替换** `blockers`、执行后跑 `updateStatus()`。
+- 返回 false 的情况:游戏已结束(`status !== 'playing'`)、下标非法、物品不在场上(含已入箱/在暂存槽)、
+  坐标越界(含非有限数)。失败时任何状态都不改。位置没变时直接返回 true(不算失败)。
+- 请求里的两个隐患都已修,见 `BUG_LOG.md` 潜在隐患-1 / -2。
+- 测试:`tests/gamestate.test.ts` 新增 5 项(重算遮挡、挪上去产生遮挡、失败分支不改状态、关卡数据与克隆隔离、挪完仍能通关)。
+- `GameState` 现在结构上满足 `CatHost`,B 可以直接接线,不需要适配层。

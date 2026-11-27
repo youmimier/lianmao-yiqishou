@@ -205,6 +205,82 @@ test('同分类有两只箱子同时显示时,先用队列靠前的', () => {
   assert.equal(r.binCompleted, true);
 });
 
+// ===== 猫咪扒拉接口 relocateItem(见 docs/requests/B-to-A-relocate-item.md)=====
+
+test('relocateItem:挪走上层物品后,下层物品重新变成可点', () => {
+  // b 压住 a,把 b 挪到角落,a 就解锁了
+  const items = [makeItem('a', 'x', 0, 0, 200, 200), makeItem('b', 'x', 1, 1, 210, 210)];
+  const g = new GameState(makeLevel({ items, bins: [{ category: 'x', capacity: 2 }] }));
+  assert.equal(g.isTappable(0), false);
+  assert.equal(g.relocateItem(1, 500, 500), true);
+  assert.deepEqual(g.items[1], { ...g.items[1], x: 500, y: 500 });
+  assert.equal(g.isTappable(0), true, '压住它的物品挪走后应该能点');
+  assert.equal(g.isTappable(1), true);
+  // 物品去向没变:两件都还在场上
+  assert.equal(g.itemStatus[0], 'board');
+  assert.equal(g.itemStatus[1], 'board');
+});
+
+test('relocateItem:挪到别的物品身上会产生遮挡', () => {
+  // 两层物品,把上层那件挪到下层那件头上
+  const items = [makeItem('a', 'x', 0, 0, 200, 200), makeItem('b', 'x', 1, 1, 500, 200)];
+  const g = new GameState(makeLevel({ items, bins: [{ category: 'x', capacity: 2 }] }));
+  assert.equal(g.isTappable(0), true);
+  assert.equal(g.relocateItem(1, 210, 200), true);
+  assert.equal(g.isTappable(0), false, '被上层物品压住后不能再点');
+  assert.equal(g.isTappable(1), true);
+});
+
+test('relocateItem:越界、下标非法、不在场上、已结束都返回 false 且不改状态', () => {
+  const items = [makeItem('a', 'a', 0, 0, 200, 200), makeItem('b', 'a', 1, 0, 400, 200)];
+  const g = new GameState(makeLevel({ items, bins: [{ category: 'a', capacity: 2 }] }));
+  const before = g.signature();
+  assert.equal(g.relocateItem(0, 10, 200), false, '左边越界');
+  assert.equal(g.relocateItem(0, 200, 640), false, '下边越界');
+  assert.equal(g.relocateItem(0, Number.NaN, 200), false, '坐标非法');
+  assert.equal(g.relocateItem(9, 200, 200), false, '下标越界');
+  assert.equal(g.relocateItem(-1, 200, 200), false, '下标负数');
+  assert.equal(g.signature(), before, '失败时不能改状态');
+  assert.equal(g.items[0].x, 200);
+
+  // 已经入箱的物品不在场上,不能扒拉
+  g.tapItem(0);
+  assert.equal(g.itemStatus[0], 'stored');
+  assert.equal(g.relocateItem(0, 300, 300), false);
+
+  // 游戏结束后也不能扒拉
+  const g2 = new GameState(makeLevel({ items: [makeItem('1', 'a', 0)], bins: [{ category: 'a', capacity: 1 }] }));
+  g2.tapItem(0);
+  assert.equal(g2.status, 'won');
+  assert.equal(g2.relocateItem(0, 300, 300), false);
+});
+
+test('relocateItem:不改关卡原始数据,也不影响克隆和重开', () => {
+  const items = [makeItem('a', 'a', 0, 0, 200, 200), makeItem('b', 'a', 1, 0, 400, 200)];
+  const level = makeLevel({ items, bins: [{ category: 'a', capacity: 2 }] });
+  const g = new GameState(level);
+  const other = g.clone();
+  assert.equal(g.relocateItem(0, 300, 400), true);
+  assert.equal(g.items[0].x, 300, '当前状态要改');
+  assert.equal(level.items[0].x, 200, '关卡数据不能被改');
+  assert.equal(items[0].x, 200, '传给关卡的物品对象也不能被改');
+  assert.equal(other.items[0].x, 200, '已经存在的克隆不能被带改');
+  // 用同一个关卡数据再开一局,位置应该是原始的
+  const fresh = new GameState(level);
+  assert.equal(fresh.items[0].x, 200);
+  // 克隆改位置也不影响本体
+  other.relocateItem(1, 300, 400);
+  assert.equal(g.items[1].x, 400);
+});
+
+test('relocateItem:挪完仍然能正常通关', () => {
+  const items = [makeItem('a', 'x', 0, 0, 200, 200), makeItem('b', 'x', 1, 1, 210, 210)];
+  const g = new GameState(makeLevel({ items, bins: [{ category: 'x', capacity: 2 }] }));
+  g.relocateItem(1, 500, 500);
+  assert.equal(g.tapItem(1).ok, true);
+  assert.equal(g.tapItem(0).status, 'won');
+});
+
 test('星级:按捣乱次数与暂存槽峰值', () => {
   const items = [makeItem('1', 'a', 0)];
   const g = new GameState(makeLevel({ items, bins: [{ category: 'a', capacity: 1 }] }));

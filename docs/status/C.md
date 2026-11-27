@@ -13,13 +13,19 @@
 - [x] 2. 克隆仓库到 `~/Projects/lianmao-yiqishou`(65 个对象、74KB,与服务器端一致)
 - [x] 3. 补齐 Cocos 3.8.8 工程骨架:在 Dashboard 新建 `LianMaoGame` 空白工程当模板,复制其 `package.json` / `settings/` / `tsconfig.json` 进本仓库(未覆盖任何既有文件)
 - [x] 4. 导入 Dashboard 并打开 `~/Projects/lianmao-yiqishou`;新建并保存场景 `assets/scenes/game.scene`;`Canvas` 挂上 `GameView`;**预览成功运行**(60 FPS,Draw call 35,控制台 0 报错)
-- [ ] 5. 修复界面:预览是横屏 1280x720,画面被放大只露出中间一条 → 需改为竖屏 720x1280
-- [ ] 6. 第 1、2 关可完整玩通
-- [ ] 7. 提交 Cocos 生成的文件到 Git(需先经用户确认)
+- [x] 5. 修复界面:横屏 1280x720 → 已改为竖屏 720x1280(用户改「项目设置」,Cocos 侧操作)
+- [x] 5b. 布局错位修复:分类箱压住「剩余 N 件」→ 重排(BIN_H 150→130、标题 600、剩余 550、BIN_Y 455、房间居中 0);自检 7 个元素两两间距 ≥13px
+- [x] 5c. 「点了没反应」UX 缺陷:操作被拒绝时底部弹提示条(y=-580,1.8 秒消失)
+- [x] 6. 第 1、2 关在 Mac 上完整玩通(点击→入箱→胜利弹窗→星星正常显示→下一关)
+- [x] 7. Cocos 生成的文件已提交并推送(`e9597f6`),43 个文件;核对无 library/temp/local/build/profiles 混入
+- [x] 7b. `.gitignore` 加 `profiles/`(`aa63440`)
 
 ## 待办细节
-- 提交前必须先列清单让用户确认(用户要求:Cocos 默认文件提交前先告知)。
-- 建议在 `.gitignore` 追加 `profiles/`(本机个人偏好,不该进版本库)。
+- [进行中] A 的 `docs/requests/A-to-C-界面提示需求.md` 三项:① 关键物品 item.key 标记 ② 分类箱预告带容量 ③ 猫咪接线
+  - ③ 猫咪接线已被**另一个会话**写入 `assets/scripts/ui/GameView.ts`(未提交,+236 行),按 COLLAB 第 7 条我不动它,已请主控 M 协调
+  - ①② 同在 GameView.ts,被 ③ 挡住
+- `.creator/` 尚未定性(可能是编辑器本地数据),暂不提交,待查内容后决定是否入 .gitignore
+- `assets/game.scene` 目前在 `assets/` 根目录,`assets/scenes/` 是空文件夹;按归属应挪进 `assets/scenes/`,留待下次不忙时处理
 
 ## 已知待验证风险
 - "★/☆" 在微信小游戏字体里可能缺字。

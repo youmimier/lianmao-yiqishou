@@ -65,6 +65,8 @@ export class GameView extends Component {
   private catPos = { x: CAT_HOME.x, y: CAT_HOME.y };
   /** 猫的表现计时(只用于抖动/眨眼这类小动画) */
   private catClock = 0;
+  /** 上一次瞄准的物品旁边的屏幕坐标;扒拉动画期间猫要停在这里,不能立刻往家走 */
+  private catAnchor: { x: number; y: number } | null = null;
 
   start() {
     // 手机竖屏:按宽度适配
@@ -115,6 +117,7 @@ export class GameView extends Component {
         })
       : null;
     this.catClock = 0;
+    this.catAnchor = null;
     this.catPos = { x: CAT_HOME.x, y: CAT_HOME.y };
     if (this.catNode) {
       this.catNode.setPosition(new Vec3(this.catPos.x, this.catPos.y, 0));
@@ -248,8 +251,13 @@ export class GameView extends Component {
       const sy = BOARD_CENTER_Y + ROOM_HEIGHT / 2 - spec.y;
       // 站在物品左下方,别把物品整个挡住
       const off = itemW(spec) / 2 + CAT_RADIUS - 10;
-      return { x: clamp(sx - off, loX, hiX), y: clamp(sy - off, loY, hiY) };
+      // 记住这个点:扒拉动作一开始,cat.targetItem 就会变回 -1,
+      // 那时猫应该还站在原处做动作,而不是立刻掉头往家走
+      this.catAnchor = { x: clamp(sx - off, loX, hiX), y: clamp(sy - off, loY, hiY) };
+      return this.catAnchor;
     }
+    // 扒拉中的 0.5 秒:停在刚才下手的地方
+    if (cat.state === 'MISCHIEF' && this.catAnchor) return this.catAnchor;
     return CAT_HOME;
   }
 

@@ -19,4 +19,20 @@
 - 动画期间重复点击
 - 屏幕比例导致布局错乱
 
-(暂无实际 Bug 记录)
+## 潜在隐患-1 GameState.clone() 共享 blockers 数组
+
+- 发现日期:2025-11-27(窗口 B 写猫咪测试替身时发现)
+- 现象:还没有触发,但一旦有人"原地修改 blockers",已经复制出去的状态(求解器手里的那份)会被一起改掉。
+- 原因:`GameState.clone()` 里 `new GameState(this.level, { blockers: this.blockers })` 传的是同一个数组。
+- 建议:克隆时深拷贝,或者约定"改遮挡就整个替换数组"。
+- 状态:未修复(未接线,见 docs/requests/B-to-A-relocate-item.md)
+- 相关文件:assets/scripts/logic/GameState.ts
+
+## 潜在隐患-2 GameState.items 与关卡数据是同一批对象
+
+- 发现日期:2025-11-27(同上)
+- 现象:如果将来有代码修改 `items[i].x/y`,会连带改掉 `level.items`;用同一个 level 对象再 `new GameState(level)` 会从"被改过的位置"开始。
+- 原因:构造函数里 `this.items = level.items`,没有复制。
+- 建议:构造时复制一份物品对象。
+- 状态:未修复(猫咪的 relocateItem 接入前必须先定,见 docs/requests/B-to-A-relocate-item.md)
+- 相关文件:assets/scripts/logic/GameState.ts

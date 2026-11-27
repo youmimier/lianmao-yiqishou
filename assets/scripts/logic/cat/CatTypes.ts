@@ -1,0 +1,137 @@
+// 猫咪系统(纯逻辑)的类型与依赖接口。
+// 约束与 logic/ 其他文件相同:不 import 'cc'、不用 enum、类型用 import type,
+// 这样 Node 可以直接跑测试,猫咪逻辑也可以脱离画面单独验证。
+
+import type { GameStatus, ItemSpec, ItemStatus } from '../Types';
+
+/**
+ * 状态机状态。名字按设计文档固定,界面按它播放待机/走动/抬爪/扒拉/逃跑动画。
+ * IDLE 待机 → WALK 走向目标 → PREPARE_MISCHIEF 预警(抬爪) → MISCHIEF 扒拉 → RUN_AWAY 逃跑 → IDLE
+ */
+export type CatState = 'IDLE' | 'WALK' | 'PREPARE_MISCHIEF' | 'MISCHIEF' | 'RUN_AWAY';
+
+/** 房间坐标系里的一点 */
+export interface Point {
+  x: number;
+  y: number;
+}
+
+/** 一次捣乱计划:扒拉哪件物品、从哪挪到哪 */
+export interface MischiefPlan {
+  /** 被扒拉的物品下标 */
+  itemIndex: number;
+  /** 计划制定时物品的位置(只用于界面表现) */
+  from: Point;
+  /** 扒拉后的落点 */
+  to: Point;
+}
+
+/**
+ * 猫咪操作游戏状态所需的最小接口(端口)。
+ *
+ * 目前 `logic/GameState.ts` 还缺 `relocateItem`,已写请求:docs/requests/B-to-A-relocate-item.md。
+ * A 把这个方法补上之后,GameState 就自动满足本接口,接入时不需要额外适配层。
+ * 在 A 完成之前,tests/cat/FakeCatHost.ts 用测试替身先跑通全部逻辑。
+ */
+export interface CatHost {
+  /** 游戏是否还在进行(胜利/失败后猫咪不再行动) */
+  readonly status: GameStatus;
+  /** 全部物品(关卡里定义的那批,长度不变,只改坐标) */
+  readonly items: readonly ItemSpec[];
+  /** 每件物品当前所在位置:board 场上 / slot 暂存槽 / stored 已入箱 */
+  readonly itemStatus: readonly ItemStatus[];
+  /** 物品是否在场上且没被压住(猫咪只允许扒拉这种物品) */
+  isTappable(index: number): boolean;
+  /**
+   * 把场上的物品挪到新的中心点(只改坐标,不改变物品去向),并重算遮挡关系。
+   * 返回是否成功;物品不在场上、坐标越界等情况返回 false。
+   */
+  relocateItem(index: number, x: number, y: number): boolean;
+  /** 复制一份当前状态,用于"先预判再执行" */
+  clone(): CatHost;
+  /** 已经发生的捣乱次数(星级评价用)。猫咪每成功捣乱一次就 +1 */
+  mischiefCount: number;
+}
+
+/**
+ * 猫咪的时间参数(单位:秒)。
+ * 判定间隔和每关次数上限来自关卡 JSON 的 cat 字段;
+ * 这里的几个时长是表现节奏,先给默认值,以后可以在 cat 配置里再暴露。
+ */
+export interface CatTiming {
+  /** 从待机走到目标物品旁边的时间(属预警的一部分) */
+  walkSeconds: number;
+  /** 抬爪预警时间:这段时间里点猫可以驱赶,取消本次捣乱 */
+  prepareSeconds: number;
+  /** 扒拉动作时间 */
+  mischiefSeconds: number;
+  /** 逃跑动作时间(结束后回到待机,重新开始下一次判定倒计时) */
+  runAwaySeconds: number;
+  /** 一次捣乱最多尝试几个候选落点(每个候选都要跑一次可解性预判,不宜太大) */
+  planAttempts: number;
+  /** 落点与原位置的最小距离(px)。太近的话玩家看不出发生过什么 */
+  minMoveDistance: number;
+}
+
+/** 默认时间参数。预警(走动+抬爪)合计 2.5 秒,足够玩家反应 */
+export const DEFAULT_CAT_TIMING: CatTiming = {
+  walkSeconds: 0.9,
+  prepareSeconds: 1.6,
+  mischiefSeconds: 0.5,
+  runAwaySeconds: 0.9,
+  planAttempts: 12,
+  minMoveDistance: 60,
+};
+
+/** 合并外部传入的时间参数与默认值(不修改默认值对象) */
+export function makeCatTiming(over?: Partial<CatTiming>): CatTiming {
+  const t: CatTiming = {
+    walkSeconds: DEFAULT_CAT_TIMING.walkSeconds,
+    prepareSeconds: DEFAULT_CAT_TIMING.prepareSeconds,
+    mischiefSeconds: DEFAULT_CAT_TIMING.mischiefSeconds,
+    runAwaySeconds: DEFAULT_CAT_TIMING.runAwaySeconds,
+    planAttempts: DEFAULT_CAT_TIMING.planAttempts,
+    minMoveDistance: DEFAULT_CAT_TIMING.minMoveDistance,
+  };
+  if (over) {
+    if (over.walkSeconds !== undefined) t.walkSeconds = over.walkSeconds;
+    if (over.prepareSeconds !== undefined) t.prepareSeconds = over.prepareSeconds;
+    if (over.mischiefSeconds !== undefined) t.mischiefSeconds = over.mischiefSeconds;
+    if (over.runAwaySeconds !== undefined) t.runAwaySeconds = over.runAwaySeconds;
+    if (over.planAttempts !== undefined) t.planAttempts = over.planAttempts;
+    if (over.minMoveDistance !== undefined) t.minMoveDistance = over.minMoveDistance;
+  }
+  return t;
+}
+
+/** 本次捣乱被取消的原因 */
+export type CatCancelReason =
+  /** 玩家在预警阶段点了猫 */
+  | 'shooed'
+  /** 场上没有可以安全扒拉的物品,或找不到安全落点 */
+  | 'no-candidate'
+  /** 安全检查不通过(预判会死局 / 目标物品已经不在场上) */
+  | 'unsafe'
+  /** 游戏已结束 */
+  | 'game-over';
+
+/**
+ * 猫咪事件。界面读取它播放动画、弹提示;
+ * 逻辑层只记录,由外部用 drainEvents() 取走。
+ */
+export type CatEvent =
+  | { type: 'state'; state: CatState; time: number }
+  | { type: 'mischief'; itemIndex: number; from: Point; to: Point; time: number }
+  | { type: 'cancelled'; reason: CatCancelReason; itemIndex: number; time: number };
+
+/** 点猫的结果,界面据此决定是播放"逃跑"还是"没反应" */
+export interface CatTapResult {
+  /** 是否点到了猫(false 表示猫不在场) */
+  hit: boolean;
+  /** 是否成功取消了本次捣乱 */
+  cancelled: boolean;
+  /** 被取消的捣乱目标物品下标;-1 表示没有目标 */
+  itemIndex: number;
+  reason?: 'shooed' | 'too-late' | 'no-mischief-pending' | 'cat-gone';
+  state: CatState;
+}

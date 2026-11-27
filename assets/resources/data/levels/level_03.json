@@ -1,0 +1,42 @@
+{
+  "id": 3,
+  "name": "熟悉轮换",
+  "theme": "livingroom",
+  "slotCapacity": 5,
+  "visibleBins": 3,
+  "bins": [
+    { "category": "toy", "capacity": 2 },
+    { "category": "stationery", "capacity": 2 },
+    { "category": "tableware", "capacity": 2 },
+    { "category": "book", "capacity": 4 },
+    { "category": "toy", "capacity": 2 },
+    { "category": "stationery", "capacity": 2 },
+    { "category": "tableware", "capacity": 2 }
+  ],
+  "items": [
+    { "id": "i01", "type": "block",    "category": "toy",        "x": 80,  "y": 80,  "w": 100, "h": 100, "layer": 0 },
+    { "id": "i02", "type": "pencil",   "category": "stationery", "x": 240, "y": 80,  "w": 100, "h": 100, "layer": 0 },
+    { "id": "i03", "type": "cup",      "category": "tableware",  "x": 400, "y": 80,  "w": 100, "h": 100, "layer": 0 },
+    { "id": "i04", "type": "novel",    "category": "book",       "x": 560, "y": 80,  "w": 100, "h": 100, "layer": 0 },
+
+    { "id": "i05", "type": "scissors", "category": "stationery", "x": 80,  "y": 240, "w": 100, "h": 100, "layer": 0 },
+    { "id": "i06", "type": "plate",    "category": "tableware",  "x": 240, "y": 240, "w": 100, "h": 100, "layer": 0 },
+    { "id": "i07", "type": "comic",    "category": "book",       "x": 400, "y": 240, "w": 100, "h": 100, "layer": 0 },
+    { "id": "i08", "type": "bear",     "category": "toy",        "x": 560, "y": 240, "w": 100, "h": 100, "layer": 0 },
+
+    { "id": "i09", "type": "spoon",    "category": "tableware",  "x": 80,  "y": 400, "w": 100, "h": 100, "layer": 0 },
+    { "id": "i10", "type": "album",    "category": "book",       "x": 240, "y": 400, "w": 100, "h": 100, "layer": 0 },
+    { "id": "i11", "type": "ball",     "category": "toy",        "x": 400, "y": 400, "w": 100, "h": 100, "layer": 0 },
+    { "id": "i12", "type": "notebook", "category": "stationery", "x": 560, "y": 400, "w": 100, "h": 100, "layer": 0 },
+
+    { "id": "i13", "type": "magazine", "category": "book",       "x": 80,  "y": 560, "w": 100, "h": 100, "layer": 0 },
+    { "id": "i14", "type": "car",      "category": "toy",        "x": 240, "y": 560, "w": 100, "h": 100, "layer": 0 },
+    { "id": "i15", "type": "eraser",   "category": "stationery", "x": 400, "y": 560, "w": 100, "h": 100, "layer": 0 },
+    { "id": "i16", "type": "bowl",     "category": "tableware",  "x": 560, "y": 560, "w": 100, "h": 100, "layer": 0 }
+  ],
+  "cat": { "enabled": false, "intervalMin": 20, "intervalMax": 30, "maxMischief": 0 },
+  "stars": {
+    "two":   { "maxMischief": 0, "maxPeakSlots": 2 },
+    "three": { "maxMischief": 0, "maxPeakSlots": 0 }
+  }
+}

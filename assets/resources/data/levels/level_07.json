@@ -1,0 +1,291 @@
+{
+  "id": 7,
+  "name": "六类难题",
+  "theme": "livingroom",
+  "slotCapacity": 5,
+  "visibleBins": 3,
+  "bins": [
+    {
+      "category": "tableware",
+      "capacity": 4
+    },
+    {
+      "category": "toy",
+      "capacity": 4
+    },
+    {
+      "category": "stationery",
+      "capacity": 4
+    },
+    {
+      "category": "book",
+      "capacity": 4
+    },
+    {
+      "category": "tool",
+      "capacity": 4
+    },
+    {
+      "category": "cloth",
+      "capacity": 4
+    }
+  ],
+  "items": [
+    {
+      "id": "i01",
+      "type": "pencil",
+      "category": "stationery",
+      "x": 420,
+      "y": 60,
+      "w": 100,
+      "h": 100,
+      "layer": 0
+    },
+    {
+      "id": "i02",
+      "type": "novel",
+      "category": "book",
+      "x": 540,
+      "y": 60,
+      "w": 100,
+      "h": 100,
+      "layer": 0
+    },
+    {
+      "id": "i03",
+      "type": "comic",
+      "category": "book",
+      "x": 300,
+      "y": 540,
+      "w": 100,
+      "h": 100,
+      "layer": 0
+    },
+    {
+      "id": "i04",
+      "type": "album",
+      "category": "book",
+      "x": 60,
+      "y": 60,
+      "w": 100,
+      "h": 100,
+      "layer": 0
+    },
+    {
+      "id": "i05",
+      "type": "block",
+      "category": "toy",
+      "x": 180,
+      "y": 540,
+      "w": 100,
+      "h": 100,
+      "layer": 0
+    },
+    {
+      "id": "i06",
+      "type": "tshirt",
+      "category": "cloth",
+      "x": 210,
+      "y": 540,
+      "w": 100,
+      "h": 100,
+      "layer": 1
+    },
+    {
+      "id": "i07",
+      "type": "cup",
+      "category": "tableware",
+      "x": 180,
+      "y": 180,
+      "w": 100,
+      "h": 100,
+      "layer": 0
+    },
+    {
+      "id": "i08",
+      "type": "hammer",
+      "category": "tool",
+      "x": 210,
+      "y": 180,
+      "w": 100,
+      "h": 100,
+      "layer": 1
+    },
+    {
+      "id": "i09",
+      "type": "bear",
+      "category": "toy",
+      "x": 180,
+      "y": 420,
+      "w": 100,
+      "h": 100,
+      "layer": 0
+    },
+    {
+      "id": "i10",
+      "type": "screwdriver",
+      "category": "tool",
+      "x": 210,
+      "y": 420,
+      "w": 100,
+      "h": 100,
+      "layer": 1
+    },
+    {
+      "id": "i11",
+      "type": "ball",
+      "category": "toy",
+      "x": 300,
+      "y": 60,
+      "w": 100,
+      "h": 100,
+      "layer": 0
+    },
+    {
+      "id": "i12",
+      "type": "sock",
+      "category": "cloth",
+      "x": 330,
+      "y": 60,
+      "w": 100,
+      "h": 100,
+      "layer": 1
+    },
+    {
+      "id": "i13",
+      "type": "car",
+      "category": "toy",
+      "x": 60,
+      "y": 540,
+      "w": 100,
+      "h": 100,
+      "layer": 0
+    },
+    {
+      "id": "i14",
+      "type": "wrench",
+      "category": "tool",
+      "x": 90,
+      "y": 540,
+      "w": 100,
+      "h": 100,
+      "layer": 1
+    },
+    {
+      "id": "i15",
+      "type": "scissors",
+      "category": "stationery",
+      "x": 420,
+      "y": 420,
+      "w": 100,
+      "h": 100,
+      "layer": 0
+    },
+    {
+      "id": "i16",
+      "type": "scarf",
+      "category": "cloth",
+      "x": 450,
+      "y": 420,
+      "w": 100,
+      "h": 100,
+      "layer": 1
+    },
+    {
+      "id": "i17",
+      "type": "plate",
+      "category": "tableware",
+      "x": 540,
+      "y": 300,
+      "w": 100,
+      "h": 100,
+      "layer": 0
+    },
+    {
+      "id": "i18",
+      "type": "magazine",
+      "category": "book",
+      "x": 570,
+      "y": 300,
+      "w": 100,
+      "h": 100,
+      "layer": 1
+    },
+    {
+      "id": "i19",
+      "type": "spoon",
+      "category": "tableware",
+      "x": 420,
+      "y": 180,
+      "w": 100,
+      "h": 100,
+      "layer": 0
+    },
+    {
+      "id": "i20",
+      "type": "notebook",
+      "category": "stationery",
+      "x": 450,
+      "y": 180,
+      "w": 100,
+      "h": 100,
+      "layer": 1
+    },
+    {
+      "id": "i21",
+      "type": "tape",
+      "category": "tool",
+      "x": 420,
+      "y": 210,
+      "w": 100,
+      "h": 100,
+      "layer": 2
+    },
+    {
+      "id": "i22",
+      "type": "bowl",
+      "category": "tableware",
+      "x": 60,
+      "y": 180,
+      "w": 100,
+      "h": 100,
+      "layer": 0
+    },
+    {
+      "id": "i23",
+      "type": "eraser",
+      "category": "stationery",
+      "x": 90,
+      "y": 180,
+      "w": 100,
+      "h": 100,
+      "layer": 1
+    },
+    {
+      "id": "i24",
+      "type": "cap",
+      "category": "cloth",
+      "x": 60,
+      "y": 210,
+      "w": 100,
+      "h": 100,
+      "layer": 2
+    }
+  ],
+  "cat": {
+    "enabled": false,
+    "intervalMin": 20,
+    "intervalMax": 30,
+    "maxMischief": 0
+  },
+  "stars": {
+    "two": {
+      "maxMischief": 0,
+      "maxPeakSlots": 5
+    },
+    "three": {
+      "maxMischief": 0,
+      "maxPeakSlots": 3
+    }
+  }
+}

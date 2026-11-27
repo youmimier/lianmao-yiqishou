@@ -1,0 +1,147 @@
+// 关卡文件测试:所有 assets/resources/data/levels/*.json 都要满足设计约定,
+// 不通过就说明改关卡改坏了。
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { LevelData } from '../assets/scripts/logic/Types';
+import { itemW, itemH } from '../assets/scripts/logic/Types';
+import { validateLevel } from '../assets/scripts/logic/LevelValidator';
+import { isCovering } from '../assets/scripts/logic/Occlusion';
+import { solveLevel } from '../assets/scripts/logic/Solver';
+import { GameState } from '../assets/scripts/logic/GameState';
+import { minSlotsNeeded } from '../tools/level-stats';
+
+const LEVEL_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'resources', 'data', 'levels');
+
+/** 设计约定:每关的物品件数 */
+const ITEM_COUNT: { [id: number]: number } = {
+  1: 8, 2: 12, 3: 16, 4: 20, 5: 20, 6: 24, 7: 24, 8: 28, 9: 30, 10: 30,
+};
+
+/**
+ * 设计约定:每关"最少要用到几格暂存槽"(最优玩法下的峰值占用)。
+ * 这个数越小越简单;它是定星级条件的依据,也是难度曲线的验收标准。
+ * 改关卡后如果这个数变了,说明难度被改了,要同步更新 docs/status/A.md 和星级条件。
+ */
+const MIN_SLOTS: { [id: number]: number } = {
+  3: 0, 4: 1, 5: 2, 6: 3, 7: 3, 8: 4, 9: 4, 10: 4,
+};
+
+/** 分类只能用这 6 种(界面 Palette.ts 里有对应的名字和颜色) */
+const ALLOWED_CATEGORIES = ['toy', 'stationery', 'tableware', 'book', 'tool', 'cloth'];
+
+/** 同一堆里的物品允许的最大偏移(px)。超过这个偏移说明是两堆东西碰在一起了 */
+const STACK_OFFSET = 40;
+
+function loadLevels(): LevelData[] {
+  const files = readdirSync(LEVEL_DIR).filter((f) => /^level_\d+\.json$/.test(f)).sort();
+  return files.map((f) => JSON.parse(readFileSync(join(LEVEL_DIR, f), 'utf8')) as LevelData);
+}
+
+const levels = loadLevels();
+
+test('关卡 1~10 齐全,文件名与 id 一致', () => {
+  assert.equal(levels.length, 10);
+  assert.deepEqual(levels.map((l) => l.id), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+});
+
+test('每关配置合法', () => {
+  for (const level of levels) {
+    assert.deepEqual(validateLevel(level), [], '第 ' + level.id + ' 关不合法');
+  }
+});
+
+test('物品件数符合设计表', () => {
+  for (const level of levels) {
+    assert.equal(level.items.length, ITEM_COUNT[level.id], '第 ' + level.id + ' 关物品件数不对');
+  }
+});
+
+test('第 3~10 关:分类 4~6 种、同时显示 3 个箱子、暂存槽 5 格', () => {
+  for (const level of levels.filter((l) => l.id >= 3)) {
+    const cats = new Set(level.items.map((i) => i.category));
+    assert.ok(cats.size >= 4 && cats.size <= 6, '第 ' + level.id + ' 关分类数 ' + cats.size);
+    assert.equal(level.visibleBins, 3, '第 ' + level.id + ' 关同时显示的箱子数');
+    assert.equal(level.slotCapacity, 5, '第 ' + level.id + ' 关暂存槽格数');
+    for (const c of cats) assert.ok(ALLOWED_CATEGORIES.indexOf(c) >= 0, '第 ' + level.id + ' 关出现未知分类 ' + c);
+  }
+});
+
+test('物品都在房间内且尺寸合法', () => {
+  for (const level of levels) {
+    for (const it of level.items) {
+      assert.ok(itemW(it) > 0 && itemH(it) > 0, it.id + ' 尺寸非法');
+      assert.ok(it.layer >= 0 && Number.isInteger(it.layer), it.id + ' layer 非法');
+    }
+  }
+});
+
+test('每关都能通关', () => {
+  for (const level of levels) {
+    const res = solveLevel(level);
+    assert.notEqual(res.verdict, 'unsolvable', '第 ' + level.id + ' 关无解');
+    assert.notEqual(res.verdict, 'unknown', '第 ' + level.id + ' 关搜索超限,无法确认可通关');
+    // 求解出的路线回放一遍,确认真的能赢
+    const g = new GameState(level);
+    for (const m of res.path) assert.equal(g.apply(m).ok, true);
+    assert.equal(g.status, 'won', '第 ' + level.id + ' 关求解路线回放后没有胜利');
+  }
+});
+
+test('遮挡只发生在同一堆里(偏移不超过 40px)', () => {
+  for (const level of levels) {
+    for (let i = 0; i < level.items.length; i++) {
+      for (let j = i + 1; j < level.items.length; j++) {
+        const a = level.items[i];
+        const b = level.items[j];
+        if (!isCovering(a, b) && !isCovering(b, a)) continue;
+        const dx = Math.abs(a.x - b.x);
+        const dy = Math.abs(a.y - b.y);
+        assert.ok(dx <= STACK_OFFSET && dy <= STACK_OFFSET, '第 ' + level.id + ' 关 ' + a.id + ' 与 ' + b.id + ' 是两堆相碰,间距 ' + dx + ',' + dy);
+        assert.notEqual(a.layer, b.layer, '第 ' + level.id + ' 关 ' + a.id + ' 与 ' + b.id + ' 层级相同却有遮挡');
+      }
+    }
+  }
+});
+
+const minSlotsCache = new Map<number, number>();
+function minSlotsOf(level: LevelData): number {
+  if (!minSlotsCache.has(level.id)) minSlotsCache.set(level.id, minSlotsNeeded(level));
+  return minSlotsCache.get(level.id)!;
+}
+
+test('难度曲线:第 3~10 关最少暂存槽数符合设计,且逐关不下降', () => {
+  let prev = -1;
+  for (const level of levels.filter((l) => l.id >= 3)) {
+    const k = minSlotsOf(level);
+    assert.equal(k, MIN_SLOTS[level.id], '第 ' + level.id + ' 关最少暂存槽数变了');
+    assert.ok(k >= prev, '第 ' + level.id + ' 关比上一关更简单');
+    prev = k;
+  }
+});
+
+test('星级条件:三星不松于两星、不超过暂存槽容量、也不比理论最优还苛刻', () => {
+  for (const level of levels) {
+    assert.ok(level.stars.three.maxPeakSlots <= level.stars.two.maxPeakSlots, '第 ' + level.id + ' 关星级顺序反了');
+    assert.ok(level.stars.two.maxPeakSlots <= level.slotCapacity, '第 ' + level.id + ' 关两星条件超过暂存槽容量');
+    assert.ok(level.stars.three.maxPeakSlots >= minSlotsOf(level), '第 ' + level.id + ' 关三星条件比最优解还苛刻');
+  }
+});
+
+test('第 3 关没有遮挡,第 4 关起有遮挡', () => {
+  const hasCover = (level: LevelData): boolean => {
+    for (let i = 0; i < level.items.length; i++) {
+      for (let j = i + 1; j < level.items.length; j++) {
+        if (isCovering(level.items[i], level.items[j]) || isCovering(level.items[j], level.items[i])) return true;
+      }
+    }
+    return false;
+  };
+  const l3 = levels.find((l) => l.id === 3)!;
+  assert.equal(hasCover(l3), false, '第 3 关不应该有遮挡');
+  for (const level of levels.filter((l) => l.id >= 4)) {
+    assert.equal(hasCover(level), true, '第 ' + level.id + ' 关应该有遮挡');
+  }
+});

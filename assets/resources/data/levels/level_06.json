@@ -1,0 +1,299 @@
+{
+  "id": 6,
+  "name": "深一点的堆",
+  "theme": "livingroom",
+  "slotCapacity": 5,
+  "visibleBins": 3,
+  "bins": [
+    {
+      "category": "toy",
+      "capacity": 3
+    },
+    {
+      "category": "stationery",
+      "capacity": 3
+    },
+    {
+      "category": "toy",
+      "capacity": 2
+    },
+    {
+      "category": "book",
+      "capacity": 5
+    },
+    {
+      "category": "tool",
+      "capacity": 4
+    },
+    {
+      "category": "tableware",
+      "capacity": 3
+    },
+    {
+      "category": "stationery",
+      "capacity": 2
+    },
+    {
+      "category": "tableware",
+      "capacity": 2
+    }
+  ],
+  "items": [
+    {
+      "id": "i01",
+      "type": "pencil",
+      "category": "stationery",
+      "x": 420,
+      "y": 420,
+      "w": 100,
+      "h": 100,
+      "layer": 0
+    },
+    {
+      "id": "i02",
+      "type": "hammer",
+      "category": "tool",
+      "x": 450,
+      "y": 420,
+      "w": 100,
+      "h": 100,
+      "layer": 1
+    },
+    {
+      "id": "i03",
+      "type": "scissors",
+      "category": "stationery",
+      "x": 540,
+      "y": 540,
+      "w": 100,
+      "h": 100,
+      "layer": 0
+    },
+    {
+      "id": "i04",
+      "type": "cup",
+      "category": "tableware",
+      "x": 570,
+      "y": 540,
+      "w": 100,
+      "h": 100,
+      "layer": 1
+    },
+    {
+      "id": "i05",
+      "type": "block",
+      "category": "toy",
+      "x": 60,
+      "y": 300,
+      "w": 100,
+      "h": 100,
+      "layer": 0
+    },
+    {
+      "id": "i06",
+      "type": "plate",
+      "category": "tableware",
+      "x": 90,
+      "y": 300,
+      "w": 100,
+      "h": 100,
+      "layer": 1
+    },
+    {
+      "id": "i07",
+      "type": "bear",
+      "category": "toy",
+      "x": 540,
+      "y": 420,
+      "w": 100,
+      "h": 100,
+      "layer": 0
+    },
+    {
+      "id": "i08",
+      "type": "novel",
+      "category": "book",
+      "x": 570,
+      "y": 420,
+      "w": 100,
+      "h": 100,
+      "layer": 1
+    },
+    {
+      "id": "i09",
+      "type": "ball",
+      "category": "toy",
+      "x": 540,
+      "y": 300,
+      "w": 100,
+      "h": 100,
+      "layer": 0
+    },
+    {
+      "id": "i10",
+      "type": "screwdriver",
+      "category": "tool",
+      "x": 570,
+      "y": 300,
+      "w": 100,
+      "h": 100,
+      "layer": 1
+    },
+    {
+      "id": "i11",
+      "type": "car",
+      "category": "toy",
+      "x": 180,
+      "y": 420,
+      "w": 100,
+      "h": 100,
+      "layer": 0
+    },
+    {
+      "id": "i12",
+      "type": "comic",
+      "category": "book",
+      "x": 210,
+      "y": 420,
+      "w": 100,
+      "h": 100,
+      "layer": 1
+    },
+    {
+      "id": "i13",
+      "type": "album",
+      "category": "book",
+      "x": 300,
+      "y": 180,
+      "w": 100,
+      "h": 100,
+      "layer": 0
+    },
+    {
+      "id": "i14",
+      "type": "wrench",
+      "category": "tool",
+      "x": 330,
+      "y": 180,
+      "w": 100,
+      "h": 100,
+      "layer": 1
+    },
+    {
+      "id": "i15",
+      "type": "notebook",
+      "category": "stationery",
+      "x": 180,
+      "y": 180,
+      "w": 100,
+      "h": 100,
+      "layer": 0
+    },
+    {
+      "id": "i16",
+      "type": "spoon",
+      "category": "tableware",
+      "x": 210,
+      "y": 180,
+      "w": 100,
+      "h": 100,
+      "layer": 1
+    },
+    {
+      "id": "i17",
+      "type": "magazine",
+      "category": "book",
+      "x": 300,
+      "y": 60,
+      "w": 100,
+      "h": 100,
+      "layer": 0
+    },
+    {
+      "id": "i18",
+      "type": "tape",
+      "category": "tool",
+      "x": 330,
+      "y": 60,
+      "w": 100,
+      "h": 100,
+      "layer": 1
+    },
+    {
+      "id": "i19",
+      "type": "eraser",
+      "category": "stationery",
+      "x": 60,
+      "y": 540,
+      "w": 100,
+      "h": 100,
+      "layer": 0
+    },
+    {
+      "id": "i20",
+      "type": "bowl",
+      "category": "tableware",
+      "x": 90,
+      "y": 540,
+      "w": 100,
+      "h": 100,
+      "layer": 1
+    },
+    {
+      "id": "i21",
+      "type": "block",
+      "category": "toy",
+      "x": 180,
+      "y": 300,
+      "w": 100,
+      "h": 100,
+      "layer": 0
+    },
+    {
+      "id": "i22",
+      "type": "cup",
+      "category": "tableware",
+      "x": 210,
+      "y": 300,
+      "w": 100,
+      "h": 100,
+      "layer": 1
+    },
+    {
+      "id": "i23",
+      "type": "pencil",
+      "category": "stationery",
+      "x": 540,
+      "y": 60,
+      "w": 100,
+      "h": 100,
+      "layer": 0
+    },
+    {
+      "id": "i24",
+      "type": "novel",
+      "category": "book",
+      "x": 570,
+      "y": 60,
+      "w": 100,
+      "h": 100,
+      "layer": 1
+    }
+  ],
+  "cat": {
+    "enabled": false,
+    "intervalMin": 20,
+    "intervalMax": 30,
+    "maxMischief": 0
+  },
+  "stars": {
+    "two": {
+      "maxMischief": 0,
+      "maxPeakSlots": 5
+    },
+    "three": {
+      "maxMischief": 0,
+      "maxPeakSlots": 3
+    }
+  }
+}

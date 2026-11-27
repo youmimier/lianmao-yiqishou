@@ -2,6 +2,9 @@
 
 所有窗口(AI 会话)开工前必须先读:AI_RULES.md、本文件、PROJECT_STATUS.md。
 
+## 主控窗口 M
+另有一个主控窗口 M,不写游戏代码,只负责协调、验收、维护 PROJECT_STATUS.md / TASK_LIST.md / COLLAB.md / README.md,并处理 `docs/requests/`。职责详见 `docs/COORDINATOR.md`。其他窗口遇到跨窗口问题,写请求文件,用户会让 M 处理。
+
 ## 窗口分工与文件归属
 每个文件夹只有一个"主人窗口"。**不是自己的文件夹,不要改**;需要别人改,就在 `docs/requests/` 下新建一个说明文件(写给哪个窗口、要改什么、为什么),由对方处理。
 

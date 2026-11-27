@@ -1,0 +1,156 @@
+// 性能测量:第 10 关(42 件物品、有 0/1/2 层)上,猫咪判定里求解器到底要花多久。
+//
+// 为什么单独测:猫咪的慢路(找不到空位才走)会跑 Solver,而 Solver 在 42 件物品的关卡上
+// 每个节点都要克隆整份状态,一次求解可能要上百毫秒 —— 那一帧就会掉帧。
+// 这里只测量、只打印,不用时间做断言(避免换台机器就红);判定结论写在 docs/status/B.md。
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { GameState } from '../../assets/scripts/logic/GameState';
+import { solveState } from '../../assets/scripts/logic/Solver';
+import { CatSystem } from '../../assets/scripts/logic/cat/CatSystem';
+import { findMischiefPlan, isSafeRelocation, listTargets } from '../../assets/scripts/logic/cat/CatSafety';
+import { makeCatTiming } from '../../assets/scripts/logic/cat/CatTypes';
+import type { CatHost } from '../../assets/scripts/logic/cat/CatTypes';
+import type { LevelData } from '../../assets/scripts/logic/Types';
+import { makeRng } from '../helpers';
+import { countStatus } from './catHelpers';
+
+const LEVEL_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'assets', 'resources', 'data', 'levels');
+
+/** 读真实的第 10 关;判定间隔固定 20 秒,让测量可重复 */
+function loadLevel10(): LevelData {
+  const raw = JSON.parse(readFileSync(join(LEVEL_DIR, 'level_10.json'), 'utf8')) as LevelData;
+  return { ...raw, cat: { enabled: true, intervalMin: 20, intervalMax: 20, maxMischief: 3 } };
+}
+
+/** 带计时的可解性预判:把每次求解器耗时记下来 */
+function timedCheck(sink: number[]): (h: CatHost) => boolean {
+  return (h: CatHost) => {
+    const t0 = performance.now();
+    const ok = solveState(h as GameState).verdict === 'solvable';
+    sink.push(performance.now() - t0);
+    return ok;
+  };
+}
+
+function stats(list: number[]): string {
+  if (list.length === 0) return '0 次';
+  const max = Math.max(...list);
+  const sum = list.reduce((a, b) => a + b, 0);
+  return list.length + ' 次,最慢 ' + max.toFixed(1) + 'ms,平均 ' + (sum / list.length).toFixed(1) + 'ms';
+}
+
+test('第 10 关:跑完 3 次捣乱,途中每次求解器调用的耗时', () => {
+  const level = loadLevel10();
+  const game = new GameState(level);
+  const calls: number[] = [];
+  const cat = new CatSystem({
+    host: game,
+    config: level.cat,
+    rng: makeRng(2024),
+    canStillWin: timedCheck(calls),
+  });
+
+  const total = game.items.length;
+  let frames = 0;
+  while (frames < 6000 && !cat.isGone) {
+    cat.update(0.05);
+    frames++;
+    cat.drainEvents();
+  }
+
+  assert.equal(game.mischiefCount, 3, '三次捣乱都应该发生');
+  assert.equal(countStatus(game).total, total, '物品总数不变');
+  assert.equal(solveState(game).verdict, 'solvable', '捣乱后仍可解');
+
+  console.log('  [真实路径] 物品 ' + total + ' 件,求解器调用 ' + stats(calls) + ',用时 ' + (frames * 0.05).toFixed(0) + ' 秒');
+});
+
+test('第 10 关:各条路径的单次成本(快路 / 兜底 / 裸求解)', () => {
+  const level = loadLevel10();
+  const game = new GameState(level);
+
+  // ① 快路:找一次"不改变遮挡"的空位(纯几何,应该是亚毫秒级)
+  const tFast = performance.now();
+  const fastPlan = findMischiefPlan(game, makeRng(11), makeCatTiming(), () => {
+    throw new Error('快路不应该调用求解器');
+  });
+  const fastCost = performance.now() - tFast;
+  // 第 10 关目前很空,应该走快路;如果以后关卡改成很密集,这里只记录、不判失败
+  if (fastPlan) assert.equal(fastPlan.verified, 'geometry', '这一关走的是快路,不调求解器');
+  else console.log('  [快路] 本关找不到空位(关卡可能已改成很密集)');
+
+  // ② 裸求解一次当前局面
+  const bare: number[] = [];
+  timedCheck(bare)(game);
+
+  // ③ 兜底路径的单个候选:克隆 + 挪 + 求解(慢路一次尝试的真实成本)
+  const targets = listTargets(game);
+  assert.ok(targets.length > 0);
+  const fallback: number[] = [];
+  const check = timedCheck(fallback);
+  const spots = [
+    { x: 320, y: 320 },
+    { x: 120, y: 520 },
+    { x: 520, y: 120 },
+  ];
+  for (const s of spots) isSafeRelocation(game, targets[0], s.x, s.y, check);
+
+  console.log('  [快路] 一次判定 ' + fastCost.toFixed(2) + 'ms(不跑求解器)');
+  console.log('  [裸求解] 当前局面 ' + stats(bare));
+  console.log('  [兜底单次] 克隆+挪+求解 ' + stats(fallback));
+
+  // 兜底路径最坏的一帧 = 兜底尝试次数 × 单次成本(默认 1 次)
+  const worstFallback = fallback.length > 0 ? Math.max(...fallback) * makeCatTiming().fallbackAttempts : 0;
+  console.log('  [兜底最坏一帧] ' + worstFallback.toFixed(1) + 'ms(默认 fallbackAttempts=' + makeCatTiming().fallbackAttempts + ')');
+
+  // ④ 扫一批随机落点,专门找"求解器最难判定"的那种(尤其是会死局、要搜很久才敢下结论的)
+  const sweep: number[] = [];
+  const sweepCheck = timedCheck(sweep);
+  const rng = makeRng(99);
+  let rejected = 0;
+  let worstSpot = { ms: 0, x: 0, y: 0 };
+  for (let k = 0; k < 30; k++) {
+    const t = listTargets(game)[k % Math.max(1, listTargets(game).length)];
+    const s = { x: 60 + rng() * 520, y: 60 + rng() * 520 };
+    const before = sweep.length;
+    const ok = isSafeRelocation(game, t, s.x, s.y, sweepCheck);
+    if (!ok) rejected++;
+    if (sweep.length > before && sweep[sweep.length - 1] > worstSpot.ms) {
+      worstSpot = { ms: sweep[sweep.length - 1], x: s.x, y: s.y };
+    }
+  }
+  console.log('  [随机落点扫描] 30 个落点,被拒 ' + rejected + ' 个,求解器 ' + stats(sweep));
+  console.log('    最慢的一个落点 (' + worstSpot.x.toFixed(0) + ',' + worstSpot.y.toFixed(0) + ') 用了 ' + worstSpot.ms.toFixed(1) + 'ms');
+
+  // ⑤ 方案验证(不改代码,只换节点上限):给猫咪预判设 15000 节点上限会怎样
+  const limited: number[] = [];
+  const limitedCheck = (h: CatHost) => {
+    const t0 = performance.now();
+    const ok = solveState(h as GameState, 15000).verdict === 'solvable';
+    limited.push(performance.now() - t0);
+    return ok;
+  };
+  const rng2 = makeRng(99);
+  let limitedRejected = 0;
+  for (let k = 0; k < 30; k++) {
+    const t = listTargets(game)[k % Math.max(1, listTargets(game).length)];
+    const s = { x: 60 + rng2() * 520, y: 60 + rng2() * 520 };
+    if (!isSafeRelocation(game, t, s.x, s.y, limitedCheck)) limitedRejected++;
+  }
+  console.log('  [方案:节点上限 15000] 30 个落点,被拒 ' + limitedRejected + ' 个,求解器 ' + stats(limited));
+});
+
+test('第 10 关:若接线时把"当前局面可解"也走一次求解,成本是多少', () => {
+  // 这是 M 担心的那种写法:每次判定都先问一次"现在还能通关吗"
+  const level = loadLevel10();
+  const game = new GameState(level);
+  const calls: number[] = [];
+  const check = timedCheck(calls);
+  for (let k = 0; k < 3; k++) check(game);
+  console.log('  [额外预检] 每次判定的额外成本 ' + stats(calls));
+});

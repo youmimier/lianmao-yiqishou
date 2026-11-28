@@ -186,6 +186,59 @@ test('节点上限换算:每节点成本 × 上限 = 最坏一帧', () => {
   console.log('  [换算] 上限 15000 最坏约 ' + (perNode * 15000).toFixed(0) + 'ms;上限 1500 最坏约 ' + (perNode * 1500).toFixed(0) + 'ms');
 });
 
+test('预判上限下的 unknown 比例,以及兜底路径到底会不会被用到', () => {
+  // M 关心两件事:① 上限压小以后有多少次会"搜不完"(unknown → 猫放弃这次捣乱);
+  // ② 真实对局里兜底路径(要跑求解器的那条)到底走不走得到。
+  // 与 M 定的预判上限一致(A 会把 makeSafeSolvableCheck 的默认值改成这个数;
+  // 如果 A 之后又改默认值,这里要跟着改,否则测的就不是生产行为了)
+  const LIMIT = 500;
+  const check = makeSafeSolvableCheck(LIMIT);
+  for (const file of ['level_08.json', 'level_09.json', 'level_10.json']) {
+    const level = loadLevelFile(file);
+    const game = new GameState(level);
+    const targets = listTargets(game);
+    const rng = makeRng(2024);
+    const counts: { [k: string]: number } = {};
+    const times: number[] = [];
+    for (let k = 0; k < 100; k++) {
+      const i = targets[Math.floor(rng() * targets.length)];
+      const trial = game.clone();
+      if (!trial.relocateItem(i, 60 + rng() * 400, 60 + rng() * 400)) continue;
+      const t0 = performance.now();
+      check(trial);
+      times.push(performance.now() - t0);
+      const verdict = solveState(trial, LIMIT).verdict; // 同一状态、同一上限,只为分类
+      counts[verdict] = (counts[verdict] || 0) + 1;
+    }
+    const total = times.length;
+    const sorted = times.slice().sort((a, b) => a - b);
+    const unknown = counts['unknown'] || 0;
+    // 真实判定:100 次里走快路/慢路/放弃各多少次
+    const rng2 = makeRng(31);
+    let geo = 0;
+    let solver = 0;
+    let none = 0;
+    for (let k = 0; k < 100; k++) {
+      const plan = findMischiefPlan(game, rng2, makeCatTiming(), check);
+      if (!plan) none++;
+      else if (plan.verified === 'geometry') geo++;
+      else solver++;
+    }
+    console.log(
+      '  ' + file + '(物品 ' + game.items.length + '):trial unknown ' + unknown + '/' + total +
+        '(' + ((unknown / Math.max(1, total)) * 100).toFixed(1) + '%),' +
+        ' 中位 ' + sorted[Math.floor(sorted.length / 2)].toFixed(1) + 'ms;' +
+        '判定 100 次:快路 ' + geo + '、慢路 ' + solver + '、放弃 ' + none,
+    );
+  }
+});
+
+/** 读某个关卡 JSON,并把猫打开(判定间隔固定 20 秒) */
+function loadLevelFile(file: string): LevelData {
+  const raw = JSON.parse(readFileSync(join(LEVEL_DIR, file), 'utf8')) as LevelData;
+  return { ...raw, cat: { enabled: true, intervalMin: 20, intervalMax: 20, maxMischief: 3 } };
+}
+
 /** 造一关搜索空间很大的困难关卡:42 件、6 类、暂存槽 1 格、只显示 3 个箱子 */
 function hardLevel(): LevelData {
   const r = makeRng(100);

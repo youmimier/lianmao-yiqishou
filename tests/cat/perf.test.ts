@@ -156,7 +156,7 @@ test('第 10 关:生产用的 makeSafeSolvableCheck() 实际花多少', () => {
     check(game);
     calls.push(performance.now() - t0);
   }
-  console.log('  [生产预判] 当前局面 ' + stats(calls) + '(节点上限 15000)');
+  console.log('  [生产预判] 当前局面 ' + stats(calls) + '(A 当前的默认上限)');
 });
 
 test('节点上限换算:每节点成本 × 上限 = 最坏一帧', () => {
@@ -183,7 +183,8 @@ test('节点上限换算:每节点成本 × 上限 = 最坏一帧', () => {
     '  [节点成本] 400 节点 ' + low.ms.toFixed(0) + 'ms、2000 节点 ' + high.ms.toFixed(0) + 'ms' +
       ' → 每节点约 ' + (perNode * 1000).toFixed(0) + 'µs',
   );
-  console.log('  [换算] 上限 15000 最坏约 ' + (perNode * 15000).toFixed(0) + 'ms;上限 1500 最坏约 ' + (perNode * 1500).toFixed(0) + 'ms');
+  // 生产上限是 A 的 makeSafeSolvableCheck 默认值(M 定为 500);1500 只作对照
+  console.log('  [换算] 上限 500 最坏约 ' + (perNode * 500).toFixed(0) + 'ms;上限 1500 最坏约 ' + (perNode * 1500).toFixed(0) + 'ms');
 });
 
 test('预判上限下的 unknown 比例,以及兜底路径到底会不会被用到', () => {

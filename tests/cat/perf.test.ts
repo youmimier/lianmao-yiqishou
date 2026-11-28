@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GameState } from '../../assets/scripts/logic/GameState';
-import { solveState } from '../../assets/scripts/logic/Solver';
+import { makeSafeSolvableCheck, solveState } from '../../assets/scripts/logic/Solver';
 import { CatSystem } from '../../assets/scripts/logic/cat/CatSystem';
 import { findMischiefPlan, isSafeRelocation, listTargets } from '../../assets/scripts/logic/cat/CatSafety';
 import { makeCatTiming } from '../../assets/scripts/logic/cat/CatTypes';
@@ -145,12 +145,76 @@ test('第 10 关:各条路径的单次成本(快路 / 兜底 / 裸求解)', () =
   console.log('  [方案:节点上限 15000] 30 个落点,被拒 ' + limitedRejected + ' 个,求解器 ' + stats(limited));
 });
 
-test('第 10 关:若接线时把"当前局面可解"也走一次求解,成本是多少', () => {
-  // 这是 M 担心的那种写法:每次判定都先问一次"现在还能通关吗"
+test('第 10 关:生产用的 makeSafeSolvableCheck() 实际花多少', () => {
+  // 界面现在接的是 A 的 makeSafeSolvableCheck():节点上限 15000,unknown 一律当不安全
   const level = loadLevel10();
   const game = new GameState(level);
+  const check = makeSafeSolvableCheck();
   const calls: number[] = [];
-  const check = timedCheck(calls);
-  for (let k = 0; k < 3; k++) check(game);
-  console.log('  [额外预检] 每次判定的额外成本 ' + stats(calls));
+  for (let k = 0; k < 5; k++) {
+    const t0 = performance.now();
+    check(game);
+    calls.push(performance.now() - t0);
+  }
+  console.log('  [生产预判] 当前局面 ' + stats(calls) + '(节点上限 15000)');
 });
+
+test('节点上限换算:每节点成本 × 上限 = 最坏一帧', () => {
+  // 造一关很紧的(42 件、6 类、暂存槽 1 格、只显示 3 个箱子),搜索会一直打满到上限,
+  // 用不同上限的时间差算出"每节点成本",再换算 makeSafeSolvableCheck(15000) 的绝对最坏。
+  const level = hardLevel();
+  const game = new GameState(level);
+  const bench = (limit: number) => {
+    let best = Infinity;
+    let nodes = 0;
+    for (let k = 0; k < 2; k++) {
+      const t0 = performance.now();
+      const r = solveState(game, limit);
+      const ms = performance.now() - t0;
+      if (ms < best) best = ms;
+      nodes = r.nodes;
+    }
+    return { ms: best, nodes };
+  };
+  const low = bench(400);
+  const high = bench(2000);
+  const perNode = (high.ms - low.ms) / Math.max(1, high.nodes - low.nodes);
+  console.log(
+    '  [节点成本] 400 节点 ' + low.ms.toFixed(0) + 'ms、2000 节点 ' + high.ms.toFixed(0) + 'ms' +
+      ' → 每节点约 ' + (perNode * 1000).toFixed(0) + 'µs',
+  );
+  console.log('  [换算] 上限 15000 最坏约 ' + (perNode * 15000).toFixed(0) + 'ms;上限 1500 最坏约 ' + (perNode * 1500).toFixed(0) + 'ms');
+});
+
+/** 造一关搜索空间很大的困难关卡:42 件、6 类、暂存槽 1 格、只显示 3 个箱子 */
+function hardLevel(): LevelData {
+  const r = makeRng(100);
+  const cats = ['toy', 'stationery', 'tableware', 'book', 'tool', 'cloth'];
+  const bins = cats.map((c) => ({ category: c, capacity: 7 }));
+  const items = [];
+  let n = 0;
+  for (const c of cats) {
+    for (let k = 0; k < 7; k++) {
+      items.push({
+        id: 'i' + n,
+        type: c,
+        category: c,
+        x: 60 + r() * 520,
+        y: 60 + r() * 520,
+        layer: Math.floor(r() * 3),
+      });
+      n++;
+    }
+  }
+  return {
+    id: 999,
+    name: 'hard',
+    theme: 'livingroom',
+    slotCapacity: 1,
+    visibleBins: 3,
+    bins,
+    items,
+    cat: { enabled: true, intervalMin: 20, intervalMax: 20, maxMischief: 3 },
+    stars: { two: { maxMischief: 2, maxPeakSlots: 4 }, three: { maxMischief: 0, maxPeakSlots: 2 } },
+  };
+}

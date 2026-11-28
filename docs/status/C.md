@@ -20,12 +20,24 @@
 - [x] 7. Cocos 生成的文件已提交并推送(`e9597f6`),43 个文件;核对无 library/temp/local/build/profiles 混入
 - [x] 7b. `.gitignore` 加 `profiles/`(`aa63440`)
 
+## A 的界面请求(全部完成)
+- [x] ① 关键物品 `item.key` 标记:右上角带浅色描边的圆点,画在压暗遮罩之后,被压住也看得见
+- [x] ② 分类箱预告带容量;因用户反馈顶部拥挤,进一步改成「接下来 + 3 个独立圆角药丸」,尺寸实测(整行 636px / 屏幕 720px)
+- [x] ③ 猫咪接线:B 越界实现后经主控 M 重新划定归属,`GameView.ts` 现由 C 独家负责
+  - C 的后续改动:`startLevel` 改为只在 `cat.enabled` 时创建 `CatSystem`;修扒拉动作中猫立刻掉头往家走的问题;`canStillWin` 改用 A 的 `makeSafeSolvableCheck()`
+- [x] 新增 `@property` 「起始关卡」:调试时在编辑器里改成 8/9/10 即可直达该关,不用一关关赢过去
+
+## Mac 真机验证进度
+- [x] 第 1、2 关完整玩通(点击入箱、胜利弹窗、星星、下一关)
+- [x] 第 8 关看到猫出现
+- [ ] 点猫驱赶(预计:猫逃跑 + 提示「还剩 0 次机会」+ 物品不动)
+- [ ] 不驱赶时物品被扒走、画面立即更新
+- [ ] 第 9 关 2 次、第 10 关 3 次
+
 ## 待办细节
-- [进行中] A 的 `docs/requests/A-to-C-界面提示需求.md` 三项:① 关键物品 item.key 标记 ② 分类箱预告带容量 ③ 猫咪接线
-  - ③ 猫咪接线已被**另一个会话**写入 `assets/scripts/ui/GameView.ts`(未提交,+236 行),按 COLLAB 第 7 条我不动它,已请主控 M 协调
-  - ①② 同在 GameView.ts,被 ③ 挡住
 - `.creator/` 尚未定性(可能是编辑器本地数据),暂不提交,待查内容后决定是否入 .gitignore
 - `assets/game.scene` 目前在 `assets/` 根目录,`assets/scenes/` 是空文件夹;按归属应挪进 `assets/scenes/`,留待下次不忙时处理
+- Mac 上 git 身份是自动推断的 `小米 <mi.@xiaomideMac-mini.local>`,不是真实邮箱,不影响功能
 
 ## 已知待验证风险
 - "★/☆" 在微信小游戏字体里可能缺字。

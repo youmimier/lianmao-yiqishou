@@ -2,6 +2,7 @@ import { _decorator, Component, Node, Graphics, Label, UITransform, Color, Event
 import type { LevelData } from '../logic/Types';
 import { itemW, itemH, ROOM_WIDTH, ROOM_HEIGHT } from '../logic/Types';
 import { GameState } from '../logic/GameState';
+import type { BinQueue } from '../logic/BinQueue';
 import { makeSafeSolvableCheck } from '../logic/Solver';
 import { CatSystem } from '../logic/cat/CatSystem';
 import { loadAllLevels } from '../level/LevelLoader';
@@ -421,19 +422,51 @@ export class GameView extends Component {
       this.makeLabel(n, q.fills[e] + ' / ' + spec.capacity, 0, -22, 30, COLOR.text);
       // 还在排队等待的箱子数量提示(预设顺序,玩家可以据此规划)
     }
-    // 后续箱子的预告。挑战关有 10~12 只箱子轮换,只写名字玩家没法规划,
-    // 所以带上"已装 / 容量",玩家能提前算好要不要先暂存。
-    const upcoming: string[] = [];
-    let seen = 0;
+    // 后续箱子的预告。原来是一整行长句「接下来:书本箱 0/3 → 工具箱 0/3」,
+    // 3 个箱子并排时挤成一团。现在拆成 3 个独立的小药丸,信息量不变、一眼能扫。
+    const queued: number[] = [];
     for (let e = 0; e < q.specs.length; e++) {
       if (q.positions.indexOf(e) >= 0 || q.fills[e] >= q.specs[e].capacity) continue;
-      seen++;
-      if (upcoming.length < 3) {
-        const sp = q.specs[e];
-        upcoming.push(styleOf(sp.category).name + ' ' + q.fills[e] + '/' + sp.capacity);
-      }
+      if (queued.length < 3) queued.push(e);
     }
-    if (seen > 0) this.makeLabel(root, '接下来:' + upcoming.join(' → '), 0, BIN_Y - BIN_H / 2 - 28, 24, COLOR.brown);
+    if (queued.length > 0) this.drawQueuedBins(root, q, queued);
+  }
+
+  /**
+   * 箱子预告条:左边一个小标题,右边最多 3 个圆角药丸。
+   * 尺寸是算过的,不是估的(WORST 是最宽的箱子名「餐具」+ 最多的计数「10/10」):
+   *   药丸宽 180,内文 21px,「餐具 10/10」约 130px,两侧各留 25px 余量。
+   *   三个药丸 180*3 + 14*2 = 568,加标题 54 + 间距 8 = 630,屏幕 720,两侧各余 45px。
+   */
+  private drawQueuedBins(root: Node, q: BinQueue, queued: number[]) {
+    const PILL_W = 180;
+    const PILL_H = 34;
+    const GAP = 14;
+    const CAP_W = 58;
+    const CAP_GAP = 10;
+    const rowY = BIN_Y - BIN_H / 2 - 29;
+
+    const pillsW = queued.length * PILL_W + (queued.length - 1) * GAP;
+    const startX = -(CAP_W + CAP_GAP + pillsW) / 2;
+    this.makeLabel(root, '接下来', startX + CAP_W / 2, rowY, 18, COLOR.brown);
+
+    for (let k = 0; k < queued.length; k++) {
+      const e = queued[k];
+      const spec = q.specs[e];
+      const cx = startX + CAP_W + CAP_GAP + PILL_W / 2 + k * (PILL_W + GAP);
+      const n = this.makeNode('queue' + k, root, cx, rowY, PILL_W, PILL_H);
+      const g = n.addComponent(Graphics);
+      g.fillColor = rgb(COLOR.wood, 50);
+      g.roundRect(-PILL_W / 2, -PILL_H / 2, PILL_W, PILL_H, PILL_H / 2);
+      g.fill();
+      g.strokeColor = rgb(COLOR.wood, 160);
+      g.lineWidth = 2;
+      g.roundRect(-PILL_W / 2, -PILL_H / 2, PILL_W, PILL_H, PILL_H / 2);
+      g.stroke();
+      // 药丸里省掉"箱"字,把空间留给数字
+      const short = styleOf(spec.category).name.replace('箱', '');
+      this.makeLabel(n, short + ' ' + q.fills[e] + '/' + spec.capacity, 0, 0, 21, COLOR.text);
+    }
   }
 
   /** 房间:按层级从低到高绘制,高层的盖在低层上面 */

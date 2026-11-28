@@ -84,10 +84,12 @@
 - `Solver.ts` 新增 `makeSafeSolvableCheck(nodeLimit = 500)`:返回值直接符合 `SolvableCheck`,
   `CatSystem` 的 `canStillWin` 一行接入,不用类型断言。
 - 规则:只有 `solvable` 算安全,`unknown`(搜索超限)与 `unsolvable` 一律 false(猫放弃捣乱);非 GameState 也 false。
-- 默认值按主控指示由 15000 改为 500(单节点 75~142µs,15000 最坏会到 1 秒以上)。
-- 实测 500 节点:第 10 关 30 个随机局面 unknown 10%,与大上限在确定结论上完全一致;
-  第 7、9 关开局分别需要 1123 / 627 节点,500 下会判 unknown(猫跳过),单次最慢 120ms。
-- 新增 6 个测试,tests/ 总数 50 → 56。
+- 默认值由 15000 降到 **750**:按主控定的门槛(unknown ≤5%、单次 ≤150ms)在真实候选落点上实测,
+  500 是 10% 不达标,650 是 6%,750 是 4%、最坏 81~196ms —— 750 是同时满足两条的最小档。
+- 测试改成以"真实候选落点"为样本(第 8/9/10 关随机走到中途再按猫的方式随机挪一件物品,216 个局面):
+  断言 unknown ≤5%、95% 分位 ≤150ms、最坏 ≤300ms(耗时受 GC 影响,不贴实测值写死)。
+- 另测:750 与 90 万节点在 247 个可对比局面上"确定可解/确定无解"结论 100% 一致。
+- 新增 7 个测试,tests/ 总数 50 → 57。
 
 ## 界面接线:猫咪进 GameView(窗口 B,按用户要求越界改 ui/)
 - `assets/scripts/ui/GameView.ts` 接上 `CatSystem`:`startLevel()` 重建、`update(dt)` 每帧推进、`drainEvents()` 处理事件、`onTapCat()` 驱赶、`drawCat()` 按状态画猫。

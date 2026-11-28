@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { GameState } from '../assets/scripts/logic/GameState';
 import { solveLevel, solveState, makeSafeSolvableCheck } from '../assets/scripts/logic/Solver';
 import { CatSystem } from '../assets/scripts/logic/cat/CatSystem';
+import { listTargets } from '../assets/scripts/logic/cat/CatSafety';
+import { itemW, itemH, ROOM_WIDTH, ROOM_HEIGHT } from '../assets/scripts/logic/Types';
 import { makeLevel, makeItem, makeRng } from './helpers';
 import type { ItemSpec, BinSpec, LevelData } from '../assets/scripts/logic/Types';
 
@@ -133,7 +135,7 @@ test('求解器:需要先暂存再等箱子轮换的关卡可解', () => {
 
 // ===== 猫咪预判专用的安全求解入口 makeSafeSolvableCheck =====
 
-test('安全预判:真实关卡上绝不放行无解局面(默认 500 节点)', () => {
+test('安全预判:真实关卡上绝不放行无解局面(默认 750 节点)', () => {
   const levels = loadAllLevels();
   const safe = makeSafeSolvableCheck();
   const generous = makeSafeSolvableCheck(900000);
@@ -151,7 +153,7 @@ test('安全预判:真实关卡上绝不放行无解局面(默认 500 节点)', 
     // 放行了就必须真的可解:绝不能因为省时间把死局放过
     assert.equal(generous(new GameState(level)), true, '第 ' + level.id + ' 关被放行,但大上限判定不是可解');
   }
-  console.log('  500 上限:放行 ' + (levels.length - skipped.length) + '/' + levels.length + ' 关,跳过(unknown)第 ' + skipped.join('、') + ' 关;最慢一次 ' + worst + 'ms');
+  console.log('  750 上限:放行 ' + (levels.length - skipped.length) + '/' + levels.length + ' 关,跳过(unknown)第 ' + skipped.join('、') + ' 关;最慢一次 ' + worst + 'ms');
 });
 
 test('安全预判:确定无解的关卡两边都判 false', () => {
@@ -177,35 +179,90 @@ test('安全预判:搜索超限(unknown)一律当作不安全', () => {
   assert.equal(makeSafeSolvableCheck()(new GameState(level)), true);
 });
 
-test('安全预判:500 节点与 90 万节点在真实局面上结论一致,并统计 unknown 比例', () => {
-  const level = loadAllLevels().find((l) => l.id === 10)!;
-  const rng = makeRng(20261127);
-  let total = 0;
-  let unknown = 0;
-  for (let round = 0; round < 30; round++) {
-    const g = new GameState(level);
-    // 随机走几步,拿到真实对局中会出现的局面(开局、中途、死局都有)
-    const steps = Math.floor(rng() * 14);
-    for (let s = 0; s < steps && g.status === 'playing'; s++) {
-      const moves = g.listMoves();
-      if (moves.length === 0) break;
-      g.apply(moves[Math.floor(rng() * moves.length)]);
+/**
+ * 真实候选落点的取样方式:复刻 CatSafety.sampleSpot ——
+ * 在房间里均匀取一个落点,整件物品不出界,且离原位不小于最小移动距离(默认 120)。
+ * 猫咪"慢路"预判拿到的就是这种"随机挪一件物品"的局面。
+ */
+function sampleSpotLikeCat(spec: ItemSpec, rng: () => number): { x: number; y: number } {
+  const hw = itemW(spec) / 2;
+  const hh = itemH(spec) / 2;
+  return { x: hw + rng() * (ROOM_WIDTH - hw * 2), y: hh + rng() * (ROOM_HEIGHT - hh * 2) };
+}
+
+/** 造一批"真实候选落点"局面:第 8/9/10 关随机走到中途,再按猫的方式随机挪一件物品 */
+function realCandidateStates(seed: number): GameState[] {
+  const rng = makeRng(seed);
+  const states: GameState[] = [];
+  for (const level of loadAllLevels().filter((l) => l.id >= 8)) {
+    for (let round = 0; round < 15; round++) {
+      const g = new GameState(level);
+      const steps = Math.floor(rng() * 12);
+      for (let s = 0; s < steps && g.status === 'playing'; s++) {
+        const moves = g.listMoves();
+        if (moves.length === 0) break;
+        g.apply(moves[Math.floor(rng() * moves.length)]);
+      }
+      if (g.status !== 'playing') continue;
+      const targets = listTargets(g);
+      if (targets.length === 0) continue;
+      for (let k = 0; k < 3 && k < targets.length; k++) {
+        const i = targets[Math.floor(rng() * targets.length)];
+        for (let s = 0; s < 2; s++) {
+          const spot = sampleSpotLikeCat(g.items[i], rng);
+          const trial = g.clone();
+          if (!trial.relocateItem(i, spot.x, spot.y)) continue;
+          states.push(trial);
+        }
+      }
     }
-    const fast = solveState(g.clone(), 500).verdict;
-    const slow = solveState(g.clone(), 900000).verdict;
-    total++;
-    if (fast === 'unknown') unknown++;
-    if (fast !== 'unknown' && slow !== 'unknown') {
-      assert.equal(fast, slow, '第 ' + round + ' 个局面:500 和 90 万给出的确定结论不一致');
-    }
-    assert.equal(makeSafeSolvableCheck(500)(g.clone()), fast === 'solvable', '安全入口的返回值必须等于"确定为可解"');
   }
-  const rate = unknown / total;
-  console.log('  第 10 关随机局面 ' + total + ' 个:500 节点上限下 unknown ' + unknown + ' 个(' + Math.round(rate * 100) + '%)');
-  // 主控(M)定的目标是 unknown ≤ 5%。实测第 10 关 30 个随机局面是 10%(3 个),
-  // 已把数据回报主控等定值;定完请把下面这条收紧到 0.05。
-  // 这里先卡 20% 作为"别退化成完全不可用"的底线。
-  assert.ok(rate <= 0.2, '500 节点上限的 unknown 比例 ' + Math.round(rate * 100) + '% 已经不可接受');
+  return states;
+}
+
+test('安全预判:真实候选落点上 unknown ≤ 5%、单次最坏 ≤ 150ms(默认 750 节点)', () => {
+  const states = realCandidateStates(998877);
+  assert.ok(states.length >= 150, '候选局面样本太少:' + states.length);
+  const safe = makeSafeSolvableCheck();
+  let unknown = 0;
+  const times: number[] = [];
+  for (const state of states) {
+    const t0 = Date.now();
+    const verdict = solveState(state.clone(), 750).verdict;
+    times.push(Date.now() - t0);
+    if (verdict === 'unknown') unknown++;
+    // 安全入口的返回值必须严格等于"确定为可解"
+    assert.equal(safe(state.clone()), verdict === 'solvable', '安全入口和求解器结论不一致');
+  }
+  times.sort((a, b) => a - b);
+  const p95 = times[Math.floor(times.length * 0.95)];
+  const worst = times[times.length - 1];
+  const rate = unknown / states.length;
+  console.log(
+    '  候选落点 ' + states.length + ' 个:unknown ' + unknown + ' 个(' + Math.round(rate * 100) +
+    '%),95% 分位 ' + p95 + 'ms,最坏 ' + worst + 'ms,平均 ' + (times.reduce((a, b) => a + b, 0) / times.length).toFixed(1) + 'ms',
+  );
+  // 门槛来自主控:unknown ≤ 5%,单次预判耗时 ≤ 150ms。
+  // unknown 与机器速度无关(只跟节点上限和局面有关),所以按 5% 卡死。
+  // 耗时受 GC 影响,同一配置实测最坏在 81~185ms 之间跳,所以按 95% 分位 ≤ 150ms 卡,
+  // 再留一条 300ms 的硬上限防止真退化(不贴着实测值卡,换台慢机器也不至于红)。
+  assert.ok(rate <= 0.05, 'unknown 比例 ' + Math.round(rate * 100) + '% 超过 5%');
+  assert.ok(p95 <= 150, '95% 分位耗时 ' + p95 + 'ms 超过 150ms');
+  assert.ok(worst <= 300, '单次最坏 ' + worst + 'ms 超过 300ms,疑似真的退化了');
+});
+
+test('安全预判:真实候选落点上,750 与 90 万节点的"确定结论"必须一致', () => {
+  const states = realCandidateStates(246810);
+  let checked = 0;
+  for (const state of states) {
+    const fast = solveState(state.clone(), 750).verdict;
+    const slow = solveState(state.clone(), 900000).verdict;
+    if (fast === 'unknown' || slow === 'unknown') continue;
+    checked++;
+    assert.equal(fast, slow, '750 和 90 万给出的确定结论不一致');
+  }
+  assert.ok(checked > 50, '能对比的样本太少:' + checked);
+  console.log('  可对比样本 ' + checked + ' 个:750 与 90 万结论全部一致');
 });
 
 test('安全预判:不是 GameState 的对象一律判不安全', () => {

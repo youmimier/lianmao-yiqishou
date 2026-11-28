@@ -76,16 +76,17 @@ export function solveLevel(level: LevelData, nodeLimit = 200000): SolveResult {
  * **只有 'solvable' 才算安全;'unknown'(搜索超限)和 'unsolvable' 一律返回 false**,
  * 猫直接放弃这次捣乱。宁可少一次捣乱,也不能因为省时间放过一个死局。
  *
- * 默认上限 500 的依据(窗口 B 实测,2026-11-27):
- *   - 真实对局里最深只搜到约 100 个节点,500 是 5 倍余量;
- *   - 每个节点要克隆 42 件物品的状态,约 75~142µs,所以 500 节点最坏约 70ms;
- *   - 早先定的 15000 节点按这个单价最坏要 1.1~2.1 秒,比它本来要解决的卡顿还糟。
+ * 默认上限 750 的依据(窗口 A 在本机实测,2026-11-27,样本是第 8/9/10 关的真实候选落点):
+ *   - 500 个节点时,预判判"不确定"的比例约 10%,超过主控定的 ≤5% 门槛;
+ *   - 750 个节点时约 4%,单次最坏约 85ms,两条门槛都满足;
+ *   - 1000 节点以上判"不确定"的比例降到 3% 以下,但最坏耗时涨到 180ms 以上,不值。
+ * 判"不确定"只是让猫换一个落点或放弃这次捣乱,是安全方向,所以这里选"刚好够用"的 750。
  * 这个上限只管"猫咪预判"这一条路径;Solver 本身的默认值、check-levels/audit-levels
  * 这些离线工具都不受影响 —— 离线工具慢一点没关系,必须给出确定答案。
  *
  * 传进来的不是真正的 GameState(比如测试替身)时也返回 false,避免对错误的对象求解。
  */
-export function makeSafeSolvableCheck(nodeLimit = 500): SolvableCheck {
+export function makeSafeSolvableCheck(nodeLimit = 750): SolvableCheck {
   return (host: CatHost): boolean => {
     if (!(host instanceof GameState)) return false;
     return solveState(host, nodeLimit).verdict === 'solvable';

@@ -6,7 +6,18 @@
 
 第 3~10 关设计与校验、规则测试,给后面的星级条件留下可用的数据。
 
-## 这次完成(临时暂存槽 / 复活,应答窗口 D 的请求)
+## 这次完成(猫咪预判的安全求解入口,应答主控 / 窗口 B)
+
+- `Solver.ts` 新增 `makeSafeSolvableCheck(nodeLimit = 15000)`:`(host) => boolean`,返回值直接就是
+  `SolvableCheck` 类型,`CatSystem` 的 `canStillWin` 一行接入、不需要类型断言。
+- 规则:**只有 `solvable` 才算安全**;`unknown`(搜索超限)和 `unsolvable` 都返回 false,猫放弃这次捣乱 ——
+  宁可少一次捣乱,也不放过死局。传进来的不是真 `GameState`(测试替身等)也返回 false。
+- 新增 5 个测试:10 个真实关卡与大上限结论一致、确定无解两边都 false、`unknown` 一律当不安全、
+  非 GameState 判不安全、直接当 `CatSystem.canStillWin` 跑第 10 关(捣乱 3 次后仍可解)。
+- 实测(本机,15000 节点上限):10 关合计约 70ms;**单次最慢首轮 28ms、稳定后 20~22ms**,
+  远低于 B 算的 878ms 理论上限。上限是参数,想再保守可以传更小的值。
+
+## 之前完成(临时暂存槽 / 复活,应答窗口 D 的请求)
 
 - `GameState` 新增看广告用的能力:`bonusSlots`、`canGrantTemporarySlots()`、`canRevive()`、`grantTemporarySlots(n)`。
   游戏中调用 = 主动加槽,失败状态调用 = 复活;两个入口各 1 次、每次 +1、每关合计最多 +2。
@@ -139,13 +150,13 @@
 
 ```
 ./tools/run.sh --test tests/*.test.ts
-ℹ tests 50
-ℹ pass 50
+ℹ tests 55
+ℹ pass 55
 ℹ fail 0
 
 ./tools/run.sh --test tests/cat/*.test.ts
-ℹ tests 29
-ℹ pass 29
+ℹ tests 32
+ℹ pass 32
 ℹ fail 0
 
 ./tools/run.sh tools/check-levels.ts

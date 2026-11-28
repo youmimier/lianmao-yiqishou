@@ -1,6 +1,8 @@
 import type { LevelData } from './Types';
 import { GameState } from './GameState';
 import type { Move } from './GameState';
+import type { CatHost } from './cat/CatTypes';
+import type { SolvableCheck } from './cat/CatSafety';
 
 export interface SolveResult {
   /** solvable 能通关 / unsolvable 确定不能通关 / unknown 搜索量超限,无法确定 */
@@ -62,4 +64,23 @@ export function solveState(start: GameState, nodeLimit = 200000): SolveResult {
 /** 从关卡数据直接求解 */
 export function solveLevel(level: LevelData, nodeLimit = 200000): SolveResult {
   return solveState(new GameState(level), nodeLimit);
+}
+
+/**
+ * 猫咪"捣乱前预判能不能继续通关"专用的安全入口(界面/猫咪系统一行接入,不用类型断言):
+ *
+ *   new CatSystem({ host, config, rng, canStillWin: makeSafeSolvableCheck() })
+ *
+ * 为什么要有它:求解器默认上限很大,极端情况下单次可能要几百毫秒,猫一行动就掉帧。
+ * 这里把节点上限压到很小,并且定死一条规则——
+ * **只有 'solvable' 才算安全;'unknown'(搜索超限)和 'unsolvable' 一律返回 false**,
+ * 猫直接放弃这次捣乱。宁可少一次捣乱,也不能因为省时间放过一个死局。
+ *
+ * 传进来的不是真正的 GameState(比如测试替身)时也返回 false,避免对错误的对象求解。
+ */
+export function makeSafeSolvableCheck(nodeLimit = 15000): SolvableCheck {
+  return (host: CatHost): boolean => {
+    if (!(host instanceof GameState)) return false;
+    return solveState(host, nodeLimit).verdict === 'solvable';
+  };
 }

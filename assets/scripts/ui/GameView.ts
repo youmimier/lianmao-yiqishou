@@ -2,7 +2,7 @@ import { _decorator, Component, Node, Graphics, Label, UITransform, Color, Event
 import type { LevelData } from '../logic/Types';
 import { itemW, itemH, ROOM_WIDTH, ROOM_HEIGHT } from '../logic/Types';
 import { GameState } from '../logic/GameState';
-import { solveState } from '../logic/Solver';
+import { makeSafeSolvableCheck } from '../logic/Solver';
 import { CatSystem } from '../logic/cat/CatSystem';
 import { loadAllLevels } from '../level/LevelLoader';
 import { COLOR, ITEM_NAME, styleOf } from './Palette';
@@ -26,14 +26,6 @@ const CAT_WALK_SPEED = 900; // 走向目标的速度(px/秒)
 const CAT_RUN_SPEED = 1500; // 逃跑速度
 /** 待机时猫待的位置(房间右下角附近,屏幕坐标) */
 const CAT_HOME = { x: ROOM_WIDTH / 2 - 60, y: BOARD_CENTER_Y - ROOM_HEIGHT / 2 + 60 };
-/**
- * 猫咪"兜底落点"的可解性预判上限(节点数)。
- * 猫只在找不到"不改变遮挡关系"的落点时才会跑求解器,密集关卡不设上限最坏约 878ms,
- * 会明显卡一帧。限到 1.5 万节点后实测最坏 60ms 以内。
- * 超限时 solveState 返回 'unknown',这里按"不可解"处理 → 猫放弃这次捣乱。
- * 方向是安全的:宁可猫这次不动,也不能让它把局面改成死局。
- */
-const CAT_SOLVER_NODE_LIMIT = 15000;
 
 function rgb(c: [number, number, number], a = 255): Color {
   return new Color(c[0], c[1], c[2], a);
@@ -130,8 +122,10 @@ export class GameView extends Component {
           host: state,
           config: state.level.cat,
           rng: () => Math.random(),
-          // 只在"找不到空位"的兜底路径才会真的跑求解器,正常不花钱
-          canStillWin: (h) => solveState(h as GameState, CAT_SOLVER_NODE_LIMIT).verdict === 'solvable',
+          // 只在"找不到空位"的兜底路径才会真的跑求解器,正常不花钱。
+          // 用 A 提供的安全入口:只有 solvable 算安全,unknown(超限)和 unsolvable 都算不安全,
+          // 猫会放弃这次捣乱——宁可猫不动,也不能让它把局面改成死局。
+          canStillWin: makeSafeSolvableCheck(),
         })
       : null;
     this.catClock = 0;

@@ -81,11 +81,13 @@
 - 详细签名与逐条对照写在 `docs/requests/D-to-A-临时暂存槽与复活.md` 第 9 节。
 
 ## 猫咪预判的安全求解入口(窗口 A,应答主控 / 窗口 B)
-- `Solver.ts` 新增 `makeSafeSolvableCheck(nodeLimit = 15000)`:返回值直接符合 `SolvableCheck`,
+- `Solver.ts` 新增 `makeSafeSolvableCheck(nodeLimit = 500)`:返回值直接符合 `SolvableCheck`,
   `CatSystem` 的 `canStillWin` 一行接入,不用类型断言。
 - 规则:只有 `solvable` 算安全,`unknown`(搜索超限)与 `unsolvable` 一律 false(猫放弃捣乱);非 GameState 也 false。
-- 实测 15000 节点:10 关合计约 70ms,单次最慢首轮 28ms、稳定后 20~22ms(原默认上限理论上限 878ms)。
-- 新增 5 个测试,tests/ 总数 50 → 55。
+- 默认值按主控指示由 15000 改为 500(单节点 75~142µs,15000 最坏会到 1 秒以上)。
+- 实测 500 节点:第 10 关 30 个随机局面 unknown 10%,与大上限在确定结论上完全一致;
+  第 7、9 关开局分别需要 1123 / 627 节点,500 下会判 unknown(猫跳过),单次最慢 120ms。
+- 新增 6 个测试,tests/ 总数 50 → 56。
 
 ## 界面接线:猫咪进 GameView(窗口 B,按用户要求越界改 ui/)
 - `assets/scripts/ui/GameView.ts` 接上 `CatSystem`:`startLevel()` 重建、`update(dt)` 每帧推进、`drainEvents()` 处理事件、`onTapCat()` 驱赶、`drawCat()` 按状态画猫。

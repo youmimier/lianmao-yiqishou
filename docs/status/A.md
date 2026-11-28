@@ -8,14 +8,20 @@
 
 ## 这次完成(猫咪预判的安全求解入口,应答主控 / 窗口 B)
 
-- `Solver.ts` 新增 `makeSafeSolvableCheck(nodeLimit = 15000)`:`(host) => boolean`,返回值直接就是
+- `Solver.ts` 新增 `makeSafeSolvableCheck(nodeLimit = 500)`:`(host) => boolean`,返回值直接就是
   `SolvableCheck` 类型,`CatSystem` 的 `canStillWin` 一行接入、不需要类型断言。
+  默认值按主控 2026-11-27 的指示从 15000 降到 **500**(理由:B 实测真实对局最深约 100 节点,
+  500 是 5 倍余量;单节点 75~142µs,500 节点最坏约 70ms)。
 - 规则:**只有 `solvable` 才算安全**;`unknown`(搜索超限)和 `unsolvable` 都返回 false,猫放弃这次捣乱 ——
   宁可少一次捣乱,也不放过死局。传进来的不是真 `GameState`(测试替身等)也返回 false。
-- 新增 5 个测试:10 个真实关卡与大上限结论一致、确定无解两边都 false、`unknown` 一律当不安全、
-  非 GameState 判不安全、直接当 `CatSystem.canStillWin` 跑第 10 关(捣乱 3 次后仍可解)。
-- 实测(本机,15000 节点上限):10 关合计约 70ms;**单次最慢首轮 28ms、稳定后 20~22ms**,
-  远低于 B 算的 878ms 理论上限。上限是参数,想再保守可以传更小的值。
+- 新增 6 个测试:真实关卡上绝不放行无解局面、确定无解两边都 false、`unknown` 一律当不安全、
+  500 与 90 万节点在真实局面上结论一致并统计 unknown 比例、非 GameState 判不安全、
+  直接当 `CatSystem.canStillWin` 跑第 10 关(捣乱 3 次后仍可解)。
+- 实测(本机,500 节点上限):
+  - 10 个真实关卡的开局:放行 8 关,**第 7、9 关开局需要 1123 / 627 个节点,500 下判 unknown(猫会跳过这次捣乱)**;
+  - 第 10 关 30 个随机局面:unknown 3 个(10%),与 90 万节点在"确定可解 / 确定无解"上结论完全一致;
+  - 单次最慢一次调用 **120ms**(第 7 关开局把 500 个节点跑满,该关单节点约 240µs,比 B 估的 75~142µs 高)。
+  - 结论:500 对"不卡帧"是够的,但代价是难关卡里猫更常放弃捣乱(方向安全);要不要放宽由主控定。
 
 ## 之前完成(临时暂存槽 / 复活,应答窗口 D 的请求)
 
@@ -150,13 +156,13 @@
 
 ```
 ./tools/run.sh --test tests/*.test.ts
-ℹ tests 55
-ℹ pass 55
+ℹ tests 56
+ℹ pass 56
 ℹ fail 0
 
 ./tools/run.sh --test tests/cat/*.test.ts
-ℹ tests 32
-ℹ pass 32
+ℹ tests 34
+ℹ pass 34
 ℹ fail 0
 
 ./tools/run.sh tools/check-levels.ts

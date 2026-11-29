@@ -1,6 +1,7 @@
 {
   "id": 10,
-  "name": "终极收纳大作战",
+  "name": "连猫一起收！",
+  "desc": "终极收纳大作战 · 最终挑战与主题呼应",
   "theme": "livingroom",
   "slotCapacity": 5,
   "visibleBins": 3,

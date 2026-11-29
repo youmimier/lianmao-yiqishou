@@ -1,6 +1,7 @@
 {
   "id": 2,
-  "name": "熟悉暂存槽",
+  "name": "先放这里吧",
+  "desc": "熟悉暂存箱 · 学习物品暂存",
   "theme": "livingroom",
   "slotCapacity": 5,
   "visibleBins": 3,

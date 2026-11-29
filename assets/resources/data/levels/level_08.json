@@ -1,6 +1,7 @@
 {
   "id": 8,
-  "name": "混乱的客厅",
+  "name": "客厅沦陷了！",
+  "desc": "混乱的客厅 · 多机制组合",
   "theme": "livingroom",
   "slotCapacity": 5,
   "visibleBins": 3,

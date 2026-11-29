@@ -83,7 +83,10 @@ export interface StarRule {
 
 export interface LevelData {
   id: number;
+  /** 关卡主标题(选关页大字) */
   name: string;
+  /** 关卡副标题(选关页小字说明)。可选:老关卡没写也能正常加载 */
+  desc?: string;
   theme: string;
   /** 暂存槽数量 */
   slotCapacity: number;

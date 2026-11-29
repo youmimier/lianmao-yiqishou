@@ -119,3 +119,8 @@
 - 第 8/9/10 关 `cat.walkSeconds` 设为 1.8(默认 0.9),给玩家更多时间点猫驱赶;其余 cat 字段未动。
 - 第 8 关 `intervalMin/intervalMax` 保持 5/5(主控要求,试玩结束后由它统一决定何时改回 20/30)。
 - 四条必检:主测试 58、猫测试 42、check-levels 10 关合格、audit-levels 通过。
+
+## 10 关改名 + 副标题(窗口 A,用户定名)
+- 10 个关卡 JSON 的 `name` 换成用户定的主标题(全角标点原样保留),新增 `desc` 副标题。
+- `LevelData` 增加可选字段 `desc?: string`;物品、坐标、猫配置、星级一个字没动。
+- 四条必检:主测试 58、猫测试 42、check-levels 10 关合格、audit-levels 通过。

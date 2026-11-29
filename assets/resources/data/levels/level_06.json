@@ -1,6 +1,7 @@
 {
   "id": 6,
-  "name": "深一点的堆",
+  "name": "越挖越不对劲",
+  "desc": "深一点的堆 · 增加堆叠深度",
   "theme": "livingroom",
   "slotCapacity": 5,
   "visibleBins": 3,

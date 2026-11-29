@@ -128,10 +128,7 @@ export class GameView extends Component {
   private catFrames: { [name: string]: SpriteFrame } = {};
   /** 客厅背景图 */
   private bgFrame: SpriteFrame | null = null;
-  /** 【临时调试】贴图加载结果的文字,画在画面最下方 */
-  private spriteDebug = '';
-  private spriteDebug2 = '';
-  /** 【临时调试】每个目录的加载细节(成功几张 / 失败原因) */
+  /** 每个目录的贴图加载细节,只在控制台输出,方便以后排查 */
   private spriteLog: string[] = [];
   /** 背景铺满用的节点 */
   private bgNode: Node | null = null;
@@ -232,15 +229,13 @@ export class GameView extends Component {
     const finish = () => {
       pending -= 1;
       if (pending === 0) {
-        // 同时打到控制台和画面最下方:用户截图就能看到加载了几张,不用去翻控制台
-        this.spriteDebug =
-          '图 items ' + Object.keys(this.itemFrames).length + '/' + Object.keys(ITEM_NAME).length +
-          '  bins ' + Object.keys(this.binFrames).length + '/' + Object.keys(CATEGORY_STYLE).length +
-          '  cat ' + Object.keys(this.catFrames).length + '/' + CAT_POSES.length +
-          '  bg ' + (this.bgFrame ? 1 : 0) + '/1';
-        // 第二行:哪个目录取不到、报什么错,直接显示出来,省得靠猜
-        this.spriteDebug2 = this.spriteLog.join(' | ').slice(0, 110);
-        console.log('[GameView] ' + this.spriteDebug);
+        // 只打控制台,不再占用画面。以后图出问题,看一眼这行就知道加载了几张
+        console.log(
+          '[GameView] 贴图 items=' + Object.keys(this.itemFrames).length + '/' + Object.keys(ITEM_NAME).length +
+          ' bins=' + Object.keys(this.binFrames).length + '/' + Object.keys(CATEGORY_STYLE).length +
+          ' cat=' + Object.keys(this.catFrames).length + '/' + CAT_POSES.length +
+          ' bg=' + (this.bgFrame ? 1 : 0) + '/1',
+        );
         console.log('[GameView] 明细: ' + this.spriteLog.join(' | '));
         onDone();
       }
@@ -712,7 +707,6 @@ export class GameView extends Component {
 
     if (this.screen === 'select') {
       this.drawLevelSelect(root);
-      this.drawSpriteDebug(root);
       return;
     }
 
@@ -731,31 +725,6 @@ export class GameView extends Component {
 
     if (state.status === 'won') this.drawResult(root, true, state);
     else if (state.status === 'lost') this.drawResult(root, false, state);
-    this.drawSpriteDebug(root);
-  }
-
-  /**
-   * 【临时调试】把贴图加载结果显示在画面最下方。
-   * 用户在 Mac 上截一张图,就能看出四个目录各加载到几张,不用去翻控制台。
-   * 排查结束后整段删掉即可。
-   */
-  private drawSpriteDebug(root: Node) {
-    if (!this.spriteDebug) return;
-    const n = this.makeNode('spriteDebug', root, 0, -604, 700, 20);
-    const l = n.addComponent(Label);
-    l.string = this.spriteDebug;
-    l.fontSize = 15;
-    l.lineHeight = 18;
-    l.color = new Color(180, 40, 40, 255);
-
-    if (this.spriteDebug2) {
-      const n2 = this.makeNode('spriteDebug2', root, 0, -626, 700, 20);
-      const l2 = n2.addComponent(Label);
-      l2.string = this.spriteDebug2;
-      l2.fontSize = 12;
-      l2.lineHeight = 16;
-      l2.color = new Color(150, 60, 60, 255);
-    }
   }
 
   /**
@@ -808,6 +777,15 @@ export class GameView extends Component {
       this.makeLabel(card, starsText, 0, -40, 18, stars > 0 ? COLOR.brown : COLOR.wood);
 
       card.on(Node.EventType.TOUCH_END, () => this.startLevel(i));
+    }
+
+    // 「继续上次进度」:存档里 unlockedLevel 是"下一关该打的",通到第 3 关它就是 4。
+    // 只在一关都没通关时不显示,免得和新玩家抢注意力。
+    const next = SaveManager.get().unlockedLevel;
+    if (next > 1) {
+      const idx = Math.min(next, this.levels.length) - 1;
+      const text = next > this.levels.length ? '重新挑战第 ' + this.levels.length + ' 关' : '继续第 ' + next + ' 关';
+      this.makeButton(root, text, 0, -530, 340, 76, () => this.startLevel(idx));
     }
   }
 

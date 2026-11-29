@@ -1,4 +1,4 @@
-import { _decorator, Component, Node, Graphics, Label, Sprite, SpriteFrame, Texture2D, Rect, Size, UITransform, Color, EventTouch, resources, view, ResolutionPolicy, Vec3 } from 'cc';
+import { _decorator, Component, Node, Graphics, Label, Sprite, SpriteFrame, Texture2D, Rect, Size, UITransform, Color, EventTouch, resources, view, ResolutionPolicy, Vec3, UIOpacity, isValid } from 'cc';
 import type { LevelData, ItemSpec } from '../logic/Types';
 import { itemW, itemH, ROOM_WIDTH, ROOM_HEIGHT } from '../logic/Types';
 import { GameState } from '../logic/GameState';
@@ -66,6 +66,26 @@ const PANEL_ALPHA = 210; // 顶部箱子区/底部暂存槽区半透明底板的
 /** 待机时猫待的位置(房间右下角附近,屏幕坐标) */
 const CAT_HOME = roomToDesign(ROOM_WIDTH - 90, ROOM_HEIGHT - 90);
 
+// ===== 手感特效(全部代码画,不依赖任何美术资源)=====
+/** 点一下物品放大到的倍数。1.08 是"看得出来又不会吓一跳"的量 */
+const FX_POP_SCALE = 1.08;
+/** 点击回弹总时长(秒)。要求 0.12~0.18,取中间偏快 */
+const FX_POP_DUR = 0.15;
+/** 物品飞进箱子的时长。这次没动,保持原来的手感 */
+const FX_FLY_DUR = 0.26;
+/** 箱子被"撞"一下:左右各 3px,0.15 秒内衰减到 0 */
+const SHAKE_AMP = 3;
+const SHAKE_DUR = 0.15;
+/** 星星粒子:单颗寿命 0.4 秒,每次放 3~5 颗 */
+const PARTICLE_DUR = 0.4;
+/**
+ * 粒子节点池上限。池子建满之后如果还要放粒子,就直接不放 ——
+ * 少几颗星看不出来,但连点时绝不能让节点数一直涨。
+ * 一次最多 5 颗、寿命 0.4 秒,正常玩连 10 个都用不到,24 是留足了余量。
+ */
+const PARTICLE_POOL_CAP = 24;
+
+
 function rgb(c: [number, number, number], a = 255): Color {
   return new Color(c[0], c[1], c[2], a);
 }
@@ -132,8 +152,43 @@ export class GameView extends Component {
   private spriteLog: string[] = [];
   /** 背景铺满用的节点 */
   private bgNode: Node | null = null;
-  /** 正在飞的"物品影子"。纯表现,不参与任何规则计算 */
-  private ghosts: { node: Node; from: { x: number; y: number }; to: { x: number; y: number }; t: number; dur: number }[] = [];
+  /**
+   * 纯表现的特效列表,两类:
+   *   fly —— 物品缩小飞进箱子/暂存槽(收纳动画)
+   *   pop —— 点一下物品先胀到 1.08 再弹回(点击反馈)
+   * 都自己按 dt 推进,不用 tween:refresh() 会把 content 整个重建,
+   * 在被销毁的节点上继续跑 tween 会报错,自己算就能随时丢。
+   * 这些节点全挂在 fxLayer 上,refresh() 清不到,所以不会"动画跑到一半节点没了"。
+   */
+  private fxs: {
+    kind: 'fly' | 'pop';
+    node: Node;
+    from: { x: number; y: number };
+    to: { x: number; y: number };
+    t: number;
+    dur: number;
+    /** 飞进箱子时记下是第几个箱子,落地后让它晃一下;-1 = 不晃(进暂存槽) */
+    binIndex: number;
+  }[] = [];
+  /**
+   * 正在晃的箱子。存的是"当下那个节点"的引用:
+   * 一旦 refresh() 把它销毁重建,isValid 就为假,记录自动丢弃,不会往销毁节点上写坐标。
+   */
+  private shakes: { node: Node; baseX: number; baseY: number; t: number; dur: number }[] = [];
+  /** 正在飞的星星粒子 */
+  private particles: {
+    node: Node;
+    op: UIOpacity;
+    x: number; y: number;
+    vx: number; vy: number;
+    t: number; dur: number; scale: number;
+  }[] = [];
+  /**
+   * 粒子节点池(数组取/还,不每次 new)。
+   * 上限 PARTICLE_POOL_CAP:建满后再要就直接返回空,宁可少画一颗星,也不无限建节点。
+   */
+  private particleFree: Node[] = [];
+  private particleTotal = 0;
 
   start() {
     // 手机竖屏:按宽度适配
@@ -257,7 +312,7 @@ export class GameView extends Component {
   private showLevelSelect() {
     this.screen = 'select';
     this.hint = '';
-    this.clearGhosts();
+    this.clearFx();
     this.unscheduleAllCallbacks();
     if (this.catNode) this.catNode.active = false;
     this.refresh();
@@ -291,7 +346,7 @@ export class GameView extends Component {
     this.walkFrom = { x: CAT_HOME.x, y: CAT_HOME.y };
     this.runFrom = { x: CAT_HOME.x, y: CAT_HOME.y };
     this.adLoading = false;
-    this.clearGhosts();
+    this.clearFx();
     this.catPos = { x: CAT_HOME.x, y: CAT_HOME.y };
     if (this.catNode) {
       this.catNode.setPosition(new Vec3(this.catPos.x, this.catPos.y, 0));
@@ -302,8 +357,10 @@ export class GameView extends Component {
 
   /** 每帧:推进猫咪逻辑 → 处理事件 → 更新画面 */
   update(dt: number) {
-    // 收纳动画要一直在跑,哪怕这关没有猫
-    this.updateGhosts(dt);
+    // 特效要一直在跑,哪怕这关没有猫、哪怕在选关页
+    this.updateFxs(dt);
+    this.updateShakes(dt);
+    this.updateParticles(dt);
     // 选关页不推进猫咪,也不画它
     if (this.screen !== 'play') {
       if (this.catNode && this.catNode.active) this.catNode.active = false;
@@ -343,7 +400,10 @@ export class GameView extends Component {
     this.refresh();
     if (r.ok && r.target !== undefined) {
       const to = r.kind === 'bin' ? this.binScreenPos(r.target) : this.slotScreenPos(r.target);
-      this.flyItem(from, to, spec.type, size);
+      this.flyItem(from, to, spec.type, size, r.kind === 'bin' ? r.target : -1);
+    } else if (!r.ok) {
+      // 被拒绝(比如暂存槽满了)也要有反馈:物品原地涨一下再弹回,玩家才知道"这次点了、但放不进去"
+      this.popItem(from, spec.type, size);
     }
   }
 
@@ -393,7 +453,7 @@ export class GameView extends Component {
     this.refresh();
     if (r.ok && r.target !== undefined) {
       const to = r.kind === 'bin' ? this.binScreenPos(r.target) : this.slotScreenPos(r.target);
-      this.flyItem(from, to, spec.type, SLOT_SIZE);
+      this.flyItem(from, to, spec.type, SLOT_SIZE, r.kind === 'bin' ? r.target : -1);
     }
   }
 
@@ -645,10 +705,13 @@ export class GameView extends Component {
     return { x: -totalW / 2 + SLOT_SIZE / 2 + s * (SLOT_SIZE + gap), y: SLOT_Y };
   }
 
-  /** 让一个"影子"从起点飞到终点并缩小消失。状态在调用前早就改完了,这里只补视觉 */
-  private flyItem(from: { x: number; y: number }, to: { x: number; y: number }, type: string, size: number) {
-    if (!this.fxLayer) return;
-    const n = this.makeNode('fx', this.fxLayer, from.x, from.y, size, size);
+  /**
+   * 在 fx 层造一个"物品外观"的临时节点:有图贴图,没图退回色块 + 名字。
+   * 飞行影子和点击回弹都用它,免得两处各写一遍画法。
+   */
+  private makeFxItemNode(type: string, size: number, x: number, y: number): Node | null {
+    if (!this.fxLayer) return null;
+    const n = this.makeNode('fxItem', this.fxLayer, x, y, size, size);
     const sf = this.spriteOf(type);
     if (sf) {
       const sp = n.addComponent(Sprite);
@@ -667,34 +730,209 @@ export class GameView extends Component {
       g.stroke();
       this.makeLabel(n, ITEM_NAME[type] || type, 0, 0, 24, COLOR.text);
     }
-    this.ghosts.push({ node: n, from, to, t: 0, dur: 0.26 });
+    return n;
   }
 
-  /** 每帧推进所有影子,飞完销毁 */
-  private updateGhosts(dt: number) {
-    for (let k = this.ghosts.length - 1; k >= 0; k--) {
-      const gh = this.ghosts[k];
-      gh.t += dt;
-      const p = Math.min(1, gh.t / gh.dur);
+  /**
+   * 收纳成功:物品缩小飞进箱子/暂存槽。
+   * binIndex >= 0 表示进了箱子,落地时箱子晃一下 + 冒几颗星星(进暂存槽不算"收纳完成",不放庆祝)。
+   * 状态在调用前早就改完了,这里只补视觉。
+   */
+  private flyItem(from: { x: number; y: number }, to: { x: number; y: number },
+                  type: string, size: number, binIndex: number) {
+    const n = this.makeFxItemNode(type, size, from.x, from.y);
+    if (!n) return;
+    this.fxs.push({ kind: 'fly', node: n, from, to, t: 0, dur: FX_FLY_DUR, binIndex });
+  }
+
+  /** 点击反馈:原地放一个"长得一样的副本",0.15 秒内胀到 1.08 再弹回,然后消失 */
+  private popItem(at: { x: number; y: number }, type: string, size: number) {
+    const n = this.makeFxItemNode(type, size, at.x, at.y);
+    if (!n) return;
+    this.fxs.push({ kind: 'pop', node: n, from: at, to: at, t: 0, dur: FX_POP_DUR, binIndex: -1 });
+  }
+
+  private dropFxNode(n: Node) {
+    if (!isValid(n, true)) return;
+    n.removeFromParent();
+    n.destroy();
+  }
+
+  /** 每帧推进飞行影子和点击回弹 */
+  private updateFxs(dt: number) {
+    for (let k = this.fxs.length - 1; k >= 0; k--) {
+      const f = this.fxs[k];
+      // 节点被别处销毁了就只丢记录,绝不往死节点上写东西
+      if (!isValid(f.node, true)) {
+        this.fxs.splice(k, 1);
+        continue;
+      }
+      f.t += dt;
+      const p = Math.min(1, f.t / f.dur);
+      // 点击反馈的"涨一下":sin 的半段弧,0 → 1.08 → 1,比线性像真的按下去
+      // 飞行时也叠这半段弧,所以"点下去胀一下"和"被吸进箱子"是连着的,不是两段动画
+      const grow = 1 + (FX_POP_SCALE - 1) * Math.sin(Math.PI * Math.min(1, f.t / FX_POP_DUR));
+
+      if (f.kind === 'pop') {
+        f.node.setScale(new Vec3(grow, grow, 1));
+        if (p >= 1) {
+          this.dropFxNode(f.node);
+          this.fxs.splice(k, 1);
+        }
+        continue;
+      }
+
       const e = p * p; // 缓入:先慢后快,像被箱子"吸"进去
-      gh.node.setPosition(new Vec3(gh.from.x + (gh.to.x - gh.from.x) * e, gh.from.y + (gh.to.y - gh.from.y) * e, 0));
-      const s = 1 - 0.72 * e;
-      gh.node.setScale(new Vec3(s, s, 1));
+      f.node.setPosition(new Vec3(
+        f.from.x + (f.to.x - f.from.x) * e,
+        f.from.y + (f.to.y - f.from.y) * e,
+        0,
+      ));
+      const s = grow * (1 - 0.72 * e);
+      f.node.setScale(new Vec3(s, s, 1));
       if (p >= 1) {
-        gh.node.removeFromParent();
-        gh.node.destroy();
-        this.ghosts.splice(k, 1);
+        this.dropFxNode(f.node);
+        this.fxs.splice(k, 1);
+        if (f.binIndex >= 0) {
+          this.shakeBin(f.binIndex);
+          this.burstParticles(f.to);
+        }
       }
     }
   }
 
-  /** 清掉所有还在飞的影子(换关、回选关页时用,免得飞到新画面上) */
-  private clearGhosts() {
-    for (const gh of this.ghosts) {
-      gh.node.removeFromParent();
-      gh.node.destroy();
+  // ===================== 箱子晃动 + 星星粒子(纯表现) =====================
+
+  /**
+   * 让第 p 个箱子晃一下。
+   * 箱子节点每次 refresh() 都会重建,所以这里按名字现找当前那个;
+   * 同一个箱子连续被撞时只重置计时,不重复入列(两条记录会抢着改同一个节点,画面会抖成两倍幅度)。
+   */
+  private shakeBin(p: number) {
+    if (!this.content) return;
+    const n = this.content.getChildByName('bin' + p);
+    if (!n || !isValid(n, true)) return;
+    for (const s of this.shakes) {
+      if (s.node === n) {
+        s.t = 0;
+        return;
+      }
     }
-    this.ghosts.length = 0;
+    const pos = n.position;
+    this.shakes.push({ node: n, baseX: pos.x, baseY: pos.y, t: 0, dur: SHAKE_DUR });
+  }
+
+  private updateShakes(dt: number) {
+    for (let k = this.shakes.length - 1; k >= 0; k--) {
+      const s = this.shakes[k];
+      if (!isValid(s.node, true)) {
+        this.shakes.splice(k, 1);
+        continue;
+      }
+      s.t += dt;
+      const p = Math.min(1, s.t / s.dur);
+      // 衰减的正弦:左右各 3px 抖两个来回,到 0.15 秒刚好停在 0
+      const dx = SHAKE_AMP * (1 - p) * Math.sin(p * Math.PI * 4);
+      s.node.setPosition(new Vec3(s.baseX + dx, s.baseY, 0));
+      if (p >= 1) {
+        s.node.setPosition(new Vec3(s.baseX, s.baseY, 0));
+        this.shakes.splice(k, 1);
+      }
+    }
+  }
+
+  /** 从池子取一个星星节点;池满就返回 null(宁可少一颗星,也不无限建节点) */
+  private acquireParticle(): Node | null {
+    const n = this.particleFree.pop();
+    if (n) {
+      n.active = true;
+      return n;
+    }
+    if (this.particleTotal >= PARTICLE_POOL_CAP || !this.fxLayer) return null;
+    const node = this.makeNode('star', this.fxLayer, 0, 0, 40, 40);
+    // 星星形状是固定的,建的时候画一次就够;复用只改位置/大小/透明度,不再重画
+    const g = node.addComponent(Graphics);
+    const r = 16;
+    g.fillColor = rgb([247, 206, 92]);
+    g.strokeColor = rgb(COLOR.brown, 190);
+    g.lineWidth = 3;
+    g.moveTo(0, r);
+    for (let i = 1; i <= 10; i++) {
+      const a = Math.PI / 2 + (i * Math.PI) / 5;
+      const rr = i % 2 === 0 ? r : r * 0.45;
+      g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+    }
+    g.close();
+    g.fill();
+    g.stroke();
+    node.addComponent(UIOpacity);
+    this.particleTotal++;
+    return node;
+  }
+
+  private releaseParticle(n: Node) {
+    if (!isValid(n, true)) return;
+    n.active = false;
+    this.particleFree.push(n);
+  }
+
+  /** 收纳成功时在箱子口冒 3~5 颗星星 */
+  private burstParticles(at: { x: number; y: number }) {
+    const count = 3 + Math.floor(Math.random() * 3); // 3、4 或 5
+    for (let i = 0; i < count; i++) {
+      const n = this.acquireParticle();
+      if (!n) return;
+      const op = n.getComponent(UIOpacity);
+      if (!op) return;
+      op.opacity = 255;
+      const x = at.x + (Math.random() - 0.5) * BIN_W * 0.45;
+      const y = at.y + (Math.random() - 0.5) * 24;
+      const sc = 0.55 + Math.random() * 0.35;
+      n.setPosition(new Vec3(x, y, 0));
+      n.setScale(new Vec3(sc, sc, 1));
+      this.particles.push({
+        node: n, op, x, y,
+        vx: (Math.random() - 0.5) * 220,
+        vy: 150 + Math.random() * 130,
+        t: 0, dur: PARTICLE_DUR, scale: sc,
+      });
+    }
+  }
+
+  private updateParticles(dt: number) {
+    for (let k = this.particles.length - 1; k >= 0; k--) {
+      const p = this.particles[k];
+      if (!isValid(p.node, true)) {
+        this.particles.splice(k, 1);
+        continue;
+      }
+      p.t += dt;
+      const u = Math.min(1, p.t / p.dur);
+      p.vy -= 900 * dt; // 上抛后自由落体
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.node.setPosition(new Vec3(p.x, p.y, 0));
+      const sc = p.scale * (1 - 0.35 * u);
+      p.node.setScale(new Vec3(sc, sc, 1));
+      p.op.opacity = Math.round(255 * (1 - u * u));
+      if (u >= 1) {
+        this.releaseParticle(p.node);
+        this.particles.splice(k, 1);
+      }
+    }
+  }
+
+  /** 清掉所有还在跑的特效(换关、回选关页时用,免得飞到新画面上) */
+  private clearFx() {
+    for (const f of this.fxs) this.dropFxNode(f.node);
+    this.fxs.length = 0;
+    // 晃到一半的箱子:先把坐标还原,再丢记录(随后 refresh() 会把它重建回原位)
+    for (const s of this.shakes) {
+      if (isValid(s.node, true)) s.node.setPosition(new Vec3(s.baseX, s.baseY, 0));
+    }
+    this.shakes.length = 0;
+    for (const p of this.particles) this.releaseParticle(p.node);
+    this.particles.length = 0;
   }
 
   // ===================== 绘制 =====================

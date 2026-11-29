@@ -191,6 +191,14 @@ export class GameView extends Component {
   private fightT = 0;
   /** 上一帧的"输入是否被猫锁住"。变化时要重画一次,物品才会跟着变暗/恢复 */
   private lastInputLocked = false;
+  /**
+   * 上次画选关页时每关的星数。用来判断"这次星星是不是变多了"——
+   * 只有变多才弹一下,否则每次重画(关设置面板、切页)都会弹,变成噪音。
+   * null 表示还没建立基线:第一次画只记录、不弹。
+   */
+  private starSeen: { [levelId: string]: number } | null = null;
+  /** 正在弹的星级行 */
+  private starPops: { node: Node; t: number; dur: number }[] = [];
   /** 正在等广告拉起。true 时失败页显示"正在加载广告",按钮暂时收起,避免重复点击 */
   private adLoading = false;
   /** 设置面板有没有开。开关状态由 refresh() 重画即可,不需要单独一层节点 */
@@ -409,6 +417,7 @@ export class GameView extends Component {
     this.updateFxs(dt);
     this.updateShakes(dt);
     this.updateParticles(dt);
+    this.updateStarPops(dt);
     // 选关页不推进猫咪,也不画它
     if (this.screen !== 'play') {
       for (const v of this.catViews) if (v.node.active) v.node.active = false;
@@ -498,6 +507,9 @@ export class GameView extends Component {
   }
 
   private onTapSlot(s: number) {
+    // 和物品入口同一条规矩:打架期间玩家不能动任何东西。
+    // 那 0.8 秒里物品正在被挪,这时从暂存槽把东西放回场上,会和"正在打乱"的位置数据打架。
+    if (this.cat && this.cat.isInputLocked) return;
     if (!this.state) return;
     const idx = this.state.slots.slots[s];
     if (idx < 0) return;
@@ -1263,17 +1275,61 @@ export class GameView extends Component {
    */
   private drawStarRow(parent: Node, cx: number, cy: number, r: number, got: number, total: number): Node {
     const gap = r * 2.5;
-    const startX = cx - (gap * (total - 1)) / 2;
-    const n = this.makeNode('stars', parent, 0, cy, gap * total + r * 2, r * 2.6);
+    // 节点放在中心点、星星以 0 为中心排开:整排缩放时才是"从中间弹",不会往一边跑
+    const n = this.makeNode('stars', parent, cx, cy, gap * total + r * 2, r * 2.6);
     const g = n.addComponent(Graphics);
     g.fillColor = rgb([247, 206, 92]);
     g.strokeColor = rgb(COLOR.brown);
     g.lineWidth = 3;
-    for (let i = 0; i < got && i < total; i++) this.starPoints(g, startX + i * gap, 0, r);
+    const xOf = (i: number) => (i - (total - 1) / 2) * gap;
+    for (let i = 0; i < got && i < total; i++) this.starPoints(g, xOf(i), 0, r);
     if (got > 0) g.fill();
-    for (let i = Math.max(0, got); i < total; i++) this.starPoints(g, startX + i * gap, 0, r);
+    for (let i = Math.max(0, got); i < total; i++) this.starPoints(g, xOf(i), 0, r);
     g.stroke();
     return n;
+  }
+
+  /**
+   * 星星比上次多时才弹一下。
+   * 基线在第一次画选关页时建立,所以刚启动不会满屏乱弹;
+   * 打完一关回到选关页,只有那关的星星会弹。
+   */
+  private popStarsIfNew(levelId: number, stars: number, row: Node) {
+    const key = String(levelId);
+    if (!this.starSeen) {
+      this.starSeen = {};
+    }
+    const before = this.starSeen[key];
+    if (before === undefined) {
+      // 第一次见这个关卡:只记下来,不弹
+      this.starSeen[key] = stars;
+      return;
+    }
+    if (stars > before) {
+      this.starSeen[key] = stars;
+      this.starPops.push({ node: row, t: 0, dur: 0.45 });
+    } else {
+      this.starSeen[key] = stars;
+    }
+  }
+
+  /** 星级弹跳:0.45 秒内从 1 鼓到 1.35 再回到 1 */
+  private updateStarPops(dt: number) {
+    for (let k = this.starPops.length - 1; k >= 0; k--) {
+      const p = this.starPops[k];
+      if (!isValid(p.node, true)) {
+        this.starPops.splice(k, 1);
+        continue;
+      }
+      p.t += dt;
+      const u = Math.min(1, p.t / p.dur);
+      const s = 1 + 0.35 * Math.sin(Math.PI * u);
+      p.node.setScale(new Vec3(s, s, 1));
+      if (u >= 1) {
+        p.node.setScale(new Vec3(1, 1, 1));
+        this.starPops.splice(k, 1);
+      }
+    }
   }
 
   /**
@@ -1306,10 +1362,18 @@ export class GameView extends Component {
 
       const card = this.makeNode('level' + lv.id, root, cx, cy, CARD_W, CARD_H);
       const cg = card.addComponent(Graphics);
-      cg.fillColor = rgb(COLOR.beige);
+      // 柔和投影:整体下移 5px 的一层半透明浅棕,先画,卡片再压上去。
+      // 别用真正的阴影偏移算法,原型阶段这一点就够把卡片"托"起来了
+      cg.fillColor = rgb(COLOR.brown, 46);
+      cg.roundRect(-CARD_W / 2, -CARD_H / 2 - 5, CARD_W, CARD_H, 22);
+      cg.fill();
+
+      const stars = SaveManager.getBestStars(lv.id);
+      // 已通关:更暖的奶油 + 深褐描边;未通关:降饱和的灰米色 + 浅褐描边,但**照样能点**
+      cg.fillColor = rgb(stars > 0 ? [248, 233, 199] : [226, 219, 207]);
       cg.roundRect(-CARD_W / 2, -CARD_H / 2, CARD_W, CARD_H, 20);
       cg.fill();
-      cg.strokeColor = rgb(COLOR.wood);
+      cg.strokeColor = rgb(stars > 0 ? COLOR.brown : [188, 176, 160]);
       cg.lineWidth = 4;
       cg.roundRect(-CARD_W / 2, -CARD_H / 2, CARD_W, CARD_H, 20);
       cg.stroke();
@@ -1318,7 +1382,7 @@ export class GameView extends Component {
       // 右边就只放关卡名,主次分明(原来两行字挤在中间,分不出哪个是重点)
       const badge = this.makeNode('badge', card, -110, 8, 68, 68);
       const bg = badge.addComponent(Graphics);
-      bg.fillColor = rgb(COLOR.brown);
+      bg.fillColor = rgb(stars > 0 ? COLOR.brown : [156, 145, 130]);
       bg.circle(0, 0, 34);
       bg.fill();
       bg.strokeColor = rgb(COLOR.cream, 200);
@@ -1327,17 +1391,25 @@ export class GameView extends Component {
       bg.stroke();
       this.makeLabel(badge, String(lv.id), 0, 0, 28, COLOR.cream);
 
-      this.makeLabel(card, lv.name, 30, 26, 22, COLOR.text);
+      this.makeLabel(card, lv.name, 30, 26, 22, stars > 0 ? COLOR.text : [110, 100, 88]);
 
-      const stars = SaveManager.getBestStars(lv.id);
+      let starRow: Node | null = null;
       if (stars > 0) {
         // 星级用 Graphics 画,不再用 ★/☆ 字符:微信小游戏默认字体可能缺这两个字形
-        this.drawStarRow(card, 30, -30, 15, stars, 3);
+        starRow = this.drawStarRow(card, 30, -30, 15, stars, 3);
       } else {
-        this.makeLabel(card, '还没通关', 30, -30, 16, COLOR.wood);
+        this.makeLabel(card, '还没通关', 30, -30, 16, [168, 156, 140]);
       }
+      // 成绩变好才弹一下(见 popStarsIfNew),否则每次重画都弹就成了噪音
+      if (starRow) this.popStarsIfNew(lv.id, stars, starRow);
 
-      card.on(Node.EventType.TOUCH_END, () => this.startLevel(i));
+      // 按下反馈:缩到 0.96,松手/滑走还原。和物品点击的"胀一下"是同一套语言
+      card.on(Node.EventType.TOUCH_START, () => card.setScale(new Vec3(0.96, 0.96, 1)));
+      card.on(Node.EventType.TOUCH_CANCEL, () => card.setScale(new Vec3(1, 1, 1)));
+      card.on(Node.EventType.TOUCH_END, () => {
+        card.setScale(new Vec3(1, 1, 1));
+        this.startLevel(i);
+      });
     }
 
     // 「继续上次进度」:存档里 unlockedLevel 是"下一关该打的",通到第 3 关它就是 4。

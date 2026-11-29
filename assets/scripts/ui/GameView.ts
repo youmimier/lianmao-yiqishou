@@ -30,6 +30,12 @@ const CAT_RUN_SPEED = 1500; // 逃跑速度
 /** 待机时猫待的位置(房间右下角附近,屏幕坐标) */
 const CAT_HOME = { x: ROOM_WIDTH / 2 - 60, y: BOARD_CENTER_Y - ROOM_HEIGHT / 2 + 60 };
 
+/**
+ * 【临时调试开关】左上角放一个「测试失败」按钮,点一下直接把当前关判定为失败,
+ * 用来查看失败页的两个按钮。验收完把这里改成 false(或整段删掉)即可。
+ */
+const DEBUG_FAIL_BUTTON = true;
+
 function rgb(c: [number, number, number], a = 255): Color {
   return new Color(c[0], c[1], c[2], a);
 }
@@ -403,6 +409,8 @@ export class GameView extends Component {
     this.drawBoard(root, state);
     this.drawSlots(root, state);
     if (this.hint) this.drawHint(root);
+    // 提示条出现时先让开,免得和提示条叠在一起
+    if (DEBUG_FAIL_BUTTON && state.status === 'playing' && !this.hint) this.drawDebugFailButton(root);
 
     if (state.status === 'won') this.drawResult(root, true, state);
     else if (state.status === 'lost') this.drawResult(root, false, state);
@@ -595,6 +603,23 @@ export class GameView extends Component {
         n.on(Node.EventType.TOUCH_END, () => this.onTapSlot(s));
       }
     }
+  }
+
+  /** 【临时】左上角「测试失败」按钮:直接把当前状态改成失败并重画,用于验收失败页 */
+  private drawDebugFailButton(root: Node) {
+    // 放在左下角:避开标题、分类箱、房间和暂存槽,只在没有提示条时出现
+    const n = this.makeNode('debugFail', root, -280, -600, 112, 36);
+    const g = n.addComponent(Graphics);
+    g.fillColor = new Color(130, 126, 120, 210);
+    g.roundRect(-56, -18, 112, 36, 12);
+    g.fill();
+    this.makeLabel(n, '测试失败', 0, 0, 17, COLOR.cream);
+    n.on(Node.EventType.TOUCH_END, () => {
+      if (!this.state || this.state.status !== 'playing') return;
+      // 只改界面看到的状态,用于验收弹窗;不影响任何规则计算
+      this.state.status = 'lost';
+      this.refresh();
+    });
   }
 
   /** 底部提示条:告诉玩家刚才那一下为什么没成。放在最下方,不挡任何可点区域 */

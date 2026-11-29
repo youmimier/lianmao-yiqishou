@@ -8,7 +8,7 @@ import { CatSystem } from '../logic/cat/CatSystem';
 import { loadAllLevels } from '../level/LevelLoader';
 import { SaveManager } from '../save/SaveManager';
 import { AdManager } from '../ad/AdManager';
-import { COLOR, ITEM_NAME, styleOf } from './Palette';
+import { COLOR, ITEM_NAME, styleOf, CATEGORY_STYLE } from './Palette';
 
 const { ccclass, property } = _decorator;
 
@@ -23,6 +23,9 @@ const BIN_Y = 455; // 分类箱一行的中心高度
 const ROOM_SCALE = 0.828; // 530 / 640
 const ROOM_LEFT = -250; // 房间左上角在设计坐标里的 x(对应屏幕 x = 110)
 const ROOM_TOP = 240; // 房间左上角在设计坐标里的 y(对应屏幕 y = 400)
+
+/** 猫咪整套动作的图片文件名(对应 assets/resources/images/cat/*.png) */
+const CAT_POSES = ['idle', 'walk', 'mischief', 'runaway', 'face'];
 
 /** 房间坐标(左上原点、y 向下)→ 设计坐标(屏幕中心原点、y 向上) */
 function roomToDesign(x: number, y: number): { x: number; y: number } {
@@ -165,91 +168,68 @@ export class GameView extends Component {
   }
 
   /**
-   * 加载 assets/resources/images/items 下的物品图(文件名 = 物品 type)。
-   * 失败不拦路:没有图就继续用色块占位,游戏照常能玩。
-   */
-  /** 去掉扩展名,统一成「文件名即键」 */
-  private static assetKey(name: string): string {
-    return name.replace(/\.(png|jpg|jpeg)$/i, '');
-  }
-
-  /**
-   * 从资源里取出「真实文件名」。
+   * 按「已知文件名清单」逐个加载,不依赖 loadDir 返回资源的 name。
    *
-   * 为什么不能用 asset.name:实测(用户 Mac 上的画面日志)24 张图确实都读进来了,
-   * 但 `loadDir(..., Texture2D)` 返回的每个 Texture2D 的 `name` 是同一个值,
-   * 于是 map[名字] 反复覆盖,24 张只剩 1 张 —— 表现就是"背景能显示、物品全是色块",
-   * 因为背景目录只有 1 张图,覆盖不覆盖都一样。
+   * 为什么不用 loadDir(实测结论,来自用户 Mac 上的画面日志):
+   *   - loadDir(..., SpriteFrame) 在所有目录都返回空数组;
+   *   - loadDir(..., Texture2D) 能拿到全部文件,但每个 Texture2D 的 name 是同一个值,
+   *     用它当映射表的键会互相覆盖,24 张塌成 1 张 —— 表现就是"背景能显示、物品全色块"
+   *     (背景目录只有 1 张,覆盖不覆盖都一样)。
+   * 所以改成:文件名我们自己知道(关卡 JSON 的 type / 分类 / 猫的动作),
+   * 直接按路径取,键就是文件名本身,不可能撞。
    *
-   * 改用 `nativeUrl`(形如 db://assets/resources/images/items/block.png)取最后一段,
-   * 才能拿到各不相同、真正对应文件名的键。
+   * 先取 spriteFrame 子资源;取不到再取 texture 自己包一层。
+   * 单张失败只少一张图,不影响其他,也不会卡住。
    */
-  private static assetKeyOf(a: any): string {
-    // nativeUrl 可能是 db://assets/resources/images/items/block.png,
-    // 也可能带子资源后缀 .../block.png/texture。后者直接取最后一段会拿到 "texture",
-    // 24 张图又会全部撞成同一个键,所以这里要把子资源那一段跳过去。
-    const url: string = ((a && a.nativeUrl) || '').split('?')[0];
-    const parts = url.split('/').filter((s: string) => s.length > 0);
-    let last = parts.length > 0 ? parts[parts.length - 1] : '';
-    const SUB = ['texture', 'spriteframe'];
-    if (SUB.indexOf(last.toLowerCase()) >= 0 && parts.length >= 2) last = parts[parts.length - 2];
-    const fromUrl = GameView.assetKey(last);
-    if (fromUrl && fromUrl !== '' && fromUrl.indexOf('db:') !== 0) return fromUrl;
-    return GameView.assetKey((a && a.name) || '');
-  }
-
-  /**
-   * 加载一个目录下的全部图,交给 onMap 一张 文件名 → SpriteFrame 的映射。
-   * 先按 SpriteFrame 取;取不到再退回 Texture2D 自己包一层。
-   * 为什么要两级:图片在 Cocos 里的导入类型默认可能是 texture 而不是 sprite-frame,
-   * 那种情况下 loadDir(..., SpriteFrame) 会一个都拿不到(踩过一次)。
-   */
-  private loadSpriteDir(dir: string, onMap: (map: { [k: string]: SpriteFrame }) => void, onDone: () => void) {
-    resources.loadDir(dir, SpriteFrame, (err, frames) => {
-      if (!err && frames && frames.length > 0) {
-        const map: { [k: string]: SpriteFrame } = {};
-        for (const f of frames) map[GameView.assetKeyOf(f)] = f;
-        this.spriteLog.push(dir + ': SF×' + frames.length);
+  private loadSpritesByName(dir: string, names: string[],
+                            onMap: (m: { [k: string]: SpriteFrame }) => void,
+                            onDone: () => void) {
+    const map: { [k: string]: SpriteFrame } = {};
+    let left = names.length;
+    if (left === 0) { onDone(); return; }
+    let failed = 0;
+    const finishOne = () => {
+      left -= 1;
+      if (left === 0) {
+        this.spriteLog.push(dir + ' ' + Object.keys(map).length + '/' + names.length +
+          (failed > 0 ? '(失败' + failed + ')' : ''));
         onMap(map);
         onDone();
-        return;
       }
-      const e1 = err ? String((err as Error).message || err) : '空数组';
-      resources.loadDir(dir, Texture2D, (err2, texs) => {
-        const n = !err2 && texs ? texs.length : 0;
-        this.spriteLog.push(dir + ': SF失败(' + e1 + ') T2D×' + n + (err2 ? '(' + String((err2 as Error).message || err2) + ')' : ''));
-        if (n > 0) {
-          const map: { [k: string]: SpriteFrame } = {};
-          for (const t of texs!) {
-            const sf = new SpriteFrame();
-            sf.texture = t;
-            // 只设 texture 不够:不设 rect 的话精灵是 0 尺寸,函数不报错但什么都画不出来
-            sf.rect = new Rect(0, 0, t.width, t.height);
-            sf.originalSize = new Size(t.width, t.height);
-            sf.packable = false;
-            // 用 nativeUrl 取文件名,不能用 t.name(见 assetKeyOf 的注释:会全部撞成同一个键)
-            map[GameView.assetKeyOf(t)] = sf;
+    };
+    for (const nm of names) {
+      const base = dir + '/' + nm;
+      resources.load(base + '/spriteFrame', SpriteFrame, (err, sf) => {
+        if (!err && sf) { map[nm] = sf; finishOne(); return; }
+        resources.load(base + '/texture', Texture2D, (err2, tex) => {
+          if (!err2 && tex) {
+            const f = new SpriteFrame();
+            f.texture = tex;
+            f.rect = new Rect(0, 0, tex.width, tex.height);
+            f.originalSize = new Size(tex.width, tex.height);
+            f.packable = false;
+            map[nm] = f;
+          } else {
+            failed += 1;
           }
-          this.spriteLog.push('键[' + Object.keys(map).slice(0, 2).join(',') + '…' + Object.keys(map).length + '个]');
-          onMap(map);
-        }
-        onDone();
+          finishOne();
+        });
       });
-    });
+    }
   }
 
   private loadItemSprites(onDone: () => void) {
-    // 四个目录各加载一次,全部结束(成功或失败)才继续。
-    // 任何一组失败都只是少了贴图,对应位置自动回退成代码画法,不会崩也不会卡住。
+    // 四个目录各自按已知文件名逐个加载,全部结束(成功或失败)才继续。
+    // 任何一张失败都只是少了那张贴图,对应位置自动回退成代码画法,不会崩也不会卡住。
     let pending = 4;
     const finish = () => {
       pending -= 1;
       if (pending === 0) {
         // 同时打到控制台和画面最下方:用户截图就能看到加载了几张,不用去翻控制台
         this.spriteDebug =
-          '图 items ' + Object.keys(this.itemFrames).length + '/24' +
-          '  bins ' + Object.keys(this.binFrames).length + '/6' +
-          '  cat ' + Object.keys(this.catFrames).length + '/5' +
+          '图 items ' + Object.keys(this.itemFrames).length + '/' + Object.keys(ITEM_NAME).length +
+          '  bins ' + Object.keys(this.binFrames).length + '/' + Object.keys(CATEGORY_STYLE).length +
+          '  cat ' + Object.keys(this.catFrames).length + '/' + CAT_POSES.length +
           '  bg ' + (this.bgFrame ? 1 : 0) + '/1';
         // 第二行:哪个目录取不到、报什么错,直接显示出来,省得靠猜
         this.spriteDebug2 = this.spriteLog.join(' | ').slice(0, 110);
@@ -258,12 +238,11 @@ export class GameView extends Component {
         onDone();
       }
     };
-    this.loadSpriteDir('images/items', (m) => { this.itemFrames = m; }, finish);
-    this.loadSpriteDir('images/bins', (m) => { this.binFrames = m; }, finish);
-    this.loadSpriteDir('images/cat', (m) => { this.catFrames = m; }, finish);
-    this.loadSpriteDir('images/bg', (m) => {
-      const keys = Object.keys(m);
-      if (keys.length > 0) this.bgFrame = m[keys[0]];
+    this.loadSpritesByName('images/items', Object.keys(ITEM_NAME), (m) => { this.itemFrames = m; }, finish);
+    this.loadSpritesByName('images/bins', Object.keys(CATEGORY_STYLE), (m) => { this.binFrames = m; }, finish);
+    this.loadSpritesByName('images/cat', CAT_POSES, (m) => { this.catFrames = m; }, finish);
+    this.loadSpritesByName('images/bg', ['room'], (m) => {
+      this.bgFrame = m['room'] || null;
     }, finish);
   }
 

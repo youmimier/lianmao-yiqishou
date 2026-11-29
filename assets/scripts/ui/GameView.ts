@@ -224,6 +224,8 @@ export class GameView extends Component {
   private starSeen: { [levelId: string]: number } | null = null;
   /** 正在弹的星级行 */
   private starPops: { node: Node; t: number; dur: number }[] = [];
+  /** 上一次报告的"没画出插画的关卡"名单,用来避免每次重画都刷同一条日志 */
+  private lastNoArt = '';
   /** 正在等广告拉起。true 时失败页显示"正在加载广告",按钮暂时收起,避免重复点击 */
   private adLoading = false;
   /** 设置面板有没有开。开关状态由 refresh() 重画即可,不需要单独一层节点 */
@@ -1325,15 +1327,18 @@ export class GameView extends Component {
    *
    * 第 10 关有四张猫头,2×2 排、每个 24×24(整体 52×52),用同一块区域。
    */
-  private drawCardArt(card: Node, name: string) {
-    // 关卡名末尾的「！」不参与查表
-    const list = CARD_ART[name.replace(/[!！]\s*$/, '')];
-    if (!list || list.length === 0) return;
+  private drawCardArt(card: Node, name: string): boolean {
+    // 关卡名末尾的标点不参与查表。
+    // 【踩过的坑】原来只去掉了「!」「！」,漏掉「?」「？」——第 5 关「谁把家弄乱了？」
+    // 因此查表失败、插画不显示。教训:做字符串规范化,要么覆盖全部同类字符,要么根本别做。
+    const list = CARD_ART[name.replace(/[!！?？。.，,、\s]+$/, '')];
+    if (!list || list.length === 0) return false;
     const single = list.length === 1;
     const size = single ? 48 : 24;
     const spots = single
       ? [{ x: 118, y: -46 }]
       : [{ x: 106, y: -34 }, { x: 130, y: -34 }, { x: 106, y: -58 }, { x: 130, y: -58 }];
+    let drew = false;
     for (let i = 0; i < list.length && i < spots.length; i++) {
       const sf = this.frameForArt(list[i]);
       if (!sf) continue; // 没这张图就不画,不拿别的图凑数
@@ -1343,7 +1348,9 @@ export class GameView extends Component {
       sp.spriteFrame = sf;
       const t = n.getComponent(UITransform);
       if (t) t.setContentSize(size, size);
+      drew = true;
     }
+    return drew;
   }
 
   /** 从三个已加载的图集里取插画用的那张图 */
@@ -1453,6 +1460,8 @@ export class GameView extends Component {
     const GAP_X = 24;
     const GAP_Y = 22;
     const topY = 460; // 卡片区顶部
+    // 自检用:哪几关没画出插画(名字对不上表 / 图没加载到),只在控制台说一次,不打扰玩家
+    const noArt: string[] = [];
 
     for (let i = 0; i < this.levels.length; i++) {
       const lv = this.levels[i];
@@ -1503,7 +1512,7 @@ export class GameView extends Component {
         this.makeLabel(card, '还没通关', 30, -30, 16, [168, 156, 140]);
       }
       // 右下角小插画(素材来自已有图集,按关卡名绑定)
-      this.drawCardArt(card, lv.name);
+      if (!this.drawCardArt(card, lv.name)) noArt.push(lv.name);
       // 成绩变好才弹一下(见 popStarsIfNew),否则每次重画都弹就成了噪音
       if (starRow) this.popStarsIfNew(lv.id, stars, starRow);
 
@@ -1523,6 +1532,15 @@ export class GameView extends Component {
       const idx = Math.min(next, this.levels.length) - 1;
       const text = next > this.levels.length ? '重新挑战第 ' + this.levels.length + ' 关' : '继续第 ' + next + ' 关';
       this.makeButton(root, text, 0, -530, 340, 76, () => this.startLevel(idx));
+    }
+
+    // 自检:漏画插画就在控制台点一次名(同一批只报一次,免得每次重画都刷屏)
+    const missKey = noArt.join('|');
+    if (noArt.length > 0 && missKey !== this.lastNoArt) {
+      this.lastNoArt = missKey;
+      console.warn('[GameView] 选关页这几关没画出插画(名字对不上表或图没加载到): ' + noArt.join('、'));
+    } else if (noArt.length === 0) {
+      this.lastNoArt = '';
     }
 
     // 选关页也给一个设置入口,不用先进关卡才能关声音

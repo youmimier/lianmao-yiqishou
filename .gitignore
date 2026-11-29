@@ -6,6 +6,8 @@ build/
 native/
 # 编辑器个人偏好(窗口布局、上次打开的场景等),每台机器各不相同
 profiles/
+# Cocos 编辑器在 Mac 上生成的本地数据(每台机器自己生成,不需要进版本库)
+.creator/
 .idea/
 # 系统文件
 .DS_Store

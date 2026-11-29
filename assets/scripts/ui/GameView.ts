@@ -185,10 +185,16 @@ export class GameView extends Component {
    * 才能拿到各不相同、真正对应文件名的键。
    */
   private static assetKeyOf(a: any): string {
-    const url: string = (a && a.nativeUrl) || '';
-    const last = url.split('/').pop() || '';
+    // nativeUrl 可能是 db://assets/resources/images/items/block.png,
+    // 也可能带子资源后缀 .../block.png/texture。后者直接取最后一段会拿到 "texture",
+    // 24 张图又会全部撞成同一个键,所以这里要把子资源那一段跳过去。
+    const url: string = ((a && a.nativeUrl) || '').split('?')[0];
+    const parts = url.split('/').filter((s: string) => s.length > 0);
+    let last = parts.length > 0 ? parts[parts.length - 1] : '';
+    const SUB = ['texture', 'spriteframe'];
+    if (SUB.indexOf(last.toLowerCase()) >= 0 && parts.length >= 2) last = parts[parts.length - 2];
     const fromUrl = GameView.assetKey(last);
-    if (fromUrl && fromUrl !== '') return fromUrl;
+    if (fromUrl && fromUrl !== '' && fromUrl.indexOf('db:') !== 0) return fromUrl;
     return GameView.assetKey((a && a.name) || '');
   }
 

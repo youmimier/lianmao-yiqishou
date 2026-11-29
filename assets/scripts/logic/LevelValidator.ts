@@ -49,5 +49,28 @@ export function validateLevel(level: LevelData): string[] {
   });
 
   if (level.cat.intervalMin > level.cat.intervalMax) err('猫咪间隔范围 min > max');
+
+  // 猫咪可选节奏参数(不写就用 logic/cat 里的默认值;写了就必须合法)
+  const seconds: { [name: string]: number | undefined } = {
+    walkSeconds: level.cat.walkSeconds,
+    prepareSeconds: level.cat.prepareSeconds,
+    mischiefSeconds: level.cat.mischiefSeconds,
+    runAwaySeconds: level.cat.runAwaySeconds,
+    minMoveDistance: level.cat.minMoveDistance,
+  };
+  for (const name of Object.keys(seconds)) {
+    const v = seconds[name];
+    if (v === undefined) continue;
+    if (!Number.isFinite(v) || v < 0) err('cat.' + name + ' 必须是 >= 0 的有限数');
+  }
+  if (level.cat.prepareSeconds !== undefined && level.cat.prepareSeconds >= 0 && level.cat.prepareSeconds < 0.5) {
+    err('cat.prepareSeconds 必须 >= 0.5(太短玩家来不及点猫驱赶,预警就失去意义)');
+  }
+  if (level.cat.planAttempts !== undefined && (!Number.isInteger(level.cat.planAttempts) || level.cat.planAttempts < 1)) {
+    err('cat.planAttempts 必须是 >= 1 的整数');
+  }
+  if (level.cat.fallbackAttempts !== undefined && (!Number.isInteger(level.cat.fallbackAttempts) || level.cat.fallbackAttempts < 0)) {
+    err('cat.fallbackAttempts 必须是 >= 0 的整数(每加 1 就多跑一次求解器,别调大)');
+  }
   return errors;
 }

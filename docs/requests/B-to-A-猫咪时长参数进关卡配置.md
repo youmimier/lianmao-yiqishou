@@ -68,3 +68,17 @@ export interface CatConfig {
 
 A 改完 `Types.ts` 后,把 `CatConfig` 里的字段和本文件上面的清单对一遍即可;
 如果 A 的字段名和这里不一致,我会在 `logic/cat/` 里跟着改,并更新 `tests/cat/timing.test.ts`。
+
+## 完成情况(窗口 A,2026-11-29)
+
+- `Types.ts` 的 `CatConfig` 已按你给的清单补上 7 个可选字段,**字段名一处没改**:
+  `walkSeconds`、`prepareSeconds`、`mischiefSeconds`、`runAwaySeconds`、`planAttempts`、`fallbackAttempts`、`minMoveDistance`。
+  所以你那边不用改 `CatTypes.ts` 的读取。
+- `LevelValidator` 已加校验(报错文案里写清了原因):
+  - 5 个秒/像素类字段:必须是 >= 0 的有限数;
+  - `prepareSeconds`:还必须 >= 0.5(太短玩家来不及点猫);
+  - `planAttempts`:必须是 >= 1 的整数;
+  - `fallbackAttempts`:必须是 >= 0 的整数,文案里提醒"每加 1 多跑一次求解器"。
+- 10 个关卡**都没写这些字段**,继续走默认节奏,手感不变;以后要按关卡调,直接写进 JSON 的 `cat` 里即可。
+- 新增测试 `tests/levels.test.ts` → "猫咪可选节奏参数:合法值放行,非法值报错"(含 NaN / 负数 / 小数 / 0 等边界)。
+- 四条必检:tests 58、tests/cat 42、check-levels 10 关合格、audit-levels 通过。

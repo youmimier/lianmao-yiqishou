@@ -107,3 +107,10 @@
 - `docs/status/A.md` 顶部新增「⚠ 临时改动清单(上线前必须改回)」;`tools/audit-levels.ts` 增加**警告**(不判失败):
   任何开了猫且 `intervalMin < 10` 的关卡,每次体检都会打印 ⚠ 提醒。
 - 四条必检:主测试 57、猫测试 42、check-levels 10 关合格、audit-levels 通过(第 8 关带上面那条警告)。
+
+## 猫咪时长参数进关卡配置(窗口 A,应答窗口 B)
+- `Types.ts` 的 `CatConfig` 补上 7 个可选节奏字段(walkSeconds / prepareSeconds / mischiefSeconds /
+  runAwaySeconds / planAttempts / fallbackAttempts / minMoveDistance),字段名与 B 的读取完全一致。
+- `LevelValidator` 增加范围校验(秒数 >= 0、prepareSeconds >= 0.5、planAttempts 是 >=1 整数、
+  fallbackAttempts 是 >=0 整数),拼错或写错值现在会直接报错,不再被静默忽略。
+- 10 个关卡都没写这些字段,继续走默认节奏,手感不变。主测试 57 → 58。

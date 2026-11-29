@@ -43,7 +43,12 @@ export interface BinSpec {
   capacity: number;
 }
 
-/** 猫咪参数(第一版阶段三才使用) */
+/**
+ * 猫咪参数(关卡 JSON 的 cat 字段)。
+ * 前四项必填;带 `?` 的是可选节奏参数,不写就用 logic/cat/CatTypes.ts 里的默认值。
+ * 读取逻辑在窗口 B 的 `CatTypes.timingFromConfig()`:写成非法值会被忽略并回落默认值,
+ * 这里的校验只是为了在编辑关卡时提前报错、给出可读的提示。
+ */
 export interface CatConfig {
   enabled: boolean;
   /** 两次捣乱判定的间隔范围(秒) */
@@ -51,6 +56,21 @@ export interface CatConfig {
   intervalMax: number;
   /** 每关最多捣乱次数 */
   maxMischief: number;
+
+  /** 走到目标物品旁边的时间(默认 0.9 秒,>= 0) */
+  walkSeconds?: number;
+  /** 抬爪预警时间,玩家只能在这段时间点猫驱赶(默认 1.6 秒,>= 0.5) */
+  prepareSeconds?: number;
+  /** 扒拉动作时间(默认 0.5 秒,>= 0) */
+  mischiefSeconds?: number;
+  /** 逃跑动作时间(默认 0.9 秒,>= 0) */
+  runAwaySeconds?: number;
+  /** 找空位落点最多试几次(默认 40,整数 >= 1) */
+  planAttempts?: number;
+  /** 兜底落点最多试几次,每次都要跑一次求解器预判(默认 1,整数 >= 0,别调大) */
+  fallbackAttempts?: number;
+  /** 落点离原位至少多远(px,默认 60,>= 0) */
+  minMoveDistance?: number;
 }
 
 /** 星级评价条件。三星要求同时满足,不满足三星再看两星,否则一星 */

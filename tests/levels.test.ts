@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { LevelData } from '../assets/scripts/logic/Types';
+import type { CatConfig, LevelData } from '../assets/scripts/logic/Types';
+import { makeItem, makeLevel } from './helpers';
 import { itemW, itemH } from '../assets/scripts/logic/Types';
 import { validateLevel } from '../assets/scripts/logic/LevelValidator';
 import { isCovering } from '../assets/scripts/logic/Occlusion';
@@ -77,6 +78,26 @@ test('第 3~10 关:分类 4~6 种、同时显示 3 个箱子、暂存槽 5 格',
     assert.equal(level.slotCapacity, 5, '第 ' + level.id + ' 关暂存槽格数');
     for (const c of cats) assert.ok(ALLOWED_CATEGORIES.indexOf(c) >= 0, '第 ' + level.id + ' 关出现未知分类 ' + c);
   }
+});
+
+test('猫咪可选节奏参数:合法值放行,非法值报错', () => {
+  const items = [makeItem('1', 'a', 0)];
+  const errorOf = (patch: Partial<CatConfig>): string[] => {
+    const base = makeLevel({ items, bins: [{ category: 'a', capacity: 1 }] });
+    return validateLevel({ ...base, cat: { ...base.cat, ...patch } });
+  };
+  assert.deepEqual(
+    errorOf({ walkSeconds: 0.8, prepareSeconds: 1.2, mischiefSeconds: 0.5, runAwaySeconds: 0.9, planAttempts: 5, fallbackAttempts: 0, minMoveDistance: 60 }),
+    [],
+    '合法的可选参数不应该报错',
+  );
+  for (const bad of [{ walkSeconds: -1 }, { walkSeconds: Number.NaN }, { mischiefSeconds: -0.1 }, { minMoveDistance: -5 }]) {
+    assert.ok(errorOf(bad).length > 0, JSON.stringify(bad) + ' 应该被拒绝');
+  }
+  assert.ok(errorOf({ prepareSeconds: 0.3 }).length > 0, '抬爪预警太短必须报错');
+  assert.ok(errorOf({ planAttempts: 1.5 }).length > 0, 'planAttempts 必须是整数');
+  assert.ok(errorOf({ planAttempts: 0 }).length > 0, 'planAttempts 至少 1');
+  assert.ok(errorOf({ fallbackAttempts: -1 }).length > 0, 'fallbackAttempts 不能是负数');
 });
 
 test('最大堆叠深度符合设计(第 8 关 2 层,第 9、10 关 3 层)', () => {

@@ -19,7 +19,16 @@
 
 第 3~10 关设计与校验、规则测试,给后面的星级条件留下可用的数据。
 
-## 这次完成(猫咪预判的安全求解入口,应答主控 / 窗口 B)
+## 这次完成(猫咪时长参数进关卡配置,应答窗口 B)
+
+- `Types.ts` 的 `CatConfig` 补上 B 已经在读的可选节奏字段:`walkSeconds`、`prepareSeconds`、
+  `mischiefSeconds`、`runAwaySeconds`、`planAttempts`、`fallbackAttempts`、`minMoveDistance`。
+- `LevelValidator` 增加校验:秒数类必须 >= 0 的有限数;`prepareSeconds` 还得 >= 0.5(太短来不及点猫);
+  `planAttempts` 必须是 >= 1 的整数;`fallbackAttempts` 必须是 >= 0 的整数(每加 1 多跑一次求解器)。
+- 现有 10 关**都没有写这些字段**,继续走 B 的默认节奏,手感不变;要按关卡调的时候直接写进 JSON 即可。
+- 新增 1 个测试(合法值放行、非法值逐项报错),tests 57 → 58。
+
+## 之前完成(猫咪预判的安全求解入口,应答主控 / 窗口 B)
 
 - `Solver.ts` 新增 `makeSafeSolvableCheck(nodeLimit = 750)`:`(host) => boolean`,返回值直接就是
   `SolvableCheck` 类型,`CatSystem` 的 `canStillWin` 一行接入、不需要类型断言。
@@ -179,8 +188,8 @@
 
 ```
 ./tools/run.sh --test tests/*.test.ts
-ℹ tests 57
-ℹ pass 57
+ℹ tests 58
+ℹ pass 58
 ℹ fail 0
 
 ./tools/run.sh --test tests/cat/*.test.ts

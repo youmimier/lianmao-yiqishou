@@ -55,6 +55,18 @@
 
 四条必检:主测试 58、猫咪测试 51、check-levels 10/10、audit-levels 10/10,全过。
 
+## B 的 nudge 接线(2026-11-30)
+按 `docs/requests/B-to-C-nudge接线.md` 接上,未改 `logic/cat/` 一行。
+
+- `onTapItem` / `onTapSlot` 里只调 `this.cat.nudge(r.ok ? 'happy' : 'curious')`,
+  **不在调用处播动画** —— 1.5 秒节流会拦掉连点中的一部分调用,在那里播就会"猫在抽筋"。
+  是否被采纳由返回值和事件决定,动画统一在 `handleCatEvents` 收到 `type:'nudge'` 时才播。
+- `applyNudgePose()` 只改 `catBodyNode` 的**旋转和缩放,绝不动位置**(位置归 `drawCat()` 的插值管)。
+  happy:0.3 秒缩放 1→1.12→1,同时前倾 4°;curious:0.4 秒歪头 8°,
+  用"歪过去 0.1 / 停 0.2 / 回正 0.1"的梯形而不是三角形,才有歪着头看你的感觉;每次左右换边。
+- 猫下场(驱赶完/结算)或换关时把姿势清零,不会出现"下次出现还歪着头"。
+- 四条必检:主测试 58、猫咪 51、check-levels 10/10、audit-levels 10/10。
+
 ## Mac 真机验证进度
 - [x] 第 1、2 关完整玩通(点击入箱、胜利弹窗、星星、下一关)
 - [x] 第 8 关看到猫出现

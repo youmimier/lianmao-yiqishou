@@ -85,6 +85,14 @@ const PARTICLE_DUR = 0.4;
  */
 const PARTICLE_POOL_CAP = 24;
 
+// ===== 猫咪的玩家操作反馈(B 的 nudge)=====
+/** happy(玩家收纳成功):轻轻胀一下再回来,0.3 秒 */
+const NUDGE_HAPPY_DUR = 0.3;
+/** curious(操作被拒绝):歪头,0.4 秒 —— 歪过去 0.1、停 0.2、回正 0.1 */
+const NUDGE_TILT_DUR = 0.4;
+const NUDGE_TILT_DEG = 8;
+
+
 
 function rgb(c: [number, number, number], a = 255): Color {
   return new Color(c[0], c[1], c[2], a);
@@ -134,6 +142,15 @@ export class GameView extends Component {
   private catPos = { x: CAT_HOME.x, y: CAT_HOME.y };
   /** 猫的表现计时(只用于抖动/眨眼这类小动画) */
   private catClock = 0;
+  /**
+   * 玩家操作反馈(B 的 nudge)播放进度。'' = 没在播。
+   * 只在 handleCatEvents 收到 'nudge' 事件时置位 —— 不要在 nudge() 调用处直接播,
+   * 那里的调用会被 1.5 秒节流拦掉一部分,直接播就会出现"猫在抽筋"。
+   */
+  private nudgeKind: 'happy' | 'curious' | '' = '';
+  private nudgeT = 0;
+  /** 每次歪头换一边,免得看着像卡住 */
+  private nudgeDir = 1;
   /** 上一次瞄准的物品旁边的屏幕坐标;扒拉动画期间猫要停在这里,不能立刻往家走 */
   private catAnchor: { x: number; y: number } | null = null;
   /** 正在等广告拉起。true 时失败页显示"正在加载广告",按钮暂时收起,避免重复点击 */
@@ -341,6 +358,9 @@ export class GameView extends Component {
         })
       : null;
     this.catClock = 0;
+    this.nudgeKind = '';
+    this.nudgeT = 0;
+    this.nudgeDir = 1;
     this.catAnchor = null;
     this.lastCatState = 'IDLE';
     this.walkFrom = { x: CAT_HOME.x, y: CAT_HOME.y };
@@ -396,6 +416,8 @@ export class GameView extends Component {
       const name = ITEM_NAME[spec.type] || '这件';
       this.flashHint('「' + name + '」暂时没地方放,暂存槽也满了');
     }
+    // 只报告,不在这里播动画:被 1.5 秒节流拦掉的调用不会发事件,动画统一走 handleCatEvents
+    if (this.cat) this.cat.nudge(r.ok ? 'happy' : 'curious');
     if (r.status === 'won') this.recordWin();
     this.refresh();
     if (r.ok && r.target !== undefined) {
@@ -450,6 +472,8 @@ export class GameView extends Component {
       this.flashHint('要等对应的箱子出现,才能放进去');
     }
     if (r.status === 'won') this.recordWin();
+    // 暂存槽里的物品成功归位,同样让猫高兴一下;被拒绝则歪头
+    if (this.cat) this.cat.nudge(r.ok ? 'happy' : 'curious');
     this.refresh();
     if (r.ok && r.target !== undefined) {
       const to = r.kind === 'bin' ? this.binScreenPos(r.target) : this.slotScreenPos(r.target);
@@ -484,9 +508,42 @@ export class GameView extends Component {
       if (e.type === 'mischief') {
         // 物品在逻辑上已经被挪走了,重画一次让它出现在新位置
         this.refresh();
+      } else if (e.type === 'nudge') {
+        // 走到这里才播动画:被节流拦下的 nudge() 不会有事件,猫也就不会抽筋
+        this.nudgeKind = e.kind;
+        this.nudgeT = 0;
+        if (e.kind === 'curious') this.nudgeDir = -this.nudgeDir;
       }
       // 'cancelled' 里只有玩家自己驱赶(shooed)需要提示,已经在 onTapCat 里给了;
       // unsafe / no-candidate / game-over 玩家无感,不打扰
+    }
+  }
+
+  /**
+   * 把 nudge 的进度画到猫身上。**只动旋转和缩放,绝不动位置** ——
+   * 位置归 drawCat 的插值管,两边都写会打架(B 的请求里专门提醒过这一点)。
+   */
+  private applyNudgePose() {
+    const body = this.catBodyNode;
+    if (!body) return;
+    if (!this.nudgeKind) {
+      body.angle = 0;
+      body.setScale(new Vec3(1, 1, 1));
+      return;
+    }
+    const dur = this.nudgeKind === 'happy' ? NUDGE_HAPPY_DUR : NUDGE_TILT_DUR;
+    const u = clamp(this.nudgeT / dur, 0, 1);
+    if (this.nudgeKind === 'happy') {
+      // 点头:轻轻胀一下再回来,顺势前倾 4 度
+      const e = Math.sin(Math.PI * u);
+      const s = 1 + 0.12 * e;
+      body.setScale(new Vec3(s, s, 1));
+      body.angle = -4 * e;
+    } else {
+      // 歪头:先歪过去、停住、再回正。用梯形而不是三角形,才有"歪着头看你"的感觉
+      const ramp = Math.min(1, Math.min(u, 1 - u) / 0.25);
+      body.angle = NUDGE_TILT_DEG * this.nudgeDir * ramp;
+      body.setScale(new Vec3(1, 1, 1));
     }
   }
 
@@ -500,9 +557,22 @@ export class GameView extends Component {
     const visible = !cat.isGone && state !== null && state.status === 'playing';
     if (!visible) {
       if (node.active) node.active = false;
+      // 猫下场时不保留任何半截姿势,免得下次出现时还歪着头
+      this.nudgeKind = '';
+      this.nudgeT = 0;
       return;
     }
     if (!node.active) node.active = true;
+
+    // nudge 的计时:播完就停,别让角度/缩放留在最后那一帧
+    if (this.nudgeKind) {
+      this.nudgeT += dt;
+      const dur = this.nudgeKind === 'happy' ? NUDGE_HAPPY_DUR : NUDGE_TILT_DUR;
+      if (this.nudgeT >= dur) {
+        this.nudgeKind = '';
+        this.nudgeT = 0;
+      }
+    }
 
     this.catClock += dt;
     const target = this.catTarget();
@@ -534,6 +604,8 @@ export class GameView extends Component {
     if (cat.state === 'IDLE') vy += Math.sin(this.catClock * 2.2) * 4;
     node.setPosition(new Vec3(this.catPos.x, vy, 0));
     this.paintCat();
+    // 画完再叠姿势:姿势只改 body 的旋转/缩放,不会覆盖 paintCat 画的任何东西
+    this.applyNudgePose();
   }
 
   /** 猫当前该待的位置(屏幕坐标):预警时站在目标物品旁边,逃跑时跑向最近的屏幕边缘 */

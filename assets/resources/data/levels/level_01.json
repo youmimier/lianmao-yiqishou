@@ -1,7 +1,6 @@
 {
   "id": 1,
   "name": "猫猫只是路过",
-  "desc": "第一次整理 · 新手教学，轻松入门",
   "theme": "livingroom",
   "slotCapacity": 5,
   "visibleBins": 3,

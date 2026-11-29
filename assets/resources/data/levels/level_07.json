@@ -1,7 +1,6 @@
 {
   "id": 7,
   "name": "六箱大作战",
-  "desc": "六类难题 · 复杂分类挑战",
   "theme": "livingroom",
   "slotCapacity": 5,
   "visibleBins": 3,

@@ -121,6 +121,6 @@
 - 四条必检:主测试 58、猫测试 42、check-levels 10 关合格、audit-levels 通过。
 
 ## 10 关改名 + 副标题(窗口 A,用户定名)
-- 10 个关卡 JSON 的 `name` 换成用户定的主标题(全角标点原样保留),新增 `desc` 副标题。
+- 10 个关卡 JSON 的 `name` 换成用户定的主标题(全角标点原样保留);副标题按用户后续要求从关卡里删除,`LevelData.desc` 类型保留为可选。
 - `LevelData` 增加可选字段 `desc?: string`;物品、坐标、猫配置、星级一个字没动。
 - 四条必检:主测试 58、猫测试 42、check-levels 10 关合格、audit-levels 通过。

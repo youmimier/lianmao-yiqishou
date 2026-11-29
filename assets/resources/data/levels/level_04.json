@@ -1,7 +1,6 @@
 {
   "id": 4,
   "name": "书山要塌啦！",
-  "desc": "叠起来的书 · 开始出现空间压力",
   "theme": "livingroom",
   "slotCapacity": 5,
   "visibleBins": 3,

@@ -1,7 +1,6 @@
 {
   "id": 3,
   "name": "箱子不够用了",
-  "desc": "熟悉轮换 · 学习切换收纳箱",
   "theme": "livingroom",
   "slotCapacity": 5,
   "visibleBins": 3,

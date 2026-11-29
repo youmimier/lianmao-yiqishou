@@ -25,8 +25,8 @@ const SLOT_SIZE = 110;
 // ===== 猫咪(纯表现,规则全在 logic/cat/ 里)=====
 const CAT_RADIUS = 38; // 画的半径
 const CAT_HIT = 150; // 点击热区(比画的大一圈,手指好点)
-const CAT_WALK_SPEED = 900; // 走向目标的速度(px/秒)
-const CAT_RUN_SPEED = 1500; // 逃跑速度
+const CAT_DRAW_SIZE = 118; // 奶牛贴图的显示边长(素材是 256x256,缩小到物品大小附近)
+const PANEL_ALPHA = 210; // 顶部箱子区/底部暂存槽区半透明底板的透明度(0~255)
 /** 待机时猫待的位置(房间右下角附近,屏幕坐标) */
 const CAT_HOME = { x: ROOM_WIDTH / 2 - 60, y: BOARD_CENTER_Y - ROOM_HEIGHT / 2 + 60 };
 
@@ -67,6 +67,13 @@ export class GameView extends Component {
   private catAlertNode: Node | null = null;
   private catBodyNode: Node | null = null;
   private catFaceNode: Node | null = null;
+  /** 奶牛贴图节点;有图时用它,没有才退回手绘 */
+  private catSpriteNode: Node | null = null;
+  /** 上一帧的猫咪状态,用来捕捉状态切换的瞬间(比如 WALK 的起点) */
+  private lastCatState = 'IDLE';
+  /** 本次 WALK 的起点,配合 cat.progress 做插值 */
+  private walkFrom = { x: CAT_HOME.x, y: CAT_HOME.y };
+  private runFrom = { x: CAT_HOME.x, y: CAT_HOME.y };
   /** 猫当前画面位置(屏幕坐标) */
   private catPos = { x: CAT_HOME.x, y: CAT_HOME.y };
   /** 猫的表现计时(只用于抖动/眨眼这类小动画) */
@@ -79,6 +86,14 @@ export class GameView extends Component {
   private fxLayer: Node | null = null;
   /** 物品种类 → 美术图。没加载到就退回色块占位,所以缺图也不会崩 */
   private itemFrames: { [type: string]: SpriteFrame } = {};
+  /** 分类 → 箱子图 */
+  private binFrames: { [category: string]: SpriteFrame } = {};
+  /** 动作名(idle/walk/mischief/runaway/face)→ 奶牛图 */
+  private catFrames: { [name: string]: SpriteFrame } = {};
+  /** 客厅背景图 */
+  private bgFrame: SpriteFrame | null = null;
+  /** 背景铺满用的节点 */
+  private bgNode: Node | null = null;
   /** 正在飞的"物品影子"。纯表现,不参与任何规则计算 */
   private ghosts: { node: Node; from: { x: number; y: number }; to: { x: number; y: number }; t: number; dur: number }[] = [];
 
@@ -95,6 +110,10 @@ export class GameView extends Component {
     this.catAlertNode.addComponent(Graphics);
     this.catBodyNode.addComponent(Graphics);
     this.catFaceNode.addComponent(Graphics);
+    // 奶牛贴图层:有图时显示它、隐藏手绘层;没图就反过来
+    this.catSpriteNode = this.makeNode('catSprite', this.catBodyNode, 0, 0, CAT_DRAW_SIZE, CAT_DRAW_SIZE);
+    this.catSpriteNode.addComponent(Sprite);
+    this.catSpriteNode.active = false;
     this.catNode.active = false;
     this.catNode.on(Node.EventType.TOUCH_END, (ev: EventTouch) => {
       // 吞掉这次点击,免得穿透到下面的物品
@@ -119,11 +138,28 @@ export class GameView extends Component {
    * 失败不拦路:没有图就继续用色块占位,游戏照常能玩。
    */
   private loadItemSprites(onDone: () => void) {
+    // 四个目录各加载一次,全部结束(成功或失败)才继续。
+    // 任何一组失败都只是少了贴图,对应位置自动回退成代码画法,不会崩也不会卡住。
+    let pending = 4;
+    const finish = () => {
+      pending -= 1;
+      if (pending === 0) onDone();
+    };
     resources.loadDir('images/items', SpriteFrame, (err, assets) => {
-      if (!err && assets) {
-        for (const a of assets) this.itemFrames[a.name] = a;
-      }
-      onDone();
+      if (!err && assets) for (const a of assets) this.itemFrames[a.name] = a;
+      finish();
+    });
+    resources.loadDir('images/bins', SpriteFrame, (err, assets) => {
+      if (!err && assets) for (const a of assets) this.binFrames[a.name] = a;
+      finish();
+    });
+    resources.loadDir('images/cat', SpriteFrame, (err, assets) => {
+      if (!err && assets) for (const a of assets) this.catFrames[a.name] = a;
+      finish();
+    });
+    resources.loadDir('images/bg', SpriteFrame, (err, assets) => {
+      if (!err && assets && assets.length > 0) this.bgFrame = assets[0];
+      finish();
     });
   }
 
@@ -166,6 +202,9 @@ export class GameView extends Component {
       : null;
     this.catClock = 0;
     this.catAnchor = null;
+    this.lastCatState = 'IDLE';
+    this.walkFrom = { x: CAT_HOME.x, y: CAT_HOME.y };
+    this.runFrom = { x: CAT_HOME.x, y: CAT_HOME.y };
     this.adLoading = false;
     this.clearGhosts();
     this.catPos = { x: CAT_HOME.x, y: CAT_HOME.y };
@@ -322,19 +361,33 @@ export class GameView extends Component {
 
     this.catClock += dt;
     const target = this.catTarget();
-    const speed = cat.state === 'RUN_AWAY' ? CAT_RUN_SPEED : CAT_WALK_SPEED;
-    const dx = target.x - this.catPos.x;
-    const dy = target.y - this.catPos.y;
-    const dist = Math.hypot(dx, dy);
-    const step = speed * dt;
-    if (dist > step && dist > 0.001) {
-      this.catPos.x += (dx / dist) * step;
-      this.catPos.y += (dy / dist) * step;
+
+    // 状态刚切换的那一帧记下起点,之后用 cat.progress 在起点与终点之间插值
+    if (cat.state !== this.lastCatState) {
+      if (cat.state === 'WALK') this.walkFrom = { x: this.catPos.x, y: this.catPos.y };
+      if (cat.state === 'RUN_AWAY') this.runFrom = { x: this.catPos.x, y: this.catPos.y };
+      this.lastCatState = cat.state;
+    }
+
+    if (cat.state === 'WALK') {
+      // 走多久完全由逻辑层的 timing.walkSeconds 决定,界面不再自己算 px/秒,
+      // 否则会出现"0.2 秒滑完、剩下 0.7 秒干站着"的观感问题
+      const p = cat.progress;
+      this.catPos.x = this.walkFrom.x + (target.x - this.walkFrom.x) * p;
+      this.catPos.y = this.walkFrom.y + (target.y - this.walkFrom.y) * p;
+    } else if (cat.state === 'RUN_AWAY') {
+      const p = cat.progress;
+      this.catPos.x = this.runFrom.x + (target.x - this.runFrom.x) * p;
+      this.catPos.y = this.runFrom.y + (target.y - this.runFrom.y) * p;
     } else {
       this.catPos.x = target.x;
       this.catPos.y = target.y;
     }
-    node.setPosition(new Vec3(this.catPos.x, this.catPos.y, 0));
+
+    // 待机时轻微上下浮动,幅度很小,不能像抽搐
+    let vy = this.catPos.y;
+    if (cat.state === 'IDLE') vy += Math.sin(this.catClock * 2.2) * 4;
+    node.setPosition(new Vec3(this.catPos.x, vy, 0));
     this.paintCat();
   }
 
@@ -368,32 +421,68 @@ export class GameView extends Component {
     return CAT_HOME;
   }
 
+  /** 状态 → 奶牛贴图。没有对应图就返回 null,由调用方退回手绘 */
+  private catFrameFor(state: string): SpriteFrame | null {
+    const map: { [k: string]: string } = {
+      IDLE: 'idle',
+      WALK: 'walk',
+      PREPARE_MISCHIEF: 'mischief',
+      MISCHIEF: 'mischief',
+      RUN_AWAY: 'runaway',
+    };
+    const name = map[state];
+    return name ? this.catFrames[name] || null : null;
+  }
+
   /**
-   * 画猫(占位美术:圆脑袋 + 三角耳朵 + 眼睛 + 胡须)。
-   * 分三层各用一个 Graphics:颜色不同才不会互相串色,每帧只 clear 自己那一层。
+   * 画奶牛。有美术图就按状态切图,没图退回手绘占位(圆脑袋 + 三角耳朵 + 眼睛 + 胡须)。
+   * 三层各用一个 Graphics:预警圈 / 身体 / 五官,每帧只 clear 自己那一层。
    */
   private paintCat() {
     const cat = this.cat;
     const alert = this.catAlertNode;
     const body = this.catBodyNode;
     const face = this.catFaceNode;
+    const spriteNode = this.catSpriteNode;
     if (!cat || !alert || !body || !face) return;
     const r = CAT_RADIUS;
     const preparing = cat.state === 'PREPARE_MISCHIEF';
+    const frame = this.catFrameFor(cat.state);
+    const useSprite = !!frame && !!spriteNode;
 
-    // 第一层:抬爪预警的橙色警报圈 —— 玩家只有这 1.6 秒能点它,必须显眼
+    // 第一层:抬爪预警圈。玩家只有 1.6 秒能点它,所以做成会呼吸的双圈,尽量显眼
     const ga = alert.getComponent(Graphics)!;
     ga.clear();
     if (preparing) {
-      ga.lineWidth = 6;
-      ga.strokeColor = new Color(226, 120, 90, 210);
-      ga.circle(0, 0, r + 14 + Math.sin(this.catClock * 14) * 5);
+      const pulse = Math.sin(this.catClock * 14) * 6;
+      ga.lineWidth = 9;
+      ga.strokeColor = new Color(226, 120, 90, 235);
+      ga.circle(0, 0, CAT_DRAW_SIZE / 2 + 10 + pulse);
+      ga.stroke();
+      ga.lineWidth = 4;
+      ga.strokeColor = new Color(226, 120, 90, 120);
+      ga.circle(0, 0, CAT_DRAW_SIZE / 2 + 28 + pulse);
       ga.stroke();
     }
 
-    // 第二层:耳朵 + 脑袋(同一个颜色,先填后描边)
+    // 第二层:身体。有图用图,没图手绘
     const gb = body.getComponent(Graphics)!;
     gb.clear();
+    if (spriteNode) {
+      if (useSprite) {
+        const sp = spriteNode.getComponent(Sprite)!;
+        if (sp.spriteFrame !== frame) sp.spriteFrame = frame;
+        if (!spriteNode.active) spriteNode.active = true;
+        // 抬爪时略微放大,和预警圈一起提示"该点它了"
+        const k = preparing ? 1.12 : 1;
+        spriteNode.setScale(new Vec3(k, k, 1));
+      } else if (spriteNode.active) {
+        spriteNode.active = false;
+      }
+    }
+    face.active = !useSprite;
+    if (useSprite) return; // 有图时不再画耳朵和五官
+
     gb.fillColor = rgb(COLOR.wood);
     gb.moveTo(-r * 0.78, r * 0.42);
     gb.lineTo(-r * 0.30, r * 1.30);
@@ -600,20 +689,53 @@ export class GameView extends Component {
     }
   }
 
+  /**
+   * 最底层:客厅背景(有图就铺满 720x1280,没图就是纯米色)。
+   * 有背景时不再画米色地面块,物品直接落在背景的地毯区域上;
+   * 上下两条半透明底板是用来"托住"UI 的,否则箱子文字压在满屏家具上会花。
+   */
   private drawBackground(root: Node) {
-    const n = this.makeNode('bg', root);
-    const g = n.addComponent(Graphics);
-    g.fillColor = rgb(COLOR.cream);
-    g.rect(-DESIGN_W / 2 - 200, -DESIGN_H / 2 - 400, DESIGN_W + 400, DESIGN_H + 800);
-    g.fill();
-    // 房间地面
-    g.fillColor = rgb(COLOR.beige);
-    g.roundRect(-ROOM_WIDTH / 2 - 10, BOARD_CENTER_Y - ROOM_HEIGHT / 2 - 10, ROOM_WIDTH + 20, ROOM_HEIGHT + 20, 24);
-    g.fill();
-    g.strokeColor = rgb(COLOR.wood);
-    g.lineWidth = 6;
-    g.roundRect(-ROOM_WIDTH / 2 - 10, BOARD_CENTER_Y - ROOM_HEIGHT / 2 - 10, ROOM_WIDTH + 20, ROOM_HEIGHT + 20, 24);
-    g.stroke();
+    const n = this.makeNode('bg', root, 0, 0, DESIGN_W, DESIGN_H);
+    if (this.bgFrame) {
+      const sp = n.addComponent(Sprite);
+      sp.sizeMode = Sprite.SizeMode.CUSTOM;
+      sp.spriteFrame = this.bgFrame;
+      const t = n.getComponent(UITransform);
+      if (t) t.setContentSize(DESIGN_W, DESIGN_H);
+    } else {
+      const g = n.addComponent(Graphics);
+      g.fillColor = rgb(COLOR.cream);
+      g.rect(-DESIGN_W / 2 - 200, -DESIGN_H / 2 - 400, DESIGN_W + 400, DESIGN_H + 800);
+      g.fill();
+      // 没有背景图时保留原来的米色地面,物品才有"房间"的边界
+      g.fillColor = rgb(COLOR.beige);
+      g.roundRect(-ROOM_WIDTH / 2 - 10, BOARD_CENTER_Y - ROOM_HEIGHT / 2 - 10, ROOM_WIDTH + 20, ROOM_HEIGHT + 20, 24);
+      g.fill();
+      g.strokeColor = rgb(COLOR.wood);
+      g.lineWidth = 6;
+      g.roundRect(-ROOM_WIDTH / 2 - 10, BOARD_CENTER_Y - ROOM_HEIGHT / 2 - 10, ROOM_WIDTH + 20, ROOM_HEIGHT + 20, 24);
+      g.stroke();
+    }
+    this.drawPanels(root);
+  }
+
+  /** 顶部(标题 + 分类箱 + 预告)与底部(暂存槽)的半透明圆角底板 */
+  private drawPanels(root: Node) {
+    if (!this.bgFrame) return; // 没背景就不需要,纯色本来就能看清
+
+    const top = this.makeNode('panelTop', root);
+    const g1 = top.addComponent(Graphics);
+    g1.fillColor = rgb(COLOR.cream, PANEL_ALPHA);
+    // 上板 y 338~628:盖住标题、剩余件数、分类箱、箱子预告,下沿离房间边框留 8px
+    g1.roundRect(-344, 338, 688, 290, 26);
+    g1.fill();
+
+    const bottom = this.makeNode('panelBottom', root);
+    const g2 = bottom.addComponent(Graphics);
+    g2.fillColor = rgb(COLOR.cream, PANEL_ALPHA);
+    // 下板 y -540~-360:盖住暂存槽标题和 5 个格子,上沿离房间下边框留 30px
+    g2.roundRect(-324, -540, 648, 180, 26);
+    g2.fill();
   }
 
   private drawHeader(root: Node, level: LevelData, state: GameState) {
@@ -646,16 +768,34 @@ export class GameView extends Component {
         continue;
       }
       const spec = q.specs[e];
-      const st = styleOf(spec.category);
-      g.fillColor = rgb(st.color);
-      g.roundRect(-BIN_W / 2, -BIN_H / 2, BIN_W, BIN_H, 18);
-      g.fill();
-      g.strokeColor = rgb(COLOR.brown);
-      g.lineWidth = 5;
-      g.roundRect(-BIN_W / 2, -BIN_H / 2, BIN_W, BIN_H, 18);
-      g.stroke();
-      this.makeLabel(n, st.name, 0, 28, 32, COLOR.text);
-      this.makeLabel(n, q.fills[e] + ' / ' + spec.capacity, 0, -22, 30, COLOR.text);
+      const bf = this.binFrames[spec.category];
+      if (bf) {
+        // 箱子的美术图里已经自带「玩具箱」这类文字,所以代码不再重复画箱名,
+        // 只把「已装 / 容量」做成底部的小圆角底片叠上去,保证箱名只出现一次
+        const sp = n.addComponent(Sprite);
+        sp.sizeMode = Sprite.SizeMode.CUSTOM;
+        sp.spriteFrame = bf;
+        const t = n.getComponent(UITransform);
+        if (t) t.setContentSize(BIN_H, BIN_H);
+
+        const pill = this.makeNode('count', n, 0, -BIN_H / 2 + 18, 86, 28);
+        const pg = pill.addComponent(Graphics);
+        pg.fillColor = rgb(COLOR.cream, 235);
+        pg.roundRect(-43, -14, 86, 28, 14);
+        pg.fill();
+        this.makeLabel(pill, q.fills[e] + ' / ' + spec.capacity, 0, 0, 20, COLOR.text);
+      } else {
+        const st = styleOf(spec.category);
+        g.fillColor = rgb(st.color);
+        g.roundRect(-BIN_W / 2, -BIN_H / 2, BIN_W, BIN_H, 18);
+        g.fill();
+        g.strokeColor = rgb(COLOR.brown);
+        g.lineWidth = 5;
+        g.roundRect(-BIN_W / 2, -BIN_H / 2, BIN_W, BIN_H, 18);
+        g.stroke();
+        this.makeLabel(n, st.name, 0, 28, 32, COLOR.text);
+        this.makeLabel(n, q.fills[e] + ' / ' + spec.capacity, 0, -22, 30, COLOR.text);
+      }
       // 还在排队等待的箱子数量提示(预设顺序,玩家可以据此规划)
     }
     // 后续箱子的预告。原来是一整行长句「接下来:书本箱 0/3 → 工具箱 0/3」,

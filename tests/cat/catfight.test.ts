@@ -220,6 +220,7 @@ test('场上一件都挪不了时:空放结束,不报错', () => {
     intervalMax: 20,
     maxMischief: 0,
     catfightEnabled: true,
+    catfightMode: 'few', // 这一条测的是"只挪几件"的安全回退路径
     catfightTriggerMin: 3,
     catfightTriggerMax: 3,
     catfightWarnSeconds: 1,

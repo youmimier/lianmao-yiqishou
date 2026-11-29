@@ -16,6 +16,8 @@
 import type { ItemSpec } from '../Types';
 import { itemW, itemH, ROOM_WIDTH, ROOM_HEIGHT } from '../Types';
 import { isCovering } from '../Occlusion';
+import { GameState } from '../GameState';
+import { solveState } from '../Solver';
 import type { CatfightMove, CatHost, CatTiming, MischiefPlan, Point } from './CatTypes';
 
 /**
@@ -268,4 +270,157 @@ export function displaceForCatfight(
     }
   }
   return moves;
+}
+
+// ===================== 四猫大暴走:把场上所有物品重新打乱 =====================
+
+/** 完整求解器的验证结果(需要节点数,所以不能只用布尔版的 SolvableCheck) */
+export interface BoardCheckResult {
+  verdict: 'solvable' | 'unsolvable' | 'unknown';
+  nodes: number;
+}
+
+/**
+ * 用**完整求解器**验证一个局面是否可解。
+ * 为什么这里要用求解器的节点数:大暴走的预算是按节点算的(60000 节点 ≈ 100~300ms)。
+ * 传进来的不是真正的 GameState 时无法求解,一律返回 unknown(调用方会走安全回退)。
+ */
+export function verifyBoardWithSolver(host: CatHost, nodeLimit: number): BoardCheckResult {
+  if (!(host instanceof GameState)) return { verdict: 'unknown', nodes: 0 };
+  const r = solveState(host, nodeLimit);
+  return { verdict: r.verdict, nodes: r.nodes };
+}
+
+export interface ShuffleOptions {
+  /** 不可解时的重试次数上限 */
+  retries: number;
+  /** 任意两件物品中心点的最小距离(px) */
+  minCenterDist: number;
+  /** 整场大暴走能用的求解器节点总预算 */
+  nodeBudget: number;
+  /** 验证器(默认用完整求解器);测试里可以注入"永远不可解"来检查回退分支 */
+  verify?: (host: CatHost, nodeLimit: number) => BoardCheckResult;
+}
+
+export interface ShuffleResult {
+  ok: boolean;
+  /** 成功时:每件物品从哪挪到哪 */
+  moves: CatfightMove[];
+  /** 第几次尝试成功的(0 = 第一次就过) */
+  retries: number;
+  /** 一共花了多少求解器节点 */
+  nodes: number;
+  /** solvable = 成功;budget / unsolvable = 失败原因 */
+  reason: 'solvable' | 'budget' | 'unsolvable';
+}
+
+/** 在房间里随机取一个能让整件物品放下的中心点 */
+function randomCenter(spec: ItemSpec, rng: () => number): Point {
+  const hw = itemW(spec) / 2;
+  const hh = itemH(spec) / 2;
+  const spanX = Math.max(0, ROOM_WIDTH - hw * 2);
+  const spanY = Math.max(0, ROOM_HEIGHT - hh * 2);
+  return { x: hw + rng() * spanX, y: hh + rng() * spanY };
+}
+
+/**
+ * 生成一次"打乱"的坐标分配:
+ *   * **保留每件物品自己的 layer**,只是把同一层里大家的位置互相换一换 —— 这样第 10 关的四层堆叠不会塌;
+ *   * 任意两件物品中心点距离 >= minCenterDist;冲突的那件重新随机取点(最多 30 次);
+ *   * 全部在房间内。
+ * 允许互相遮挡(遮挡是这个游戏的核心),只禁止中心点几乎重合。
+ */
+function buildShuffledCenters(host: CatHost, board: number[], rng: () => number, minCenterDist: number): Point[] {
+  const byLayer = new Map<number, number[]>();
+  for (const i of board) {
+    const layer = host.items[i].layer;
+    const list = byLayer.get(layer);
+    if (list) list.push(i);
+    else byLayer.set(layer, [i]);
+  }
+
+  // 每层内部把"当前坐标池"打乱后重新分配
+  const assigned = new Map<number, Point>();
+  for (const idxs of byLayer.values()) {
+    const pool: Point[] = idxs.map((i) => ({ x: host.items[i].x, y: host.items[i].y }));
+    for (let k = pool.length - 1; k > 0; k--) {
+      const j = Math.floor(rng() * (k + 1));
+      const t = pool[k];
+      pool[k] = pool[j];
+      pool[j] = t;
+    }
+    idxs.forEach((i, k) => assigned.set(i, pool[k]));
+  }
+
+  // 中心点太近的重新采样
+  const placed: Point[] = [];
+  for (const i of board) {
+    let p = assigned.get(i) as Point;
+    let ok = placed.every((q) => Math.hypot(q.x - p.x, q.y - p.y) >= minCenterDist);
+    for (let t = 0; t < 30 && !ok; t++) {
+      p = randomCenter(host.items[i], rng);
+      ok = placed.every((q) => Math.hypot(q.x - p.x, q.y - p.y) >= minCenterDist);
+    }
+    placed.push(p);
+    assigned.set(i, p);
+  }
+
+  return board.map((i) => assigned.get(i) as Point);
+}
+
+/**
+ * 四猫大暴走:把场上所有物品重新打乱,并保证打乱后**一定可解**。
+ *
+ * 流程:打乱 → 完整求解器验证 → 不可解就还原重试(最多 retries 次) →
+ * 预算用完或重试耗尽 → 整盘还原,返回 ok=false(调用方走"只挪空位"的安全回退)。
+ * 只有 itemStatus === 'board' 的物品参与;暂存槽里和已入箱的一律不碰(它们本来就不在场上)。
+ */
+export function shuffleBoardForCatfight(
+  host: CatHost,
+  rng: () => number,
+  opts: ShuffleOptions,
+): ShuffleResult {
+  const board: number[] = [];
+  for (let i = 0; i < host.items.length; i++) {
+    if (host.itemStatus[i] === 'board') board.push(i);
+  }
+  if (board.length === 0) return { ok: true, moves: [], retries: 0, nodes: 0, reason: 'solvable' };
+
+  const origin: Point[] = board.map((i) => ({ x: host.items[i].x, y: host.items[i].y }));
+  const attempts = Math.max(1, Math.floor(opts.retries) + 1);
+  let nodes = 0;
+  let reason: 'budget' | 'unsolvable' = 'unsolvable';
+
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    const centers = buildShuffledCenters(host, board, rng, opts.minCenterDist);
+    for (let k = 0; k < board.length; k++) host.relocateItem(board[k], centers[k].x, centers[k].y);
+
+    // 还原成原样的闭包:任何失败路径都必须在退出前调用,否则会把"半打乱"的状态留给玩家
+    const restore = (): void => {
+      for (let k = 0; k < board.length; k++) host.relocateItem(board[k], origin[k].x, origin[k].y);
+    };
+
+    const remain = opts.nodeBudget - nodes;
+    if (remain <= 0) {
+      restore();
+      reason = 'budget';
+      break;
+    }
+    const res = (opts.verify || verifyBoardWithSolver)(host, remain);
+    nodes += Math.max(1, res.nodes);
+    if (res.verdict === 'solvable') {
+      return {
+        ok: true,
+        moves: board.map((i, k) => ({ itemIndex: i, from: origin[k], to: centers[k] })),
+        retries: attempt,
+        nodes,
+        reason: 'solvable',
+      };
+    }
+    reason = res.verdict === 'unknown' ? 'budget' : 'unsolvable';
+    restore();
+    if (reason === 'budget') break;
+  }
+
+  return { ok: false, moves: [], retries: attempts, nodes, reason };
 }

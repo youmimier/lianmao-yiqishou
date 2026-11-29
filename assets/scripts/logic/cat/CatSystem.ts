@@ -19,6 +19,7 @@ import type {
   CatCancelReason,
   CatEvent,
   CatfightConfig,
+  CatfightMove,
   CatfightFields,
   CatHost,
   CatNudgeKind,
@@ -30,7 +31,15 @@ import type {
 } from './CatTypes';
 import { DEFAULT_CAT_IDS, catfightFromConfig, makeCatTiming, timingFromConfig } from './CatTypes';
 import type { SolvableCheck } from './CatSafety';
-import { displaceForCatfight, findMischiefPlan, isSafeFreeMove, isSafeRelocation } from './CatSafety';
+import {
+  displaceForCatfight,
+  findMischiefPlan,
+  isSafeFreeMove,
+  isSafeRelocation,
+  shuffleBoardForCatfight,
+  verifyBoardWithSolver,
+} from './CatSafety';
+import type { BoardCheckResult } from './CatSafety';
 
 export interface CatSystemOptions {
   /** 猫咪看到/改动的游戏状态 */
@@ -41,6 +50,11 @@ export interface CatSystemOptions {
   rng: () => number;
   /** 可解性预判(生产环境用 Solver:solveState(state).verdict === 'solvable') */
   canStillWin: SolvableCheck;
+  /**
+   * 大暴走用的"完整求解器 + 节点数"验证。默认就是 verifyBoardWithSolver,
+   * 只有在测试里想模拟"证明不可解"时才需要注入别的实现。
+   */
+  verifyBoard?: (host: CatHost, nodeLimit: number) => BoardCheckResult;
   /**
    * 覆盖时长(走动/预警/扒拉/逃跑)。不传时自动读关卡 cat 字段里的同名可选参数,
    * 都没有才用 DEFAULT_CAT_TIMING。传了以这里为准(关卡 JSON 里的同名字段被忽略)。
@@ -61,12 +75,19 @@ const NUDGE_COOLDOWN = 1.5;
  */
 const CATFIGHT_SOLVER_BUDGET = 0;
 
+/**
+ * 大暴走(把所有物品重新打乱)整场能花的求解器节点总预算。
+ * 60000 节点 ≈ 100~300ms;预算内证不出"可解"就退回安全方案,绝不让画面冻结几十秒。
+ */
+const CATFIGHT_NODE_BUDGET = 60000;
+
 export class CatSystem {
   readonly host: CatHost;
   readonly config: CatConfig & CatTimingFields & CatfightFields;
   readonly timing: CatTiming;
   rng: () => number;
   canStillWin: SolvableCheck;
+  verifyBoard: (host: CatHost, nodeLimit: number) => BoardCheckResult;
 
   /** 当前状态 */
   state: CatState;
@@ -115,6 +136,7 @@ export class CatSystem {
     this.timing = makeCatTiming({ ...timingFromConfig(opts.config), ...opts.timing });
     this.rng = opts.rng;
     this.canStillWin = opts.canStillWin;
+    this.verifyBoard = opts.verifyBoard || verifyBoardWithSolver;
     this.state = 'IDLE';
     this.elapsed = 0;
     this.stateTimer = 0;
@@ -172,6 +194,14 @@ export class CatSystem {
     if (this.quotaLeft > 0) return false;
     if (this.catfightPending) return false;
     return this.state === 'IDLE' && this.catfightPhase === 'none';
+  }
+
+  /**
+   * 打架期间(聚集预警 + 开打)界面应该锁住物品操作。
+   * 给 C 的单一判断入口:看这一个字段就够,不用比对 catfightPhase / state 多个值。
+   */
+  get isInputLocked(): boolean {
+    return this.catfightPhase !== 'none';
   }
 
   /** 当前预警锁定的目标物品下标;-1 表示没有 */
@@ -386,17 +416,45 @@ export class CatSystem {
    * 挪动物品**不改去向**(itemStatus 不变),也不计入 mischiefCount(打架单独计数)。
    */
   private fight(): void {
-    const span = Math.max(0, this.catfight.itemsMax - this.catfight.itemsMin);
-    const count = this.catfight.itemsMin + (span > 0 ? Math.floor(this.rng() * (span + 1)) : 0);
-    const moves = displaceForCatfight(
-      this.host,
-      this.rng,
-      count,
-      this.catfight.attemptsPerItem,
-      this.timing.minMoveDistance,
-      this.canStillWin,
-      CATFIGHT_SOLVER_BUDGET,
-    );
+    let moves: CatfightMove[] = [];
+    let usedFallback = false;
+
+    if (this.catfight.mode === 'all') {
+      // 大暴走:整盘打乱,并用完整求解器验证"仍可解";不行就重试,再不行退回安全方案
+      const res = shuffleBoardForCatfight(this.host, this.rng, {
+        retries: this.catfight.shuffleRetries,
+        minCenterDist: this.catfight.minCenterDist,
+        nodeBudget: CATFIGHT_NODE_BUDGET,
+        verify: this.verifyBoard,
+      });
+      if (res.ok) {
+        moves = res.moves;
+      } else {
+        usedFallback = true;
+        this.emit({
+          type: 'CATFIGHT_FALLBACK',
+          cats: this.cats.slice(),
+          reason: res.reason,
+          retries: res.retries,
+          nodes: res.nodes,
+          time: this.elapsed,
+        });
+      }
+    }
+
+    if (this.catfight.mode !== 'all' || usedFallback) {
+      const span = Math.max(0, this.catfight.itemsMax - this.catfight.itemsMin);
+      const count = this.catfight.itemsMin + (span > 0 ? Math.floor(this.rng() * (span + 1)) : 0);
+      moves = displaceForCatfight(
+        this.host,
+        this.rng,
+        count,
+        this.catfight.attemptsPerItem,
+        this.timing.minMoveDistance,
+        this.canStillWin,
+        CATFIGHT_SOLVER_BUDGET,
+      );
+    }
     this.catfightCount += 1;
     this.emit({ type: 'CATFIGHT_START', cats: this.cats.slice(), items: moves, time: this.elapsed });
     if (this.catfight.fightSeconds <= 0) {

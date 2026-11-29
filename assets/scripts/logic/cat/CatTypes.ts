@@ -210,6 +210,9 @@ export interface CatfightConfig {
 
 /** 关卡 JSON 的 cat 字段里,打架相关字段的真实名字(和 Types.ts 的 CatConfig 一致) */
 export interface CatfightFields {
+  catfightMode?: string;
+  catfightShuffleRetries?: number;
+  catfightMinCenterDist?: number;
   catfightEnabled?: boolean;
   catfightMaxPerLevel?: number;
   catfightTriggerMin?: number;
@@ -231,6 +234,9 @@ export const DEFAULT_CATFIGHT: CatfightConfig = {
   itemsMin: 3,
   itemsMax: 4,
   attemptsPerItem: 6,
+  mode: 'all',
+  shuffleRetries: 3,
+  minCenterDist: 12,
 };
 
 /** 默认的四只猫(必须和 docs/art/sprites/cat4/ 的素材前缀一致,英式 grey) */
@@ -264,6 +270,11 @@ export function catfightFromConfig(config: CatfightFields | null | undefined): C
   if (iMax !== undefined) out.itemsMax = Math.max(out.itemsMin, Math.floor(iMax));
   const attempts = num(config.catfightAttemptsPerItem, 1);
   if (attempts !== undefined) out.attemptsPerItem = Math.floor(attempts);
+  if (config.catfightMode === 'few' || config.catfightMode === 'all') out.mode = config.catfightMode;
+  const retries = num(config.catfightShuffleRetries, 0);
+  if (retries !== undefined) out.shuffleRetries = Math.min(50, Math.floor(retries));
+  const dist = num(config.catfightMinCenterDist, 0);
+  if (dist !== undefined) out.minCenterDist = Math.min(110, dist);
   return out;
 }
 
@@ -289,7 +300,12 @@ export type CatEvent =
   /** 开打:items 是真正被挪动的物品(已经过安全检查,可能导致死局的会被跳过) */
   | { type: 'CATFIGHT_START'; cats: string[]; items: CatfightMove[]; time: number }
   /** 结束(打完了,或者被玩家取消);cancelled=true 表示是被取消的 */
-  | { type: 'CATFIGHT_END'; cats: string[]; cancelled: boolean; time: number };
+  | { type: 'CATFIGHT_END'; cats: string[]; cancelled: boolean; time: number }
+  /**
+   * 大暴走没能整体打乱,退回到"只挪到安全空位"的方案。
+   * 界面可以据此提示"猫只弄乱了一点"。此时随后仍会发一条 CATFIGHT_START(items 是回退方案挪的那几件)。
+   */
+  | { type: 'CATFIGHT_FALLBACK'; cats: string[]; reason: 'budget' | 'unsolvable'; retries: number; nodes: number; time: number };
 
 /** 点猫的结果,界面据此决定是播放"逃跑"还是"没反应" */
 export interface CatTapResult {

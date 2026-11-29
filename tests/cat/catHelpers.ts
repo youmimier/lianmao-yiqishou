@@ -8,7 +8,7 @@ import { GameState } from '../../assets/scripts/logic/GameState';
 import { solveState } from '../../assets/scripts/logic/Solver';
 import { CatSystem } from '../../assets/scripts/logic/cat/CatSystem';
 import type { CatTiming, CatTimingFields, CatHost } from '../../assets/scripts/logic/cat/CatTypes';
-import type { SolvableCheck } from '../../assets/scripts/logic/cat/CatSafety';
+import type { BoardCheckResult, SolvableCheck } from '../../assets/scripts/logic/cat/CatSafety';
 import type { CatConfig, ItemSpec, LevelData } from '../../assets/scripts/logic/Types';
 import { makeItem, makeLevel, makeRng } from '../helpers';
 
@@ -32,6 +32,8 @@ export interface CatRigOptions {
   timing?: Partial<CatTiming>;
   cat?: Partial<CatConfig>;
   canStillWin?: SolvableCheck;
+  /** 大暴走的验证器(默认用完整求解器);测试里可注入"永远不可解" */
+  verifyBoard?: (host: CatHost, nodeLimit: number) => BoardCheckResult;
 }
 
 /** 组装一套"游戏 + 猫"用于测试。GameState 直接当 CatHost 用,不套适配层 */
@@ -44,6 +46,7 @@ export function makeCatRig(level: LevelData, opts: CatRigOptions = {}): CatRig {
     config,
     rng: makeRng(opts.seed === undefined ? 1 : opts.seed),
     canStillWin: opts.canStillWin === undefined ? solverCheck : opts.canStillWin,
+    verifyBoard: opts.verifyBoard,
     timing: opts.timing,
   });
   return { game, cat };

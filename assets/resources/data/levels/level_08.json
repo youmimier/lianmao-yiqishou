@@ -356,8 +356,8 @@
   ],
   "cat": {
     "enabled": true,
-    "intervalMin": 20,
-    "intervalMax": 30,
+    "intervalMin": 5,
+    "intervalMax": 5,
     "maxMischief": 1
   },
   "stars": {

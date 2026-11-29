@@ -30,6 +30,8 @@ interface CheckResult {
   name: string;
   ok: boolean;
   detail: string;
+  /** 警告项:只打印提醒,不影响体检结论(例如上线前必须改回的临时调试值) */
+  warn?: boolean;
 }
 
 /** 可复现的伪随机数(固定种子,体检结果每次都一样) */
@@ -126,6 +128,18 @@ function auditLevel(level: LevelData): CheckResult[] {
   const errors = validateLevel(level);
   push('配置合法', errors.length === 0, errors.join(';'));
 
+  // 临时调试值提醒(只警告、不判失败):猫咪判定间隔被调小,上线前必须改回 20~30
+  if (level.cat.enabled && level.cat.intervalMin < 10) {
+    results.push({
+      name: '猫咪间隔',
+      ok: true,
+      warn: true,
+      detail:
+        '临时调试值 intervalMin / intervalMax = ' + level.cat.intervalMin + ' / ' + level.cat.intervalMax +
+        ',设计值是 20 / 30,上线前必须改回(见 docs/status/A.md 的「临时改动清单」)',
+    });
+  }
+
   const replay = replaySolution(level);
   push('可通关且路线可回放', replay === '', replay);
 
@@ -195,7 +209,10 @@ function main() {
     const bad = results.filter((r) => !r.ok);
     if (bad.length > 0) failed++;
     console.log((bad.length === 0 ? '✔ ' : '✘ ') + '第 ' + level.id + ' 关 ' + level.name + '(' + level.items.length + ' 件)');
-    for (const r of results) console.log('    ' + (r.ok ? '✓' : '✗') + ' ' + r.name + (r.detail ? ':' + r.detail : ''));
+    for (const r of results) {
+      const mark = !r.ok ? '✗' : r.warn ? '⚠' : '✓';
+      console.log('    ' + mark + ' ' + r.name + (r.detail ? ':' + r.detail : ''));
+    }
   }
   console.log(failed === 0 ? '体检通过:全部 ' + (only.length > 0 ? only.length : files.length) + ' 关' : failed + ' 关体检不通过,不能发布');
   process.exit(failed === 0 ? 0 : 1);

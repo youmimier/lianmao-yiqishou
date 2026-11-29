@@ -895,11 +895,17 @@ export class GameView extends Component {
       const bf = this.binFrames[spec.category];
       if (bf) {
         // 箱子的美术图里已经自带「玩具箱」这类文字,所以代码不再重复画箱名,
-        // 只把「已装 / 容量」做成底部的小圆角底片叠上去,保证箱名只出现一次
-        const sp = n.addComponent(Sprite);
+        // 只把「已装 / 容量」做成底部的小圆角底片叠上去,保证箱名只出现一次。
+        //
+        // 【踩过的坑】图片必须挂在**子节点**上,不能和 Graphics 挂在同一个节点:
+        // 这个节点上面已经 addComponent(Graphics) 了,再 addComponent(Sprite),
+        // 结果是一张都画不出来(计数小片在、箱子图不见)。
+        // 猫的贴图一直是挂子节点(catSpriteNode),所以猫从来没出过这个问题。
+        const art = this.makeNode('binArt', n, 0, 0, BIN_H, BIN_H);
+        const sp = art.addComponent(Sprite);
         sp.sizeMode = Sprite.SizeMode.CUSTOM;
         sp.spriteFrame = bf;
-        const t = n.getComponent(UITransform);
+        const t = art.getComponent(UITransform);
         if (t) t.setContentSize(BIN_H, BIN_H);
 
         const pill = this.makeNode('count', n, 0, -BIN_H / 2 + 18, 86, 28);

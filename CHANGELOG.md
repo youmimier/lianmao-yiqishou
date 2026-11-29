@@ -101,3 +101,9 @@
 - 走动/抬爪预警/扒拉/逃跑/落点采样次数等时长,现在可以在关卡 `cat` 字段里写;不写用默认值,非法值自动忽略。
 - 优先级:构造时显式传入的 `timing` > 关卡 JSON > 默认值;界面无需改动(C 传的就是 `level.cat`)。
 - 新增 `tests/cat/timing.test.ts` 6 项测试;`CatConfig` 的类型字段待 A 补(`docs/requests/B-to-A-猫咪时长参数进关卡配置.md`)。
+
+## 临时调试值:第 8 关猫间隔(窗口 A,应答主控)
+- 按主控要求把 `level_08.json` 的 `cat.intervalMin / intervalMax` **临时**改为 5 / 5(设计值 20 / 30),用于真机调试猫咪动作。
+- `docs/status/A.md` 顶部新增「⚠ 临时改动清单(上线前必须改回)」;`tools/audit-levels.ts` 增加**警告**(不判失败):
+  任何开了猫且 `intervalMin < 10` 的关卡,每次体检都会打印 ⚠ 提醒。
+- 四条必检:主测试 57、猫测试 42、check-levels 10 关合格、audit-levels 通过(第 8 关带上面那条警告)。

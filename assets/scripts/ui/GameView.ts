@@ -84,6 +84,31 @@ function catHomeAt(i: number, n: number): { x: number; y: number } {
   };
 }
 
+/**
+ * 选关页卡片右下角的小插画。**按关卡名绑定**,不按下标 ——
+ * 名字是唯一且稳定的,下标会随关卡增删而错位。
+ * 素材一律取自已有的 items/ bins/ cat/,不新造图(主控 M 给的对照表)。
+ * 末尾的「！」在查表时会被去掉,所以这里不用写。
+ */
+const CARD_ART: { [name: string]: { kind: 'item' | 'bin' | 'cat'; key: string }[] } = {
+  '猫猫只是路过': [{ kind: 'item', key: 'ball' }],
+  '先放这里吧': [{ kind: 'bin', key: 'stationery' }],
+  '箱子不够用了': [{ kind: 'bin', key: 'toy' }],
+  '书山要塌啦': [{ kind: 'item', key: 'novel' }],
+  '谁把家弄乱了': [{ kind: 'item', key: 'block' }],
+  '越挖越不对劲': [{ kind: 'item', key: 'spoon' }],
+  '六箱大作战': [{ kind: 'bin', key: 'book' }],
+  '客厅沦陷了': [{ kind: 'bin', key: 'cloth' }],
+  '谁又闯祸了': [{ kind: 'cat', key: 'cow_face' }],
+  // 第 10 关是"连猫一起收",四种猫头 2×2
+  '连猫一起收': [
+    { kind: 'cat', key: 'cow_face' },
+    { kind: 'cat', key: 'tux_face' },
+    { kind: 'cat', key: 'grey_face' },
+    { kind: 'cat', key: 'silver_face' },
+  ],
+};
+
 /** 一只猫的画面数据。位置每帧由 drawCat 算,这里只存节点引用和各段动画的起点 */
 interface CatView {
   /** 猫的品种,和素材前缀一致:cow / tux / grey / silver */
@@ -1290,6 +1315,45 @@ export class GameView extends Component {
   }
 
   /**
+   * 卡片右下角的小插画。
+   *
+   * 【为什么只有 48×48,不是 72】卡片 300×168,徽章占左侧(−144~−76),关卡名占
+   * x −36~96(最长 6 字 132px),三颗星占 x −22.5~82.5 / y −45~−15。
+   * 真正空着的只有右下角 x 92~142(宽 50)、y −76~−10(高 66)这一块,
+   * 所以取 48×48、中心 (118,−46):离星星 10px、离卡片右缘 8px、离卡片底 8px。
+   * 72×72 会压关卡名 —— 关卡名是这个页面的主要内容,不能为了装饰图缩字或挤位置。
+   *
+   * 第 10 关有四张猫头,2×2 排、每个 24×24(整体 52×52),用同一块区域。
+   */
+  private drawCardArt(card: Node, name: string) {
+    // 关卡名末尾的「！」不参与查表
+    const list = CARD_ART[name.replace(/[!！]\s*$/, '')];
+    if (!list || list.length === 0) return;
+    const single = list.length === 1;
+    const size = single ? 48 : 24;
+    const spots = single
+      ? [{ x: 118, y: -46 }]
+      : [{ x: 106, y: -34 }, { x: 130, y: -34 }, { x: 106, y: -58 }, { x: 130, y: -58 }];
+    for (let i = 0; i < list.length && i < spots.length; i++) {
+      const sf = this.frameForArt(list[i]);
+      if (!sf) continue; // 没这张图就不画,不拿别的图凑数
+      const n = this.makeNode('art', card, spots[i].x, spots[i].y, size, size);
+      const sp = n.addComponent(Sprite);
+      sp.sizeMode = Sprite.SizeMode.CUSTOM;
+      sp.spriteFrame = sf;
+      const t = n.getComponent(UITransform);
+      if (t) t.setContentSize(size, size);
+    }
+  }
+
+  /** 从三个已加载的图集里取插画用的那张图 */
+  private frameForArt(a: { kind: 'item' | 'bin' | 'cat'; key: string }): SpriteFrame | null {
+    if (a.kind === 'item') return this.itemFrames[a.key] || null;
+    if (a.kind === 'bin') return this.binFrames[a.key] || null;
+    return this.catFrames[a.key] || null;
+  }
+
+  /**
    * 标题下方的四只猫探头。只用已有素材 `cat/品种_face.png`,**不重画猫**。
    * 四个头像错落摆放(高矮差 ±5),不然四张一模一样高度会像复制粘贴。
    * 尺寸 48:实测这个高度塞得进"副标题下沿 536 ~ 卡片顶 460"这条带,并且不压卡片。
@@ -1438,6 +1502,8 @@ export class GameView extends Component {
       } else {
         this.makeLabel(card, '还没通关', 30, -30, 16, [168, 156, 140]);
       }
+      // 右下角小插画(素材来自已有图集,按关卡名绑定)
+      this.drawCardArt(card, lv.name);
       // 成绩变好才弹一下(见 popStarsIfNew),否则每次重画都弹就成了噪音
       if (starRow) this.popStarsIfNew(lv.id, stars, starRow);
 

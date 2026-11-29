@@ -136,3 +136,12 @@
 - 第 8 关临时配测试值:catfightEnabled = true、catfightTriggerMin/Max = 8/12(上线前改回 45/75,已登记临时清单)。
 - `tools/audit-levels.ts` 新增警告:触发窗 < 20 秒、打架最坏求解次数 > 12(只警告不判失败)。
 - 主测试 58 → 59;四条必检全过。
+
+## 多猫 + 猫打架(窗口 B,主控派)
+- 四只猫(奶牛/小黑/灰白/小银)同场、共用同一套捣乱次数;`cat.cats` / `cat.activeCat` 对界面开放。
+- 新增猫打架:每关最多 1 次,3 秒聚集预警(点任意一只猫可取消,不消耗次数),开打后挪 3~4 件物品,
+  每件单独过安全检查、不合格跳过;只改坐标不改去向,不计入 mischiefCount,单独计数。
+- 离场规则变更:机会用完 **且** 打架结束才离场。
+- 事件 `CATFIGHT_WARN / CATFIGHT_START / CATFIGHT_END`;`state` 事件带 `cat`;`CatTapResult` 带 `catfight`。
+- 性能:打架默认只用"不动遮挡"的空位(预算 0),避免 200~800ms 卡帧;三关实测各挪 4 件、仍可解。
+- 新增 `tests/cat/catfight.test.ts` 12 项;修掉"打架触发帧吞掉触发前时间"的 bug。

@@ -16,7 +16,7 @@
 import type { ItemSpec } from '../Types';
 import { itemW, itemH, ROOM_WIDTH, ROOM_HEIGHT } from '../Types';
 import { isCovering } from '../Occlusion';
-import type { CatHost, CatTiming, MischiefPlan, Point } from './CatTypes';
+import type { CatfightMove, CatHost, CatTiming, MischiefPlan, Point } from './CatTypes';
 
 /**
  * 可解性预判:给定一个状态,返回它是否**确定**还能通关。
@@ -91,9 +91,17 @@ function sampleSpot(spec: ItemSpec, from: Point, rng: () => number, minDist: num
  * 快路检查:目标仍在场上且没被压住、落点在房间里、落点不改变任何遮挡关系。
  * 不复制状态、不跑求解器。
  */
-export function isSafeFreeMove(host: CatHost, itemIndex: number, x: number, y: number): boolean {
+export function isSafeFreeMove(
+  host: CatHost,
+  itemIndex: number,
+  x: number,
+  y: number,
+  requireTappable = true,
+): boolean {
   if (!(itemIndex >= 0 && itemIndex < host.items.length)) return false;
-  if (!host.isTappable(itemIndex)) return false;
+  if (host.itemStatus[itemIndex] !== 'board') return false;
+  // 普通捣乱只能扒没被压住的;猫打架可以推被压住的物品,所以调用方传 false
+  if (requireTappable && !host.isTappable(itemIndex)) return false;
   if (!isInsideRoom(host.items[itemIndex], x, y)) return false;
   return isOcclusionFree(host, itemIndex, x, y);
 }
@@ -112,9 +120,11 @@ export function isSafeRelocation(
   x: number,
   y: number,
   canStillWin: SolvableCheck,
+  requireTappable = true,
 ): boolean {
   if (!(itemIndex >= 0 && itemIndex < host.items.length)) return false;
-  if (!host.isTappable(itemIndex)) return false;
+  if (host.itemStatus[itemIndex] !== 'board') return false;
+  if (requireTappable && !host.isTappable(itemIndex)) return false;
   if (!isInsideRoom(host.items[itemIndex], x, y)) return false;
 
   const before = statusKey(host);
@@ -180,4 +190,82 @@ export function findMischiefPlan(
   // 慢路:要改变遮挡关系了,这时候每个候选落点都必须用求解器预判"搬完以后还能通关",
   // 不通过就放弃。次数很少(默认 1 次),因为密集关卡上求解一次可能要上百毫秒。
   return searchPlan(host, targets, rng, timing, Math.max(0, Math.floor(timing.fallbackAttempts)), false, canStillWin);
+}
+
+/**
+ * 猫打架:把最多 count 件场上物品(含被压住的)各自挪到一个安全的新位置。
+ *
+ * 规则(主控 M 定的):
+ *   * 候选 = 所有仍在场上的物品,暂存槽里和已入箱的绝不碰,同一件不挪两次;
+ *   * 每一件单独过安全检查:优先"不动遮挡"的空位(可证明安全,不跑求解器),
+ *     跑不出空位才用求解器预判;不合格就**跳过这一件继续下一件**,绝不为了热闹牺牲可解性;
+ *   * 每挪成一件就立刻落到状态上,下一件的检查基于"已经乱过一点的局面",
+ *     这样每一步都可解,最后一步自然也可解。
+ *
+ * 性能:求解器在 30~42 件物品的关卡上单次要几十到上百毫秒,所以这里
+ *   * 先按 attemptsPerItem 次采样找"不动遮挡"的空位(纯几何,几乎不花钱);
+ *   * 找不到才用求解器,而且**整场打架最多用 solverBudget 次**(默认 1 次)。
+ *   实测:不加预算时打架那一帧 187~388ms,加了以后回到个位数毫秒。
+ *
+ * 返回值:真正挪动的物品(可能少于 count,甚至为空数组)。
+ */
+export function displaceForCatfight(
+  host: CatHost,
+  rng: () => number,
+  count: number,
+  attemptsPerItem: number,
+  minMoveDistance: number,
+  canStillWin: SolvableCheck,
+  solverBudget = 1,
+): CatfightMove[] {
+  const candidates: number[] = [];
+  for (let i = 0; i < host.items.length; i++) {
+    if (host.itemStatus[i] === 'board') candidates.push(i);
+  }
+  if (candidates.length === 0 || count <= 0) return [];
+  shuffle(candidates, rng);
+
+  const moves: CatfightMove[] = [];
+  const done = new Set<number>();
+  const attempts = Math.max(1, Math.floor(attemptsPerItem));
+  let solverCalls = 0;
+
+  const apply = (i: number, from: Point, to: Point): void => {
+    if (!host.relocateItem(i, to.x, to.y)) return;
+    moves.push({ itemIndex: i, from, to });
+    done.add(i);
+  };
+
+  for (const i of candidates) {
+    if (moves.length >= count) break;
+    if (done.has(i)) continue;
+    const spec = host.items[i];
+    const from: Point = { x: spec.x, y: spec.y };
+
+    // 快路:只找"不改变遮挡关系"的落点,可证明不会造成死局,不跑求解器
+    let placed = false;
+    for (let a = 0; a < attempts && !placed; a++) {
+      const to = sampleSpot(spec, from, rng, minMoveDistance);
+      if (!to) continue;
+      if (!isSafeFreeMove(host, i, to.x, to.y, false)) continue;
+      apply(i, from, to);
+      placed = true;
+    }
+    if (placed) continue;
+
+    // 慢路:会改变遮挡的落点必须过求解器,而且整场最多 solverBudget 次
+    if (solverCalls >= solverBudget) continue;
+    for (let a = 0; a < attempts; a++) {
+      const to = sampleSpot(spec, from, rng, minMoveDistance);
+      if (!to) continue;
+      solverCalls += 1;
+      const ok = isSafeRelocation(host, i, to.x, to.y, canStillWin, false);
+      if (ok) {
+        apply(i, from, to);
+        break;
+      }
+      if (solverCalls >= solverBudget) break;
+    }
+  }
+  return moves;
 }

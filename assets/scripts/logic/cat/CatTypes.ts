@@ -180,6 +180,93 @@ export type CatCancelReason =
   /** 游戏已结束 */
   | 'game-over';
 
+/** 打架时挪动的一件物品 */
+export interface CatfightMove {
+  itemIndex: number;
+  from: Point;
+  to: Point;
+}
+
+/** 猫打架的配置(全部可选,不写就用默认值) */
+export interface CatfightConfig {
+  /** 本关要不要打架(默认开启,但关卡没开猫时一律无效) */
+  enabled: boolean;
+  /** 每关最多打几次架(默认 1) */
+  maxPerLevel: number;
+  /** 开场后最早可能开打的时间(秒,默认 45) */
+  triggerMin: number;
+  /** 最晚什么时候开打(秒,默认 75) */
+  triggerMax: number;
+  /** 聚集预警时长(秒,默认 3),这段时间点任意一只猫可以取消整场 */
+  warnSeconds: number;
+  /** 开打动作时长(秒,默认 0.8) */
+  fightSeconds: number;
+  /** 打乱几件物品(下限/上限,默认 3~4) */
+  itemsMin: number;
+  itemsMax: number;
+  /** 每件物品最多试几个落点(每个都要过安全检查,默认 6) */
+  attemptsPerItem: number;
+}
+
+/** 关卡 JSON 的 cat 字段里,打架相关字段的真实名字(和 Types.ts 的 CatConfig 一致) */
+export interface CatfightFields {
+  catfightEnabled?: boolean;
+  catfightMaxPerLevel?: number;
+  catfightTriggerMin?: number;
+  catfightTriggerMax?: number;
+  catfightWarnSeconds?: number;
+  catfightSeconds?: number;
+  catfightItemsMin?: number;
+  catfightItemsMax?: number;
+  catfightAttemptsPerItem?: number;
+}
+
+export const DEFAULT_CATFIGHT: CatfightConfig = {
+  enabled: true,
+  maxPerLevel: 1,
+  triggerMin: 45,
+  triggerMax: 75,
+  warnSeconds: 3,
+  fightSeconds: 0.8,
+  itemsMin: 3,
+  itemsMax: 4,
+  attemptsPerItem: 6,
+};
+
+/** 默认的四只猫(必须和 docs/art/sprites/cat4/ 的素材前缀一致,英式 grey) */
+export const DEFAULT_CAT_IDS = ['cow', 'tux', 'grey', 'silver'];
+
+/**
+ * 从关卡 cat 配置里读出打架配置;写错/负数一律回落默认值。
+ * catEnable 为假时,配置本身也视为关闭(第 1~7 关没有猫)。
+ */
+export function catfightFromConfig(config: CatfightFields | null | undefined): CatfightConfig {
+  const out: CatfightConfig = { ...DEFAULT_CATFIGHT };
+  if (!config) return out;
+  const num = (v: unknown, min: number): number | undefined => {
+    const n = typeof v === 'number' ? v : NaN;
+    return Number.isFinite(n) && n >= min ? n : undefined;
+  };
+  if (typeof config.catfightEnabled === 'boolean') out.enabled = config.catfightEnabled;
+  const max = num(config.catfightMaxPerLevel, 0);
+  if (max !== undefined) out.maxPerLevel = Math.floor(max);
+  const tMin = num(config.catfightTriggerMin, 0);
+  if (tMin !== undefined) out.triggerMin = tMin;
+  const tMax = num(config.catfightTriggerMax, out.triggerMin);
+  if (tMax !== undefined) out.triggerMax = Math.max(out.triggerMin, tMax);
+  const warn = num(config.catfightWarnSeconds, 0);
+  if (warn !== undefined) out.warnSeconds = warn;
+  const fight = num(config.catfightSeconds, 0);
+  if (fight !== undefined) out.fightSeconds = fight;
+  const iMin = num(config.catfightItemsMin, 1);
+  if (iMin !== undefined) out.itemsMin = Math.floor(iMin);
+  const iMax = num(config.catfightItemsMax, out.itemsMin);
+  if (iMax !== undefined) out.itemsMax = Math.max(out.itemsMin, Math.floor(iMax));
+  const attempts = num(config.catfightAttemptsPerItem, 1);
+  if (attempts !== undefined) out.attemptsPerItem = Math.floor(attempts);
+  return out;
+}
+
 /** 玩家操作反馈的种类 */
 export type CatNudgeKind =
   /** 玩家刚收纳成功:猫做个轻反应(点头/眯眼) */
@@ -192,10 +279,17 @@ export type CatNudgeKind =
  * 逻辑层只记录,由外部用 drainEvents() 取走。
  */
 export type CatEvent =
-  | { type: 'state'; state: CatState; time: number }
+  /** cat: 这次动作是哪只猫(下标,对应 cats 数组);-1 表示不涉及具体某只 */
+  | { type: 'state'; state: CatState; cat: number; time: number }
   | { type: 'mischief'; itemIndex: number; from: Point; to: Point; time: number }
   | { type: 'cancelled'; reason: CatCancelReason; itemIndex: number; time: number }
-  | { type: 'nudge'; kind: CatNudgeKind; time: number };
+  | { type: 'nudge'; kind: CatNudgeKind; time: number }
+  /** 打架预警开始:4 只猫聚拢,这段时间点任意一只猫可以取消整场 */
+  | { type: 'CATFIGHT_WARN'; cats: string[]; time: number }
+  /** 开打:items 是真正被挪动的物品(已经过安全检查,可能导致死局的会被跳过) */
+  | { type: 'CATFIGHT_START'; cats: string[]; items: CatfightMove[]; time: number }
+  /** 结束(打完了,或者被玩家取消);cancelled=true 表示是被取消的 */
+  | { type: 'CATFIGHT_END'; cats: string[]; cancelled: boolean; time: number };
 
 /** 点猫的结果,界面据此决定是播放"逃跑"还是"没反应" */
 export interface CatTapResult {
@@ -206,5 +300,7 @@ export interface CatTapResult {
   /** 被取消的捣乱目标物品下标;-1 表示没有目标 */
   itemIndex: number;
   reason?: 'shooed' | 'too-late' | 'no-mischief-pending' | 'cat-gone';
+  /** true 表示这次点到的是"猫打架"的预警/开打,而不是普通捣乱 */
+  catfight?: boolean;
   state: CatState;
 }

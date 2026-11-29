@@ -81,7 +81,9 @@ test('抬爪阶段点猫同样可以驱赶', () => {
 });
 
 test('驱赶 3 次后猫咪离场:不能靠一直戳猫把捣乱全躲掉,但也没真被捣乱', () => {
-  const { cat, game } = makeCatRig(simpleLevel(), { seed: 30 });
+  const level = simpleLevel();
+  level.cat.catfightEnabled = false; // 本用例只看普通捣乱的机会,关掉猫打架
+  const { cat, game } = makeCatRig(level, { seed: 30 });
   const before = positions(game);
   const worlds: number[] = [];
   for (let k = 0; k < 3; k++) {

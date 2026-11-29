@@ -57,7 +57,8 @@ test('猫正在捣乱(WALK / 抬爪 / 扒拉 / 逃跑)时不响应', () => {
 
 test('本关机会用完之后不再响应', () => {
   const level = simpleLevel();
-  level.cat.maxMischief = 0; // 一开局就没有机会,猫等于已经离场
+  level.cat.maxMischief = 0; // 一开局就没有机会
+  level.cat.catfightEnabled = false; // 不打这一架,猫才会真的离场
   const { cat } = makeCatRig(level, { seed: 54 });
   assert.equal(cat.isGone, true);
   assert.equal(cat.nudge('happy'), false);

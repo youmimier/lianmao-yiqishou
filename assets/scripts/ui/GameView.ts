@@ -6,6 +6,7 @@ import type { BinQueue } from '../logic/BinQueue';
 import { makeSafeSolvableCheck } from '../logic/Solver';
 import { CatSystem } from '../logic/cat/CatSystem';
 import { loadAllLevels } from '../level/LevelLoader';
+import { SaveManager } from '../save/SaveManager';
 import { COLOR, ITEM_NAME, styleOf } from './Palette';
 
 const { ccclass, property } = _decorator;
@@ -167,7 +168,15 @@ export class GameView extends Component {
       const name = ITEM_NAME[this.state.items[i].type] || '这件';
       this.flashHint('「' + name + '」暂时没地方放,暂存槽也满了');
     }
+    if (r.status === 'won') this.recordWin();
     this.refresh();
+  }
+
+  /** 通关瞬间记一次成绩。放在点击处理里而不是 refresh() 里,免得每次重画都写一次盘 */
+  private recordWin() {
+    const state = this.state;
+    if (!state) return;
+    SaveManager.recordWin(state.level.id, state.stars(), state.moveCount);
   }
 
   private onTapSlot(s: number) {
@@ -176,6 +185,7 @@ export class GameView extends Component {
     if (!r.ok && r.reason === 'no-bin') {
       this.flashHint('要等对应的箱子出现,才能放进去');
     }
+    if (r.status === 'won') this.recordWin();
     this.refresh();
   }
 
@@ -389,6 +399,11 @@ export class GameView extends Component {
     this.makeLabel(root, '第 ' + level.id + ' 关  ' + level.name, 0, 600, 34, COLOR.text);
     const left = state.remaining;
     this.makeLabel(root, '剩余 ' + left + ' 件', 0, 550, 26, COLOR.brown);
+    // 历史最好成绩(存在本地存档里)。刷新纪录时数字会变,玩家能看出自己进步了
+    const best = SaveManager.getBestStars(level.id);
+    if (best > 0) {
+      this.makeLabel(root, '最好 ' + '★'.repeat(best) + '☆'.repeat(3 - best), 255, 550, 20, COLOR.wood);
+    }
   }
 
   /** 顶部三个分类箱:显示当前出场的箱子与已装数量 */

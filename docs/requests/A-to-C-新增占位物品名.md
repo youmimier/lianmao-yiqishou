@@ -33,3 +33,14 @@
 - 这 12 个只是占位名,正式美术到位后由你统一换成图片素材。
 - 如果以后要调整分类或物品名,以 `assets/resources/data/levels/level_03.json ~ level_10.json`
   里实际出现的 `category` / `type` 为准(可以搜一下这两个字段)。
+
+---
+
+## 状态:M 已核实完成(2026-11-27)
+
+窗口 C 已在提交 `a806ac9`(界面:补齐 12 种新物品的中文占位名)里完成。
+M 核对 `assets/scripts/ui/Palette.ts`:novel/comic/album/magazine/hammer/screwdriver/wrench/tape/tshirt/sock/scarf/cap
+共 12 项中文名均已存在。本请求**关闭**。
+
+补充:C 正在接真美术资源(`docs/art/sprites/`),接入后物品改显示图片;
+但**回退画法仍然依赖这些中文名**,所以这批名字要保留,不得删除。

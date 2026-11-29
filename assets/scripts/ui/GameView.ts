@@ -1,4 +1,4 @@
-import { _decorator, Component, Node, Graphics, Label, Sprite, SpriteFrame, UITransform, Color, EventTouch, resources, view, ResolutionPolicy, Vec3 } from 'cc';
+import { _decorator, Component, Node, Graphics, Label, Sprite, SpriteFrame, Texture2D, UITransform, Color, EventTouch, resources, view, ResolutionPolicy, Vec3 } from 'cc';
 import type { LevelData, ItemSpec } from '../logic/Types';
 import { itemW, itemH, ROOM_WIDTH, ROOM_HEIGHT } from '../logic/Types';
 import { GameState } from '../logic/GameState';
@@ -163,30 +163,65 @@ export class GameView extends Component {
    * 加载 assets/resources/images/items 下的物品图(文件名 = 物品 type)。
    * 失败不拦路:没有图就继续用色块占位,游戏照常能玩。
    */
+  /** 去掉扩展名,统一成「文件名即键」 */
+  private static assetKey(name: string): string {
+    return name.replace(/\.(png|jpg|jpeg)$/i, '');
+  }
+
+  /**
+   * 加载一个目录下的全部图,交给 onMap 一张 文件名 → SpriteFrame 的映射。
+   * 先按 SpriteFrame 取;取不到再退回 Texture2D 自己包一层。
+   * 为什么要两级:图片在 Cocos 里的导入类型默认可能是 texture 而不是 sprite-frame,
+   * 那种情况下 loadDir(..., SpriteFrame) 会一个都拿不到(踩过一次)。
+   */
+  private loadSpriteDir(dir: string, onMap: (map: { [k: string]: SpriteFrame }) => void, onDone: () => void) {
+    resources.loadDir(dir, SpriteFrame, (err, frames) => {
+      if (!err && frames && frames.length > 0) {
+        const map: { [k: string]: SpriteFrame } = {};
+        for (const f of frames) map[GameView.assetKey(f.name)] = f;
+        onMap(map);
+        onDone();
+        return;
+      }
+      resources.loadDir(dir, Texture2D, (err2, texs) => {
+        if (!err2 && texs && texs.length > 0) {
+          const map: { [k: string]: SpriteFrame } = {};
+          for (const t of texs) {
+            const sf = new SpriteFrame();
+            sf.texture = t;
+            map[GameView.assetKey(t.name)] = sf;
+          }
+          onMap(map);
+        }
+        onDone();
+      });
+    });
+  }
+
   private loadItemSprites(onDone: () => void) {
     // 四个目录各加载一次,全部结束(成功或失败)才继续。
     // 任何一组失败都只是少了贴图,对应位置自动回退成代码画法,不会崩也不会卡住。
     let pending = 4;
     const finish = () => {
       pending -= 1;
-      if (pending === 0) onDone();
+      if (pending === 0) {
+        // 打到控制台:下次再出现"图没显示",一眼就能看出是加载 0 张还是键名对不上
+        console.log(
+          '[GameView] 贴图加载结果: items=' + Object.keys(this.itemFrames).length +
+          ', bins=' + Object.keys(this.binFrames).length +
+          ', cat=' + Object.keys(this.catFrames).length +
+          ', bg=' + (this.bgFrame ? 1 : 0),
+        );
+        onDone();
+      }
     };
-    resources.loadDir('images/items', SpriteFrame, (err, assets) => {
-      if (!err && assets) for (const a of assets) this.itemFrames[a.name] = a;
-      finish();
-    });
-    resources.loadDir('images/bins', SpriteFrame, (err, assets) => {
-      if (!err && assets) for (const a of assets) this.binFrames[a.name] = a;
-      finish();
-    });
-    resources.loadDir('images/cat', SpriteFrame, (err, assets) => {
-      if (!err && assets) for (const a of assets) this.catFrames[a.name] = a;
-      finish();
-    });
-    resources.loadDir('images/bg', SpriteFrame, (err, assets) => {
-      if (!err && assets && assets.length > 0) this.bgFrame = assets[0];
-      finish();
-    });
+    this.loadSpriteDir('images/items', (m) => { this.itemFrames = m; }, finish);
+    this.loadSpriteDir('images/bins', (m) => { this.binFrames = m; }, finish);
+    this.loadSpriteDir('images/cat', (m) => { this.catFrames = m; }, finish);
+    this.loadSpriteDir('images/bg', (m) => {
+      const keys = Object.keys(m);
+      if (keys.length > 0) this.bgFrame = m[keys[0]];
+    }, finish);
   }
 
   /** 取某类物品的图;没有就返回 null,由调用方退回色块 */

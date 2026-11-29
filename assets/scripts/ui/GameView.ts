@@ -1,4 +1,4 @@
-import { _decorator, Component, Node, Graphics, Label, UITransform, Color, EventTouch, CCInteger, view, ResolutionPolicy, Vec3 } from 'cc';
+import { _decorator, Component, Node, Graphics, Label, UITransform, Color, EventTouch, view, ResolutionPolicy, Vec3 } from 'cc';
 import type { LevelData } from '../logic/Types';
 import { itemW, itemH, ROOM_WIDTH, ROOM_HEIGHT } from '../logic/Types';
 import { GameState } from '../logic/GameState';
@@ -49,13 +49,8 @@ function clamp(v: number, lo: number, hi: number): number {
  */
 @ccclass('GameView')
 export class GameView extends Component {
-  /**
-   * 从第几关开始(1 起)。
-   * 正常玩就是 1;测试第 8~10 关时,在编辑器里把这个数字改成 8/9/10 即可,
-   * 不用为了看猫一关一关打过去。
-   */
-  @property({ type: CCInteger, displayName: '起始关卡', tooltip: '1 = 第 1 关;测试第 8~10 关时改成 8 / 9 / 10', min: 1, step: 1 })
-  startLevelIndex = 1;
+  /** 当前显示哪一屏:选关页 / 关卡内 */
+  private screen: 'select' | 'play' = 'select';
 
   private levels: LevelData[] = [];
   private levelIndex = 0;
@@ -104,16 +99,24 @@ export class GameView extends Component {
     loadAllLevels(
       (levels) => {
         this.levels = levels;
-        // 「起始关卡」是给人看的 1 起编号,内部下标从 0 开始
-        const want = Math.round(this.startLevelIndex) - 1;
-        this.startLevel(clamp(want, 0, levels.length - 1));
+        this.showLevelSelect();
       },
       (msg) => this.showMessage(msg),
     );
   }
 
+  /** 回到选关页。同时把猫藏起来,免得它挂在屏幕上 */
+  private showLevelSelect() {
+    this.screen = 'select';
+    this.hint = '';
+    this.unscheduleAllCallbacks();
+    if (this.catNode) this.catNode.active = false;
+    this.refresh();
+  }
+
   /** 开始(或重新开始)某一关。重新开始会创建全新的 GameState,所有状态完全重置 */
   private startLevel(index: number) {
+    this.screen = 'play';
     this.levelIndex = index;
     const state = new GameState(this.levels[index]);
     this.state = state;
@@ -146,6 +149,11 @@ export class GameView extends Component {
 
   /** 每帧:推进猫咪逻辑 → 处理事件 → 更新画面 */
   update(dt: number) {
+    // 选关页不推进猫咪,也不画它
+    if (this.screen !== 'play') {
+      if (this.catNode && this.catNode.active) this.catNode.active = false;
+      return;
+    }
     if (!this.cat) return;
     this.cat.update(dt);
     this.handleCatEvents();
@@ -391,10 +399,17 @@ export class GameView extends Component {
 
   /** 根据当前状态整屏重画(原型阶段物品最多 30 件,重画开销可忽略) */
   private refresh() {
-    const state = this.state;
-    if (!state || !this.content) return;
+    if (!this.content) return;
     this.clearContent();
     const root = this.content;
+
+    if (this.screen === 'select') {
+      this.drawLevelSelect(root);
+      return;
+    }
+
+    const state = this.state;
+    if (!state) return;
     const level = state.level;
 
     this.drawBackground(root);
@@ -403,9 +418,64 @@ export class GameView extends Component {
     this.drawBoard(root, state);
     this.drawSlots(root, state);
     if (this.hint) this.drawHint(root);
+    // 随时能回选关页。放在右上角,避开居中的标题和左侧的「最好 ★★☆」
+    this.makeMiniButton(root, '选关', 290, 610, 110, 36, () => this.showLevelSelect());
 
     if (state.status === 'won') this.drawResult(root, true, state);
     else if (state.status === 'lost') this.drawResult(root, false, state);
+  }
+
+  /**
+   * 选关页。每关一张卡片,显示关卡名和历史最好星级。
+   * 原型阶段所有关卡都可点(方便测试任意一关),以后要做进度解锁时,
+   * 用 SaveManager.get().unlockedLevel 判断即可。
+   */
+  private drawLevelSelect(root: Node) {
+    const n = this.makeNode('selectBg', root);
+    const g = n.addComponent(Graphics);
+    g.fillColor = rgb(COLOR.cream);
+    g.rect(-DESIGN_W / 2 - 200, -DESIGN_H / 2 - 400, DESIGN_W + 400, DESIGN_H + 800);
+    g.fill();
+
+    this.makeLabel(root, '连猫一起收', 0, 576, 46, COLOR.text);
+    this.makeLabel(root, '选一个关卡开始', 0, 520, 24, COLOR.brown);
+
+    // 尺寸按 10 关 / 2 列 / 5 行排满算过:
+    // 网格宽 300*2+24 = 624(屏幕 720,两侧余 48);
+    // 网格高 168*5+22*4 = 928,顶边 460、底边 -468,上下都留出约 170 的空白,不会头重脚轻
+    const cols = 2;
+    const CARD_W = 300;
+    const CARD_H = 168;
+    const GAP_X = 24;
+    const GAP_Y = 22;
+    const topY = 460; // 卡片区顶部
+
+    for (let i = 0; i < this.levels.length; i++) {
+      const lv = this.levels[i];
+      const r = Math.floor(i / cols);
+      const c = i % cols;
+      const cx = -(cols * CARD_W + (cols - 1) * GAP_X) / 2 + CARD_W / 2 + c * (CARD_W + GAP_X);
+      const cy = topY - CARD_H / 2 - r * (CARD_H + GAP_Y);
+
+      const card = this.makeNode('level' + lv.id, root, cx, cy, CARD_W, CARD_H);
+      const cg = card.addComponent(Graphics);
+      cg.fillColor = rgb(COLOR.beige);
+      cg.roundRect(-CARD_W / 2, -CARD_H / 2, CARD_W, CARD_H, 20);
+      cg.fill();
+      cg.strokeColor = rgb(COLOR.wood);
+      cg.lineWidth = 4;
+      cg.roundRect(-CARD_W / 2, -CARD_H / 2, CARD_W, CARD_H, 20);
+      cg.stroke();
+
+      this.makeLabel(card, '第 ' + lv.id + ' 关', 0, 44, 26, COLOR.text);
+      this.makeLabel(card, lv.name, 0, 4, 16, COLOR.brown);
+
+      const stars = SaveManager.getBestStars(lv.id);
+      const starsText = stars > 0 ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : '还没通关';
+      this.makeLabel(card, starsText, 0, -40, 18, stars > 0 ? COLOR.brown : COLOR.wood);
+
+      card.on(Node.EventType.TOUCH_END, () => this.startLevel(i));
+    }
   }
 
   private drawBackground(root: Node) {
@@ -693,6 +763,22 @@ export class GameView extends Component {
     l.fontSize = size;
     l.lineHeight = size + 6;
     l.color = rgb(color);
+    return n;
+  }
+
+  /** 小号按钮:浅底 + 细描边,用于「选关」这类辅助入口 */
+  private makeMiniButton(parent: Node, text: string, x: number, y: number, w: number, h: number, onClick: () => void): Node {
+    const n = this.makeNode('miniBtn', parent, x, y, w, h);
+    const g = n.addComponent(Graphics);
+    g.fillColor = rgb(COLOR.wood, 70);
+    g.roundRect(-w / 2, -h / 2, w, h, h / 2);
+    g.fill();
+    g.strokeColor = rgb(COLOR.wood, 190);
+    g.lineWidth = 2;
+    g.roundRect(-w / 2, -h / 2, w, h, h / 2);
+    g.stroke();
+    this.makeLabel(n, text, 0, 0, 18, COLOR.brown);
+    n.on(Node.EventType.TOUCH_END, onClick);
     return n;
   }
 

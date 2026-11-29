@@ -145,9 +145,9 @@ const PARTICLE_DUR = 0.4;
 /**
  * 粒子节点池上限。池子建满之后如果还要放粒子,就直接不放 ——
  * 少几颗星看不出来,但连点时绝不能让节点数一直涨。
- * 一次最多 5 颗、寿命 0.4 秒,正常玩连 10 个都用不到,24 是留足了余量。
+ * 一次最多 5 颗、寿命 0.4 秒,正常玩连 10 个都用不到。**20 是主控给定的大暴走封顶值**。
  */
-const PARTICLE_POOL_CAP = 24;
+const PARTICLE_POOL_CAP = 20;
 
 // ===== 猫咪的玩家操作反馈(B 的 nudge)=====
 /** happy(玩家收纳成功):轻轻胀一下再回来,0.3 秒 */
@@ -160,6 +160,12 @@ const NUDGE_TILT_DEG = 8;
 
 function rgb(c: [number, number, number], a = 255): Color {
   return new Color(c[0], c[1], c[2], a);
+}
+
+/** 平滑插值:两端速度为 0,用来代替线性,动作不生硬 */
+function smoothStep(t: number): number {
+  const x = clamp(t, 0, 1);
+  return x * x * (3 - 2 * x);
 }
 
 function clamp(v: number, lo: number, hi: number): number {
@@ -210,10 +216,25 @@ export class GameView extends Component {
   private nudgeDir = 1;
   /** 上一次瞄准的物品旁边的屏幕坐标;扒拉动画期间猫要停在这里,不能立刻往家走 */
   private catAnchor: { x: number; y: number } | null = null;
-  /** 打架的表现阶段(逻辑层的 cat.catfightPhase 才是真相,这里只为做过渡动画) */
-  private fightPhase: 'none' | 'warn' | 'fight' = 'none';
+  /**
+   * 打架的表现阶段。逻辑层只给 none/warn/fight,
+   * 这里的 'return' 是界面自己加的收尾:打完让四只猫滑回各自点位,而不是瞬移。
+   */
+  private fightPhase: 'none' | 'warn' | 'fight' | 'return' = 'none';
   /** 打架阶段已经过了多久,用来做猫聚拢的过渡 */
   private fightT = 0;
+  /**
+   * 打架期间正在"飞"的物品下标。飞行途中不画原位的那件,
+   * 否则会看到"一件留在原地 + 一件飞走"的重影。
+   * 落地 refresh 时清空。
+   */
+  private catfightFlying: number[] = [];
+  /** 当前帧的震动偏移,猫节点要跟着一起抖 */
+  private shakeOffset = { x: 0, y: 0 };
+  /** 屏幕震动的剩余时间/幅度(只震一次,幅度封顶 6px) */
+  private shakeT = 0;
+  private shakeDur = 0;
+  private shakeAmp = 0;
   /** 上一帧的"输入是否被猫锁住"。变化时要重画一次,物品才会跟着变暗/恢复 */
   private lastInputLocked = false;
   /**
@@ -430,6 +451,7 @@ export class GameView extends Component {
     this.fightPhase = 'none';
     this.fightT = 0;
     this.lastInputLocked = false;
+    this.catfightFlying = [];
     this.adLoading = false;
     this.showSettings = false;
     this.clearFx();
@@ -445,6 +467,7 @@ export class GameView extends Component {
     this.updateShakes(dt);
     this.updateParticles(dt);
     this.updateStarPops(dt);
+    this.updateShake(dt);
     // 选关页不推进猫咪,也不画它
     if (this.screen !== 'play') {
       for (const v of this.catViews) if (v.node.active) v.node.active = false;
@@ -668,10 +691,14 @@ export class GameView extends Component {
         this.fightPhase = 'fight';
         this.fightT = 0;
         AudioManager.play('cat');
-        if (e.items.length > 0) this.refresh(); // 物品被挪乱了,重画一次
+        this.startShake(6, 0.35); // 只震一次,幅度 6px(主控:≤6px 且只震一次)
+        this.flyCatfightMoves(e.items);
       } else if (e.type === 'CATFIGHT_END') {
-        this.fightPhase = 'none';
+        // 先滑回各自点位再归位,避免"打完瞬间瞬移回家"
+        this.fightPhase = 'return';
         this.fightT = 0;
+        for (const v of this.catViews) v.from = { x: v.pos.x, y: v.pos.y };
+        this.refresh(); // 兜底:飞行若被打断,这里保证物品是最终位置
         if (e.cancelled) this.flashHint('拦住了,猫散了');
         else this.flashHint('猫打了一架,东西全乱了');
       }
@@ -683,6 +710,72 @@ export class GameView extends Component {
   /** 打架时四只猫聚拢的点(屏幕坐标):地毯中间偏下,不压住顶部的箱子 */
   private fightGatherPoint(): { x: number; y: number } {
     return { x: 0, y: ROOM_MIN_Y + 90 };
+  }
+
+  /** 第 i 只猫在聚拢圈上的位置:围成一个扁圆,不叠在一起 */
+  private fightRingPos(i: number, n: number): { x: number; y: number } {
+    const c = this.fightGatherPoint();
+    const ang = (Math.PI * 2 * i) / Math.max(1, n) - Math.PI / 2;
+    return { x: c.x + Math.cos(ang) * 62, y: c.y + Math.sin(ang) * 42 };
+  }
+
+  /**
+   * 第 i 只猫在混战里冲去的点。特意放在地毯四角附近 ——
+   * 从中央冲出去必然横穿物品堆,这就是需求里"从物品堆穿过"那一段。
+   */
+  private fightChaosPos(i: number): { x: number; y: number } {
+    const w = ROOM_MAX_X - ROOM_MIN_X;
+    const h = ROOM_MAX_Y - ROOM_MIN_Y;
+    const fx = [0.12, 0.88, 0.22, 0.78];
+    const fy = [0.18, 0.28, 0.82, 0.72];
+    return {
+      x: ROOM_MIN_X + w * fx[i % 4],
+      y: ROOM_MIN_Y + h * fy[i % 4],
+    };
+  }
+
+  /** 屏幕震动:只震一次,幅度封顶 6px,时间到自动归零 */
+  private startShake(amp: number, dur: number) {
+    this.shakeAmp = Math.min(6, amp);
+    this.shakeDur = dur;
+    this.shakeT = 0;
+  }
+
+  private updateShake(dt: number) {
+    if (this.shakeDur <= 0) return;
+    this.shakeT += dt;
+    const done = this.shakeT >= this.shakeDur;
+    const a = done ? 0 : this.shakeAmp * (1 - this.shakeT / this.shakeDur);
+    const ox = done ? 0 : Math.sin(this.shakeT * 92) * a;
+    const oy = done ? 0 : Math.cos(this.shakeT * 67) * a * 0.6;
+    if (this.content && this.content.isValid) this.content.setPosition(new Vec3(ox, oy, 0));
+    if (this.fxLayer && this.fxLayer.isValid) this.fxLayer.setPosition(new Vec3(ox, oy, 0));
+    this.shakeOffset = { x: ox, y: oy };
+    if (done) this.shakeDur = 0;
+  }
+
+  /**
+   * 打架把若干件物品挪走:用现成的飞行影子从旧位置飞到新位置。
+   * 这里**先不 refresh**,让画面还停在旧位置;等影子全部落地再重画,
+   * 于是"飞过去"和"出现在新位置"是同一瞬间。
+   */
+  private flyCatfightMoves(moves: { itemIndex: number; from: { x: number; y: number }; to: { x: number; y: number } }[]) {
+    const state = this.state;
+    if (!state) return;
+    for (const m of moves) {
+      const spec = state.items[m.itemIndex];
+      if (!spec) continue;
+      const from = roomToDesign(m.from.x, m.from.y);
+      const to = roomToDesign(m.to.x, m.to.y);
+      const size = itemW(spec) * ROOM_SCALE * ITEM_DRAW_SCALE;
+      this.flyItem(from, to, spec.type, size, -1);
+      this.catfightFlying.push(m.itemIndex);
+    }
+    // 飞行时长 0.26 秒(远小于主控要求的 0.6 秒上限),落地后再重画并解除隐藏
+    this.scheduleOnce(() => {
+      this.catfightFlying = [];
+      this.refresh();
+    }, FX_FLY_DUR + 0.02);
   }
 
   /**
@@ -768,12 +861,32 @@ export class GameView extends Component {
       let px = v.home.x;
       let py = v.home.y;
 
-      if (this.fightPhase !== 'none') {
-        // 打架:所有猫从各自的点位往聚拢点靠,0.5 秒凑齐;打完(fightPhase 归零)自然散回
-        const g = this.fightGatherPoint();
-        const k = this.fightPhase === 'warn' ? Math.min(1, this.fightT / 0.5) : 1;
-        px = v.home.x + (g.x - v.home.x) * k;
-        py = v.home.y + (g.y - v.home.y) * k;
+      if (this.fightPhase === 'warn') {
+        // ① 登场:四只从各自点位围拢到中央一圈(0.45 秒),然后原地蓄势
+        const ring = this.fightRingPos(i, this.catViews.length);
+        const k = smoothStep(Math.min(1, this.fightT / 0.45));
+        px = v.home.x + (ring.x - v.home.x) * k;
+        py = v.home.y + (ring.y - v.home.y) * k;
+      } else if (this.fightPhase === 'fight') {
+        // ② 追逐混战:从围拢点朝各自的混乱点冲出去(0.35 秒),路径横穿物品堆;
+        //    冲到位之后再小幅抖,像在撕扯
+        const ring = this.fightRingPos(i, this.catViews.length);
+        const chaos = this.fightChaosPos(i);
+        const e = smoothStep(Math.min(1, this.fightT / 0.35));
+        px = ring.x + (chaos.x - ring.x) * e;
+        py = ring.y + (chaos.y - ring.y) * e;
+        const tail = this.fightT - 0.35;
+        if (tail > 0) {
+          const ramp = Math.min(1, tail / 0.12);
+          px += Math.sin(tail * 42 + v.bob) * 5 * ramp;
+          py += Math.cos(tail * 37 + v.bob) * 4 * ramp;
+        }
+      } else if (this.fightPhase === 'return') {
+        // ④ 散场:从打架位置滑回各自点位(0.45 秒),不瞬移
+        const k = smoothStep(Math.min(1, this.fightT / 0.45));
+        px = v.from.x + (v.home.x - v.from.x) * k;
+        py = v.from.y + (v.home.y - v.from.y) * k;
+        if (this.fightT >= 0.45) this.fightPhase = 'none';
       } else if (isActive) {
         if (cat.state === 'WALK') {
           // 走多久完全由逻辑层的 timing.walkSeconds 决定,界面不再自己算 px/秒
@@ -798,11 +911,15 @@ export class GameView extends Component {
       if (cat.state === 'IDLE' && this.fightPhase === 'none') {
         yy += Math.sin(this.catClock * 2.2 + v.bob) * 4;
       }
-      v.node.setPosition(new Vec3(px, yy, 0));
+      v.node.setPosition(new Vec3(px + this.shakeOffset.x, yy + this.shakeOffset.y, 0));
 
       const preparing = isActive && cat.state === 'PREPARE_MISCHIEF';
       const alertOn = preparing || this.fightPhase === 'warn';
-      const pose = this.fightPhase === 'fight' ? 'mischief' : isActive ? this.poseOf(cat.state) : 'idle';
+      const pose = this.fightPhase === 'fight'
+        ? 'mischief'
+        : this.fightPhase === 'return'
+          ? 'runaway'
+          : isActive ? this.poseOf(cat.state) : 'idle';
       this.paintCatAt(v, pose, alertOn, preparing);
 
       // 只有"现在点它有用"的时候才把热区放到 CAT_HIT,平时缩到猫本身那么大,
@@ -1790,7 +1907,11 @@ export class GameView extends Component {
     // 打架锁输入期间,所有场上物品统一压暗,告诉玩家"现在点不动"
     const locked = !!this.cat && this.cat.isInputLocked;
     const order: number[] = [];
-    for (let i = 0; i < state.items.length; i++) if (state.itemStatus[i] === 'board') order.push(i);
+    for (let i = 0; i < state.items.length; i++) {
+      if (state.itemStatus[i] !== 'board') continue;
+      if (this.catfightFlying.indexOf(i) >= 0) continue; // 正在飞的先不画,避免重影
+      order.push(i);
+    }
     order.sort((a, b) => state.items[a].layer - state.items[b].layer);
 
     for (const i of order) {

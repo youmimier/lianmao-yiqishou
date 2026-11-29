@@ -66,6 +66,16 @@
   起因:本窗口推送时 `git pull --rebase` 连续 10 次失败,原因不是冲突也不是网络,而是另有窗口留了未提交的 `tests/cat/` 改动;用 stash 绕过会抽走别人的在写代码,所以改为先查是否真落后,结果发现根本不落后,直接 push 成功。
 - `CHANGELOG.md`:追加"阶段五准备(微信平台调研,窗口 D)"一节(按共享文件"只追加"的约定)。
 
+## 对 D-to-C-03(存档与隐私边界)的落地核对(2026-11-27)
+C 已提交 `43042cd`(新增 `assets/scripts/save/SaveManager.ts` + 界面显示历史最好星级)。我用 `git grep` 全量核对:
+
+- ✅ **只走本地存储**:仓库内 `assets/scripts` 出现的 `wx.*` 只有 `wx.getStorageSync` / `wx.setStorageSync`,**没有任何个人信息类接口**(无 getUserInfo / getLocation / 开放数据域 / 传感器 / 剪贴板)。
+- ✅ **存储访问唯一入口**:除 `save/SaveManager.ts` 外,没有任何文件直接碰 `localStorage` / `StorageSync`。
+- ✅ 带 `SAVE_VERSION`、`sanitize()` 逐字段兜底、读写全 try/catch、存储不可用时退化为"本次运行内有效"。
+- ⚠️ 小提示(不影响当前):`sanitize()` 没有消费老存档里的 `version` 字段做迁移分支,v1 无所谓,等真要加字段时记得补;`unlockedLevel` 也未做上限约束。
+
+→ 这条 P0 请求的**隐私前提成立**:后台可以放心勾「承诺未处理任何用户任何信息」,不需要隐私弹窗与上报。
+
 ## 未核实项(必须明说)
 
 1. **"个人主体能否开通流量主"** —— 官方开通条件只写 UV>500 等,全文未提主体类型,也没有正面肯定句。建议以后台实际点击为准。

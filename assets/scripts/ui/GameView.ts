@@ -174,6 +174,25 @@ export class GameView extends Component {
   }
 
   /**
+   * 从资源里取出「真实文件名」。
+   *
+   * 为什么不能用 asset.name:实测(用户 Mac 上的画面日志)24 张图确实都读进来了,
+   * 但 `loadDir(..., Texture2D)` 返回的每个 Texture2D 的 `name` 是同一个值,
+   * 于是 map[名字] 反复覆盖,24 张只剩 1 张 —— 表现就是"背景能显示、物品全是色块",
+   * 因为背景目录只有 1 张图,覆盖不覆盖都一样。
+   *
+   * 改用 `nativeUrl`(形如 db://assets/resources/images/items/block.png)取最后一段,
+   * 才能拿到各不相同、真正对应文件名的键。
+   */
+  private static assetKeyOf(a: any): string {
+    const url: string = (a && a.nativeUrl) || '';
+    const last = url.split('/').pop() || '';
+    const fromUrl = GameView.assetKey(last);
+    if (fromUrl && fromUrl !== '') return fromUrl;
+    return GameView.assetKey((a && a.name) || '');
+  }
+
+  /**
    * 加载一个目录下的全部图,交给 onMap 一张 文件名 → SpriteFrame 的映射。
    * 先按 SpriteFrame 取;取不到再退回 Texture2D 自己包一层。
    * 为什么要两级:图片在 Cocos 里的导入类型默认可能是 texture 而不是 sprite-frame,
@@ -183,7 +202,7 @@ export class GameView extends Component {
     resources.loadDir(dir, SpriteFrame, (err, frames) => {
       if (!err && frames && frames.length > 0) {
         const map: { [k: string]: SpriteFrame } = {};
-        for (const f of frames) map[GameView.assetKey(f.name)] = f;
+        for (const f of frames) map[GameView.assetKeyOf(f)] = f;
         this.spriteLog.push(dir + ': SF×' + frames.length);
         onMap(map);
         onDone();
@@ -202,8 +221,10 @@ export class GameView extends Component {
             sf.rect = new Rect(0, 0, t.width, t.height);
             sf.originalSize = new Size(t.width, t.height);
             sf.packable = false;
-            map[GameView.assetKey(t.name)] = sf;
+            // 用 nativeUrl 取文件名,不能用 t.name(见 assetKeyOf 的注释:会全部撞成同一个键)
+            map[GameView.assetKeyOf(t)] = sf;
           }
+          this.spriteLog.push('键[' + Object.keys(map).slice(0, 2).join(',') + '…' + Object.keys(map).length + '个]');
           onMap(map);
         }
         onDone();

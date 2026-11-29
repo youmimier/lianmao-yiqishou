@@ -482,14 +482,18 @@ export class GameView extends Component {
     const ga = alert.getComponent(Graphics)!;
     ga.clear();
     if (preparing) {
-      const pulse = Math.sin(this.catClock * 14) * 6;
-      ga.lineWidth = 9;
+      // 数字按缩放后的 CAT_DRAW_SIZE(=97) 重算过:
+      //   内圈半径 48+26=74(线宽 12),外圈半径 48+52=100(线宽 6),脉动 ±10
+      //   最大触达 114px。房间 530 宽,圈直径 227 约占 43%。
+      // 圈是空心描边,压过隔壁物品也不会遮住它;内半径 74 远大于奶牛半身 48,不会盖住猫本身。
+      const pulse = Math.sin(this.catClock * 14) * 10;
+      ga.lineWidth = 12;
       ga.strokeColor = new Color(226, 120, 90, 235);
-      ga.circle(0, 0, CAT_DRAW_SIZE / 2 + 10 + pulse);
+      ga.circle(0, 0, CAT_DRAW_SIZE / 2 + 26 + pulse);
       ga.stroke();
-      ga.lineWidth = 4;
+      ga.lineWidth = 6;
       ga.strokeColor = new Color(226, 120, 90, 120);
-      ga.circle(0, 0, CAT_DRAW_SIZE / 2 + 28 + pulse);
+      ga.circle(0, 0, CAT_DRAW_SIZE / 2 + 52 + pulse);
       ga.stroke();
     }
 

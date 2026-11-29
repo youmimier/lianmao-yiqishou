@@ -189,6 +189,8 @@ export class GameView extends Component {
   private fightPhase: 'none' | 'warn' | 'fight' = 'none';
   /** 打架阶段已经过了多久,用来做猫聚拢的过渡 */
   private fightT = 0;
+  /** 上一帧的"输入是否被猫锁住"。变化时要重画一次,物品才会跟着变暗/恢复 */
+  private lastInputLocked = false;
   /** 正在等广告拉起。true 时失败页显示"正在加载广告",按钮暂时收起,避免重复点击 */
   private adLoading = false;
   /** 设置面板有没有开。开关状态由 refresh() 重画即可,不需要单独一层节点 */
@@ -392,6 +394,7 @@ export class GameView extends Component {
     this.lastCatState = 'IDLE';
     this.fightPhase = 'none';
     this.fightT = 0;
+    this.lastInputLocked = false;
     this.adLoading = false;
     this.showSettings = false;
     this.clearFx();
@@ -418,18 +421,22 @@ export class GameView extends Component {
   }
 
   /** 显示一条短提示,1.8 秒后自动消失 */
-  private flashHint(text: string) {
+  private flashHint(text: string, seconds = 1.8) {
     this.hint = text;
     this.unscheduleAllCallbacks();
     this.scheduleOnce(() => {
       this.hint = '';
       this.refresh();
-    }, 1.8);
+    }, seconds);
   }
 
   // ===================== 点击处理 =====================
 
   private onTapItem(i: number) {
+    // 猫打架期间逻辑层锁住玩家输入(cat.isInputLocked):直接返回,连点击反馈都不播。
+    // 画面这边会把物品整体压暗一档当作提示,否则玩家会以为点击坏了、反复戳。
+    // 注意:猫自己的点击不锁,驱赶必须一直能用。
+    if (this.cat && this.cat.isInputLocked) return;
     if (!this.state) return;
     const spec = this.state.items[i];
     // 起点要在改状态之前算:入箱后物品就不在场上,坐标也就没意义了
@@ -613,6 +620,11 @@ export class GameView extends Component {
         this.fightT = 0;
         AudioManager.play('cat');
         this.flashHint('猫要打起来了!点任意一只猫能拦下来');
+      } else if (e.type === 'CATFIGHT_FALLBACK') {
+        // 逻辑层没在预算内证出"全面打乱"不会死局,退回了温和方案:少挪几件。
+        // 紧接着还会来 CATFIGHT_START(items 是回退方案真正挪的那几件),飞行照常播。
+        // 文案只用"弄乱了一点",不带任何报错口吻 —— 玩家不需要知道背后有求解器。
+        this.flashHint('猫只弄乱了一点', 2);
       } else if (e.type === 'CATFIGHT_START') {
         this.fightPhase = 'fight';
         this.fightT = 0;
@@ -688,6 +700,13 @@ export class GameView extends Component {
 
     this.catClock += dt;
     if (this.fightPhase !== 'none') this.fightT += dt;
+
+    // 打架锁输入的开关要立刻反映到画面上(物品压暗),所以状态一变就重画一次
+    const locked = !!cat.isInputLocked;
+    if (locked !== this.lastInputLocked) {
+      this.lastInputLocked = locked;
+      this.refresh();
+    }
 
     const activeIdx = clamp(Math.floor(cat.activeCat), 0, this.catViews.length - 1);
     // 状态刚切换的那一帧记下起点,之后用 cat.progress 在起点与终点之间插值
@@ -1574,6 +1593,8 @@ export class GameView extends Component {
 
   /** 房间:按层级从低到高绘制,高层的盖在低层上面 */
   private drawBoard(root: Node, state: GameState) {
+    // 打架锁输入期间,所有场上物品统一压暗,告诉玩家"现在点不动"
+    const locked = !!this.cat && this.cat.isInputLocked;
     const order: number[] = [];
     for (let i = 0; i < state.items.length; i++) if (state.itemStatus[i] === 'board') order.push(i);
     order.sort((a, b) => state.items[a].layer - state.items[b].layer);
@@ -1587,7 +1608,7 @@ export class GameView extends Component {
       const sx = p.x;
       const sy = p.y;
       const n = this.makeNode('item' + i, root, sx, sy, w, h);
-      this.drawItemBody(n, spec.category, spec.type, w, h, state.isBlocked(i), spec.key === true);
+      this.drawItemBody(n, spec.category, spec.type, w, h, state.isBlocked(i), spec.key === true, locked);
       if (!state.isBlocked(i)) {
         n.on(Node.EventType.TOUCH_END, () => this.onTapItem(i));
       }
@@ -1600,7 +1621,8 @@ export class GameView extends Component {
    * 绘制顺序有讲究:Sprite 组件先加、Graphics 后加,Graphics 才会盖在图上,
    * 否则压暗遮罩会被图挡住。
    */
-  private drawItemBody(n: Node, category: string, type: string, w: number, h: number, blocked: boolean, isKey = false) {
+  private drawItemBody(n: Node, category: string, type: string, w: number, h: number,
+                       blocked: boolean, isKey = false, locked = false) {
     const sf = this.spriteOf(type);
 
     if (sf) {
@@ -1621,6 +1643,12 @@ export class GameView extends Component {
         g.roundRect(-w / 2, -h / 2, w, h, 16);
         g.fill();
       }
+      if (locked) {
+        // 偏冷灰的一层:和"被压住"的暖褐遮罩区分开,读起来是"暂时不能动"而不是"拿不到"
+        g.fillColor = new Color(120, 112, 104, 95);
+        g.roundRect(-w / 2, -h / 2, w, h, 16);
+        g.fill();
+      }
       if (isKey) this.drawKeyMark(g, w, h);
       return;
     }
@@ -1638,6 +1666,11 @@ export class GameView extends Component {
     if (blocked) {
       // 半透明遮罩表示"现在拿不到"
       g.fillColor = new Color(60, 45, 30, 120);
+      g.roundRect(-w / 2, -h / 2, w, h, 20);
+      g.fill();
+    }
+    if (locked) {
+      g.fillColor = new Color(120, 112, 104, 95);
       g.roundRect(-w / 2, -h / 2, w, h, 20);
       g.fill();
     }

@@ -1,4 +1,4 @@
-import { _decorator, Component, Node, Graphics, Label, Sprite, SpriteFrame, Texture2D, UITransform, Color, EventTouch, resources, view, ResolutionPolicy, Vec3 } from 'cc';
+import { _decorator, Component, Node, Graphics, Label, Sprite, SpriteFrame, Texture2D, Rect, Size, UITransform, Color, EventTouch, resources, view, ResolutionPolicy, Vec3 } from 'cc';
 import type { LevelData, ItemSpec } from '../logic/Types';
 import { itemW, itemH, ROOM_WIDTH, ROOM_HEIGHT } from '../logic/Types';
 import { GameState } from '../logic/GameState';
@@ -118,6 +118,11 @@ export class GameView extends Component {
   private catFrames: { [name: string]: SpriteFrame } = {};
   /** 客厅背景图 */
   private bgFrame: SpriteFrame | null = null;
+  /** 【临时调试】贴图加载结果的文字,画在画面最下方 */
+  private spriteDebug = '';
+  private spriteDebug2 = '';
+  /** 【临时调试】每个目录的加载细节(成功几张 / 失败原因) */
+  private spriteLog: string[] = [];
   /** 背景铺满用的节点 */
   private bgNode: Node | null = null;
   /** 正在飞的"物品影子"。纯表现,不参与任何规则计算 */
@@ -179,16 +184,24 @@ export class GameView extends Component {
       if (!err && frames && frames.length > 0) {
         const map: { [k: string]: SpriteFrame } = {};
         for (const f of frames) map[GameView.assetKey(f.name)] = f;
+        this.spriteLog.push(dir + ': SF×' + frames.length);
         onMap(map);
         onDone();
         return;
       }
+      const e1 = err ? String((err as Error).message || err) : '空数组';
       resources.loadDir(dir, Texture2D, (err2, texs) => {
-        if (!err2 && texs && texs.length > 0) {
+        const n = !err2 && texs ? texs.length : 0;
+        this.spriteLog.push(dir + ': SF失败(' + e1 + ') T2D×' + n + (err2 ? '(' + String((err2 as Error).message || err2) + ')' : ''));
+        if (n > 0) {
           const map: { [k: string]: SpriteFrame } = {};
-          for (const t of texs) {
+          for (const t of texs!) {
             const sf = new SpriteFrame();
             sf.texture = t;
+            // 只设 texture 不够:不设 rect 的话精灵是 0 尺寸,函数不报错但什么都画不出来
+            sf.rect = new Rect(0, 0, t.width, t.height);
+            sf.originalSize = new Size(t.width, t.height);
+            sf.packable = false;
             map[GameView.assetKey(t.name)] = sf;
           }
           onMap(map);
@@ -205,13 +218,16 @@ export class GameView extends Component {
     const finish = () => {
       pending -= 1;
       if (pending === 0) {
-        // 打到控制台:下次再出现"图没显示",一眼就能看出是加载 0 张还是键名对不上
-        console.log(
-          '[GameView] 贴图加载结果: items=' + Object.keys(this.itemFrames).length +
-          ', bins=' + Object.keys(this.binFrames).length +
-          ', cat=' + Object.keys(this.catFrames).length +
-          ', bg=' + (this.bgFrame ? 1 : 0),
-        );
+        // 同时打到控制台和画面最下方:用户截图就能看到加载了几张,不用去翻控制台
+        this.spriteDebug =
+          '图 items ' + Object.keys(this.itemFrames).length + '/24' +
+          '  bins ' + Object.keys(this.binFrames).length + '/6' +
+          '  cat ' + Object.keys(this.catFrames).length + '/5' +
+          '  bg ' + (this.bgFrame ? 1 : 0) + '/1';
+        // 第二行:哪个目录取不到、报什么错,直接显示出来,省得靠猜
+        this.spriteDebug2 = this.spriteLog.join(' | ').slice(0, 110);
+        console.log('[GameView] ' + this.spriteDebug);
+        console.log('[GameView] 明细: ' + this.spriteLog.join(' | '));
         onDone();
       }
     };
@@ -683,6 +699,7 @@ export class GameView extends Component {
 
     if (this.screen === 'select') {
       this.drawLevelSelect(root);
+      this.drawSpriteDebug(root);
       return;
     }
 
@@ -701,6 +718,31 @@ export class GameView extends Component {
 
     if (state.status === 'won') this.drawResult(root, true, state);
     else if (state.status === 'lost') this.drawResult(root, false, state);
+    this.drawSpriteDebug(root);
+  }
+
+  /**
+   * 【临时调试】把贴图加载结果显示在画面最下方。
+   * 用户在 Mac 上截一张图,就能看出四个目录各加载到几张,不用去翻控制台。
+   * 排查结束后整段删掉即可。
+   */
+  private drawSpriteDebug(root: Node) {
+    if (!this.spriteDebug) return;
+    const n = this.makeNode('spriteDebug', root, 0, -604, 700, 20);
+    const l = n.addComponent(Label);
+    l.string = this.spriteDebug;
+    l.fontSize = 15;
+    l.lineHeight = 18;
+    l.color = new Color(180, 40, 40, 255);
+
+    if (this.spriteDebug2) {
+      const n2 = this.makeNode('spriteDebug2', root, 0, -626, 700, 20);
+      const l2 = n2.addComponent(Label);
+      l2.string = this.spriteDebug2;
+      l2.fontSize = 12;
+      l2.lineHeight = 16;
+      l2.color = new Color(150, 60, 60, 255);
+    }
   }
 
   /**

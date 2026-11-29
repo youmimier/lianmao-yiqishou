@@ -136,6 +136,34 @@ test('多猫与打架字段:合法值放行,越界值报错', () => {
   assert.ok(errorOf({ catfightAttemptsPerItem: 0 }).length > 0, '落点尝试次数至少 1');
 });
 
+test('大暴走字段:三个字段都可选,不写也合法;写了就必须在范围内', () => {
+  const items = [makeItem('1', 'a', 0)];
+  const base = makeLevel({ items, bins: [{ category: 'a', capacity: 1 }] });
+  const errorOf = (patch: Partial<CatConfig>): string[] => validateLevel({ ...base, cat: { ...base.cat, ...patch } });
+
+  // 一个都不写 = 走 B 的默认值(all / 3 / 12)
+  assert.deepEqual(validateLevel(base), [], '没写大暴走字段的关卡必须合法');
+  // 只写其中一个也必须合法(以后有人只给部分关卡配字段,不能因此红)
+  for (const only of [{ catfightMode: 'few' as const }, { catfightShuffleRetries: 0 }, { catfightMinCenterDist: 0 }]) {
+    assert.deepEqual(errorOf(only), [], '只写 ' + JSON.stringify(only) + ' 也必须合法');
+  }
+  // 三个合法的写全也不报错
+  assert.deepEqual(errorOf({ catfightMode: 'all', catfightShuffleRetries: 3, catfightMinCenterDist: 12 }), []);
+
+  // 越界逐个报错
+  for (const bad of [{ catfightMode: 'huge' }, { catfightMode: 'ALL' }, { catfightMode: '1' }]) {
+    assert.ok(errorOf(bad as Partial<CatConfig>).length > 0, JSON.stringify(bad) + ' 应该被拒绝');
+  }
+  for (const bad of [{ catfightShuffleRetries: -1 }, { catfightShuffleRetries: 51 }, { catfightShuffleRetries: 2.5 }, { catfightShuffleRetries: Number.NaN }]) {
+    assert.ok(errorOf(bad).length > 0, JSON.stringify(bad) + ' 应该被拒绝');
+  }
+  for (const bad of [{ catfightMinCenterDist: -1 }, { catfightMinCenterDist: 111 }, { catfightMinCenterDist: Number.NaN }]) {
+    assert.ok(errorOf(bad).length > 0, JSON.stringify(bad) + ' 应该被拒绝');
+  }
+  // 边界值必须放行(0 和 50 / 110 是闭区间端点)
+  assert.deepEqual(errorOf({ catfightShuffleRetries: 50, catfightMinCenterDist: 110 }), []);
+});
+
 test('最大堆叠深度符合设计(第 8 关 2 层,第 9、10 关 3 层)', () => {
   for (const level of levels) {
     assert.equal(occlusionStats(level).maxDepth, MAX_DEPTH[level.id], '第 ' + level.id + ' 关最大堆叠深度不对');

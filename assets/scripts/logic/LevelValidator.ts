@@ -121,5 +121,22 @@ export function validateLevel(level: LevelData): string[] {
   if (level.cat.catfightAttemptsPerItem !== undefined && (!Number.isInteger(level.cat.catfightAttemptsPerItem) || level.cat.catfightAttemptsPerItem < 1)) {
     err('cat.catfightAttemptsPerItem 必须是 >= 1 的整数');
   }
+
+  // 四猫大暴走(规则见 docs/requests/B-to-A-大暴走配置字段.md)
+  if (level.cat.catfightMode !== undefined && level.cat.catfightMode !== 'all' && level.cat.catfightMode !== 'few') {
+    err("cat.catfightMode 只能是 'all'(大暴走)或 'few'(只挪几件),实际是 " + JSON.stringify(level.cat.catfightMode));
+  }
+  if (
+    level.cat.catfightShuffleRetries !== undefined &&
+    (!Number.isInteger(level.cat.catfightShuffleRetries) || level.cat.catfightShuffleRetries < 0 || level.cat.catfightShuffleRetries > 50)
+  ) {
+    err('cat.catfightShuffleRetries 必须是 0~50 的整数(默认 3;总节点预算会先耗尽,别调大)');
+  }
+  if (
+    level.cat.catfightMinCenterDist !== undefined &&
+    (!Number.isFinite(level.cat.catfightMinCenterDist) || level.cat.catfightMinCenterDist < 0 || level.cat.catfightMinCenterDist > 110)
+  ) {
+    err('cat.catfightMinCenterDist 必须是 0~110 的像素值(默认 12)');
+  }
   return errors;
 }

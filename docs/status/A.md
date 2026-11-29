@@ -15,6 +15,11 @@
 |---|---|---|---|
 | `level_08/09/10.json` → `cat.walkSeconds` | **1.8** | 0.9 | 猫走向目标的时间翻倍,给玩家更多时间点猫驱赶 |
 
+**清单复核(2026-11-29,主控 M 提醒后逐项对过 JSON)**:`level_08.json` 现在就是
+`intervalMin/Max = 5 / 5`、`catfightTriggerMin/Max = 8 / 12`、`walkSeconds = 1.8`;
+`level_09/10.json` 是 `intervalMin/Max = 20 / 30`(没被临时改小)、`walkSeconds = 1.8`。
+清单与现状**一致**,没有漏记的临时值。
+
 防腐措施(缺一不可,已全部就位):
 
 - 本表就是清单,上线前逐条改回设计值。
@@ -27,7 +32,19 @@
 
 第 3~10 关设计与校验、规则测试,给后面的星级条件留下可用的数据。
 
-## 这次完成(测试不再卡墙钟时间,改成只防死循环)
+## 这次完成(四猫大暴走三个字段,应答窗口 B / 主控派)
+
+- `Types.ts` 的 `CatConfig` 按 `docs/requests/B-to-A-大暴走配置字段.md` 补 3 个**可选**字段:
+  `catfightMode?: 'all' | 'few'`(默认 'all')、`catfightShuffleRetries?: number`(默认 **3**,0~50 整数)、
+  `catfightMinCenterDist?: number`(默认 **12**px,0~110)。
+  注意:`catfightShuffleRetries` 默认是 **3 不是 10** —— 总节点预算(60000)会先耗尽,重试次数只是兜底上限。
+- `LevelValidator.ts` 加三条校验:mode 白名单('all' / 'few',写 'ALL'、'huge'、数字都报错);
+  retries 必须是 0~50 的整数(端点 0 / 50 放行);minDist 必须是 0~110 的有限数(端点 0 / 110 放行)。
+- 三个字段**全部可选**:一个都不写、只写其中一个、三个都写——都合法,现有 10 关一个字没改。
+- 新增 1 个测试(`tests/levels.test.ts`):不写 / 只写一个 / 三个都写都放行;9 种越界逐个报错;边界值 50 / 110 放行。
+- 四条必检:主测试 **60**、猫测试 **72**、check-levels 10 关合格、audit-levels 10 关通过。
+
+## 之前完成(测试不再卡墙钟时间,改成只防死循环)
 
 - 起因:主控报 `tests/simulation.test.ts` 里那条安全预判的耗时断言会随机飘红
   (4 个 AI 窗口 + Cocos 编译同时跑时出现「95% 分位耗时 279ms 超过 150ms」)。机器负载一变就红,不是代码退化。

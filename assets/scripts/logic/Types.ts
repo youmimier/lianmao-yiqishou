@@ -96,6 +96,20 @@ export interface CatConfig {
   catfightItemsMax?: number;
   /** 每件物品最多试几个落点,每个都要过安全检查(默认 6,>= 1 的整数) */
   catfightAttemptsPerItem?: number;
+
+  // ===== 四猫大暴走(全部可选,不写走 logic/cat 里的默认值;规则见 docs/requests/B-to-A-大暴走配置字段.md)=====
+
+  /**
+   * 打架方式(默认 'all'):
+   * 'all' = 大暴走,打完把场上所有物品重新打乱(保留各自的 layer);
+   * 'few' = 旧行为,只挪 3~4 件(件数由 catfightItemsMin/Max 决定)。
+   * 'all' 打乱失败时也会回退成 catfightItemsMin/Max 范围内的小范围挪动。
+   */
+  catfightMode?: 'all' | 'few';
+  /** 打乱被判"不可解"时的重试次数上限(默认 3,0~50 的整数;总节点预算会先耗尽,这里只是兜底) */
+  catfightShuffleRetries?: number;
+  /** 打乱后任意两件物品中心点的最小距离(px,默认 12,0~110;避免叠成一坨看不出是两件) */
+  catfightMinCenterDist?: number;
 }
 
 /** 星级评价条件。三星要求同时满足,不满足三星再看两星,否则一星 */

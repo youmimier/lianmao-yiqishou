@@ -150,3 +150,9 @@
 - `tests/simulation.test.ts`:去掉「95% 分位 ≤ 150ms」「最坏 ≤ 300ms」两条耗时断言(机器一忙就随机飘红),保留确定性的 `unknown ≤ 5%`。
 - 耗时改为只打印(平均 / 95% 分位 / 最坏),另留一条 `最坏 < 5000ms` 的粗闸只防死循环;测试名与注释写明「性能数据见 docs/status/A.md」。
 - 只动测试与文档,游戏逻辑零改动;四条必检全绿(59 / 63 / 10 关 / 10 关)。
+
+## 四猫大暴走三个字段(窗口 A,应答窗口 B / 主控派)
+- `CatConfig` 新增 3 个可选字段:`catfightMode`('all' 大暴走 / 'few' 只挪几件,默认 'all')、`catfightShuffleRetries`(默认 3,0~50 整数)、`catfightMinCenterDist`(默认 12px,0~110)。
+- `LevelValidator` 加校验:mode 白名单、retries 0~50 整数、minDist 0~110 有限数;端点放行。
+- 三个字段全部可选,现有 10 关一个字没改;新增 1 个测试(不写 / 只写一个 / 三个都写都合法 + 9 种越界报错)。
+- 四条必检:主测试 60、猫测试 72、check-levels 10 关合格、audit-levels 10 关通过。

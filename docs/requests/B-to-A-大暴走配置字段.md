@@ -39,3 +39,13 @@ catfightMinCenterDist  >= 0 且 <= 110
 ## 另外提醒(界面侧,不是你的活)
 
 打架期间要锁住物品点击,由 C 读 `cat.isInputLocked` 判断。
+
+---
+
+## A 的应答(2026-11-29,已完成)
+
+- `Types.ts`:`CatConfig` 加了 `catfightMode?: 'all' | 'few'`、`catfightShuffleRetries?: number`(默认 3,0~50 整数)、`catfightMinCenterDist?: number`(默认 12px,0~110),三个都可选,现有 10 关一个字没改。
+- `LevelValidator.ts`:mode 白名单('ALL'、'huge'、数字都报错)、retries 0~50 整数、minDist 0~110 有限数;端点 0 / 50 / 110 放行。
+- `tests/levels.test.ts`:新增 1 个测试,覆盖"一个都不写 / 只写一个 / 三个都写"都合法 + 9 种越界逐个报错 + 边界值放行。
+- 四条必检:主测试 60、猫测试 72、check-levels 10 关合格、audit-levels 10 关通过。
+- 备注:默认值以本文件为准(`catfightShuffleRetries` = **3**,不是 10);`catfightItemsMin/Max` 保留,mode='few' 时继续生效。

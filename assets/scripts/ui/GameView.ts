@@ -1,4 +1,4 @@
-import { _decorator, Component, Node, Graphics, Label, UITransform, Color, EventTouch, view, ResolutionPolicy, Vec3 } from 'cc';
+import { _decorator, Component, Node, Graphics, Label, Sprite, SpriteFrame, UITransform, Color, EventTouch, resources, view, ResolutionPolicy, Vec3 } from 'cc';
 import type { LevelData, ItemSpec } from '../logic/Types';
 import { itemW, itemH, ROOM_WIDTH, ROOM_HEIGHT } from '../logic/Types';
 import { GameState } from '../logic/GameState';
@@ -77,6 +77,8 @@ export class GameView extends Component {
   private adLoading = false;
   /** 收纳动画专用的图层,和 content 平级,refresh() 清不到它 */
   private fxLayer: Node | null = null;
+  /** 物品种类 → 美术图。没加载到就退回色块占位,所以缺图也不会崩 */
+  private itemFrames: { [type: string]: SpriteFrame } = {};
   /** 正在飞的"物品影子"。纯表现,不参与任何规则计算 */
   private ghosts: { node: Node; from: { x: number; y: number }; to: { x: number; y: number }; t: number; dur: number }[] = [];
 
@@ -105,10 +107,29 @@ export class GameView extends Component {
     loadAllLevels(
       (levels) => {
         this.levels = levels;
-        this.showLevelSelect();
+        // 图没加载到也不影响开局,drawItemBody 会自动退回色块占位
+        this.loadItemSprites(() => this.showLevelSelect());
       },
       (msg) => this.showMessage(msg),
     );
+  }
+
+  /**
+   * 加载 assets/resources/images/items 下的物品图(文件名 = 物品 type)。
+   * 失败不拦路:没有图就继续用色块占位,游戏照常能玩。
+   */
+  private loadItemSprites(onDone: () => void) {
+    resources.loadDir('images/items', SpriteFrame, (err, assets) => {
+      if (!err && assets) {
+        for (const a of assets) this.itemFrames[a.name] = a;
+      }
+      onDone();
+    });
+  }
+
+  /** 取某类物品的图;没有就返回 null,由调用方退回色块 */
+  private spriteOf(type: string): SpriteFrame | null {
+    return this.itemFrames[type] || null;
   }
 
   /** 回到选关页。同时把猫藏起来,免得它挂在屏幕上 */
@@ -198,7 +219,7 @@ export class GameView extends Component {
     this.refresh();
     if (r.ok && r.target !== undefined) {
       const to = r.kind === 'bin' ? this.binScreenPos(r.target) : this.slotScreenPos(r.target);
-      this.flyItem(from, to, styleOf(spec.category).color, ITEM_NAME[spec.type] || spec.type, size);
+      this.flyItem(from, to, spec.type, size);
     }
   }
 
@@ -248,7 +269,7 @@ export class GameView extends Component {
     this.refresh();
     if (r.ok && r.target !== undefined) {
       const to = r.kind === 'bin' ? this.binScreenPos(r.target) : this.slotScreenPos(r.target);
-      this.flyItem(from, to, styleOf(spec.category).color, ITEM_NAME[spec.type] || spec.type, SLOT_SIZE);
+      this.flyItem(from, to, spec.type, SLOT_SIZE);
     }
   }
 
@@ -445,18 +466,27 @@ export class GameView extends Component {
   }
 
   /** 让一个"影子"从起点飞到终点并缩小消失。状态在调用前早就改完了,这里只补视觉 */
-  private flyItem(from: { x: number; y: number }, to: { x: number; y: number }, color: [number, number, number], name: string, size: number) {
+  private flyItem(from: { x: number; y: number }, to: { x: number; y: number }, type: string, size: number) {
     if (!this.fxLayer) return;
     const n = this.makeNode('fx', this.fxLayer, from.x, from.y, size, size);
-    const g = n.addComponent(Graphics);
-    g.fillColor = rgb(color, 235);
-    g.roundRect(-size / 2, -size / 2, size, size, 18);
-    g.fill();
-    g.strokeColor = rgb(COLOR.brown);
-    g.lineWidth = 3;
-    g.roundRect(-size / 2, -size / 2, size, size, 18);
-    g.stroke();
-    this.makeLabel(n, name, 0, 0, 24, COLOR.text);
+    const sf = this.spriteOf(type);
+    if (sf) {
+      const sp = n.addComponent(Sprite);
+      sp.sizeMode = Sprite.SizeMode.CUSTOM;
+      sp.spriteFrame = sf;
+      const t = n.getComponent(UITransform);
+      if (t) t.setContentSize(size, size);
+    } else {
+      const g = n.addComponent(Graphics);
+      g.fillColor = rgb(COLOR.wood, 235);
+      g.roundRect(-size / 2, -size / 2, size, size, 18);
+      g.fill();
+      g.strokeColor = rgb(COLOR.brown);
+      g.lineWidth = 3;
+      g.roundRect(-size / 2, -size / 2, size, size, 18);
+      g.stroke();
+      this.makeLabel(n, ITEM_NAME[type] || type, 0, 0, 24, COLOR.text);
+    }
     this.ghosts.push({ node: n, from, to, t: 0, dur: 0.26 });
   }
 
@@ -696,8 +726,37 @@ export class GameView extends Component {
     }
   }
 
-  /** 画一件物品的占位图:圆角色块 + 名字。被压住时变暗;关键物品右上角带标记 */
+  /**
+   * 画一件物品。有美术图就贴图,没图自动退回"色块 + 名字"占位,所以缺图也不会崩。
+   * 被压住时压暗;关键物品右上角带标记。
+   * 绘制顺序有讲究:Sprite 组件先加、Graphics 后加,Graphics 才会盖在图上,
+   * 否则压暗遮罩会被图挡住。
+   */
   private drawItemBody(n: Node, category: string, type: string, w: number, h: number, blocked: boolean, isKey = false) {
+    const sf = this.spriteOf(type);
+
+    if (sf) {
+      const sp = n.addComponent(Sprite);
+      sp.sizeMode = Sprite.SizeMode.CUSTOM;
+      sp.spriteFrame = sf;
+      const t = n.getComponent(UITransform);
+      if (t) t.setContentSize(w, h);
+
+      const g = n.addComponent(Graphics);
+      // 细描边:浅色物品放在米色地面上也有边界
+      g.strokeColor = rgb(COLOR.brown, 110);
+      g.lineWidth = 2;
+      g.roundRect(-w / 2, -h / 2, w, h, 16);
+      g.stroke();
+      if (blocked) {
+        g.fillColor = new Color(60, 45, 30, 130);
+        g.roundRect(-w / 2, -h / 2, w, h, 16);
+        g.fill();
+      }
+      if (isKey) this.drawKeyMark(g, w, h);
+      return;
+    }
+
     const g = n.addComponent(Graphics);
     const st = styleOf(category);
     g.fillColor = rgb(st.color);
@@ -714,20 +773,24 @@ export class GameView extends Component {
       g.roundRect(-w / 2, -h / 2, w, h, 20);
       g.fill();
     }
-    // 关键物品标记:右上角一个带浅色描边的小圆点。
-    // 画在遮罩之后,所以物品被压暗时这个标记依然清楚可见——它本来就是给
-    // "被压住、又属于第一只箱子要收的类别"的物品用的。
-    if (isKey) {
-      const kx = w / 2 - 16;
-      const ky = h / 2 - 16;
-      g.fillColor = rgb(COLOR.brown);
-      g.circle(kx, ky, 10);
-      g.fill();
-      g.strokeColor = rgb(COLOR.cream);
-      g.lineWidth = 3;
-      g.circle(kx, ky, 10);
-      g.stroke();
-    }
+    if (isKey) this.drawKeyMark(g, w, h);
+  }
+
+  /**
+   * 关键物品标记:右上角一个带浅色描边的小圆点。
+   * 画在遮罩之后,所以物品被压暗时依然清楚可见——它本来就是给
+   * "被压住、又属于第一只箱子要收的类别"的物品用的。
+   */
+  private drawKeyMark(g: Graphics, w: number, h: number) {
+    const kx = w / 2 - 16;
+    const ky = h / 2 - 16;
+    g.fillColor = rgb(COLOR.brown);
+    g.circle(kx, ky, 10);
+    g.fill();
+    g.strokeColor = rgb(COLOR.cream);
+    g.lineWidth = 3;
+    g.circle(kx, ky, 10);
+    g.stroke();
   }
 
   /** 底部暂存槽 */

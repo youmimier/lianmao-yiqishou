@@ -1290,6 +1290,41 @@ export class GameView extends Component {
   }
 
   /**
+   * 标题下方的四只猫探头。只用已有素材 `cat/品种_face.png`,**不重画猫**。
+   * 四个头像错落摆放(高矮差 ±5),不然四张一模一样高度会像复制粘贴。
+   * 尺寸 48:实测这个高度塞得进"副标题下沿 536 ~ 卡片顶 460"这条带,并且不压卡片。
+   */
+  private drawCatPeek(root: Node) {
+    const ids = ['cow', 'tux', 'grey', 'silver'];
+    const offs = [-5, 3, 5, -3];
+    const size = 48;
+    for (let i = 0; i < ids.length; i++) {
+      const x = -108 + i * 72;
+      const y = 496 + offs[i];
+      const n = this.makeNode('peek' + ids[i], root, x, y, size, size);
+      const sf = this.catFrames[ids[i] + '_face'];
+      if (sf) {
+        // 图片单独挂一个节点:和 Graphics 同节点会互相盖住(踩过的坑)
+        const sp = n.addComponent(Sprite);
+        sp.sizeMode = Sprite.SizeMode.CUSTOM;
+        sp.spriteFrame = sf;
+        const t = n.getComponent(UITransform);
+        if (t) t.setContentSize(size, size);
+      } else {
+        // 素材没加载到也别留空:画个圆墩占位,不影响排版
+        const g = n.addComponent(Graphics);
+        g.fillColor = rgb(COLOR.wood);
+        g.circle(0, 0, size / 2 - 4);
+        g.fill();
+        g.strokeColor = rgb(COLOR.brown);
+        g.lineWidth = 3;
+        g.circle(0, 0, size / 2 - 4);
+        g.stroke();
+      }
+    }
+  }
+
+  /**
    * 星星比上次多时才弹一下。
    * 基线在第一次画选关页时建立,所以刚启动不会满屏乱弹;
    * 打完一关回到选关页,只有那关的星星会弹。
@@ -1340,8 +1375,10 @@ export class GameView extends Component {
   private drawLevelSelect(root: Node) {
     this.drawSelectBackdrop(root);
 
-    this.makeLabel(root, '连猫一起收', 0, 576, 46, COLOR.text);
-    this.makeLabel(root, '选一个关卡开始', 0, 520, 24, COLOR.brown);
+    // 标题、副标题各上移 24:中间腾出 48px 的带,专门放四只探头猫
+    this.makeLabel(root, '连猫一起收', 0, 600, 46, COLOR.text);
+    this.makeLabel(root, '选一个关卡开始', 0, 548, 24, COLOR.brown);
+    this.drawCatPeek(root);
 
     // 尺寸按 10 关 / 2 列 / 5 行排满算过:
     // 网格宽 300*2+24 = 624(屏幕 720,两侧余 48);
@@ -1382,7 +1419,8 @@ export class GameView extends Component {
       // 右边就只放关卡名,主次分明(原来两行字挤在中间,分不出哪个是重点)
       const badge = this.makeNode('badge', card, -110, 8, 68, 68);
       const bg = badge.addComponent(Graphics);
-      bg.fillColor = rgb(stars > 0 ? COLOR.brown : [156, 145, 130]);
+      // 徽章**不跟着降饱和**:关卡号是导航信息,不是进度信息,任何时候都要一眼能扫到
+      bg.fillColor = rgb(COLOR.brown);
       bg.circle(0, 0, 34);
       bg.fill();
       bg.strokeColor = rgb(COLOR.cream, 200);

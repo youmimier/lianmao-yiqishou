@@ -190,9 +190,8 @@ test('节点上限换算:每节点成本 × 上限 = 最坏一帧', () => {
 test('预判上限下的 unknown 比例,以及兜底路径到底会不会被用到', () => {
   // M 关心两件事:① 上限压小以后有多少次会"搜不完"(unknown → 猫放弃这次捣乱);
   // ② 真实对局里兜底路径(要跑求解器的那条)到底走不走得到。
-  // 与 M 定的预判上限一致(A 会把 makeSafeSolvableCheck 的默认值改成这个数;
-  // 如果 A 之后又改默认值,这里要跟着改,否则测的就不是生产行为了)
-  const LIMIT = 500;
+  // 与 A 的默认值保持一致(现在 750)。A 再改默认值时,下面"防漂移"用例会报错提醒同步。
+  const LIMIT = 750;
   const check = makeSafeSolvableCheck(LIMIT);
   for (const file of ['level_08.json', 'level_09.json', 'level_10.json']) {
     const level = loadLevelFile(file);
@@ -232,6 +231,22 @@ test('预判上限下的 unknown 比例,以及兜底路径到底会不会被用�
         '判定 100 次:快路 ' + geo + '、慢路 ' + solver + '、放弃 ' + none,
     );
   }
+});
+
+test('防漂移:makeSafeSolvableCheck 的默认上限仍是本文件假定的 750', () => {
+  // 本文件有几个用例用固定数字(750)去解释生产行为;如果 A 改了默认值,这里会报错,
+  // 提醒把数字同步过去 —— 免得像上次那样,测试量的是 500、线上跑的是别的值。
+  const game = new GameState(hardLevel());
+  const rng = makeRng(5);
+  const withDefault = makeSafeSolvableCheck();
+  const with750 = makeSafeSolvableCheck(750);
+  let diff = 0;
+  for (let k = 0; k < 20; k++) {
+    const trial = game.clone();
+    if (!trial.relocateItem(Math.floor(rng() * game.items.length), 60 + rng() * 500, 60 + rng() * 500)) continue;
+    if (withDefault(trial) !== with750(trial)) diff++;
+  }
+  assert.equal(diff, 0, '默认上限已经不是 750 了,请把本文件里的 750 改成 A 的新默认值');
 });
 
 /** 读某个关卡 JSON,并把猫打开(判定间隔固定 20 秒) */

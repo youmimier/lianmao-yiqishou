@@ -7,6 +7,7 @@ import { makeSafeSolvableCheck } from '../logic/Solver';
 import { CatSystem } from '../logic/cat/CatSystem';
 import { loadAllLevels } from '../level/LevelLoader';
 import { SaveManager } from '../save/SaveManager';
+import { AdManager } from '../ad/AdManager';
 import { COLOR, ITEM_NAME, styleOf } from './Palette';
 
 const { ccclass, property } = _decorator;
@@ -77,6 +78,8 @@ export class GameView extends Component {
   private catClock = 0;
   /** 上一次瞄准的物品旁边的屏幕坐标;扒拉动画期间猫要停在这里,不能立刻往家走 */
   private catAnchor: { x: number; y: number } | null = null;
+  /** 正在等广告拉起。true 时失败页显示"正在加载广告",按钮暂时收起,避免重复点击 */
+  private adLoading = false;
 
   start() {
     // 手机竖屏:按宽度适配
@@ -132,6 +135,7 @@ export class GameView extends Component {
       : null;
     this.catClock = 0;
     this.catAnchor = null;
+    this.adLoading = false;
     this.catPos = { x: CAT_HOME.x, y: CAT_HOME.y };
     if (this.catNode) {
       this.catNode.setPosition(new Vec3(this.catPos.x, this.catPos.y, 0));
@@ -177,6 +181,31 @@ export class GameView extends Component {
     const state = this.state;
     if (!state) return;
     SaveManager.recordWin(state.level.id, state.stars(), state.moveCount);
+  }
+
+  /**
+   * 点「看广告再来一次」。
+   * 没有 adUnitId 或没广告库存时,只提示"暂时没有广告",然后安静退回失败页,
+   * 玩家仍然可以点「重玩本关」继续——绝不能卡在加载中。
+   */
+  private onWatchAd() {
+    if (this.adLoading) return;
+    this.adLoading = true;
+    this.refresh();
+    AdManager.showRewardedVideo(
+      () => {
+        // 奖励内容还没定(要不要给临时暂存槽 / 复活保留进度),首版按 D 的建议先做成"直接重开本关"
+        this.adLoading = false;
+        this.startLevel(this.levelIndex);
+      },
+      (reason) => {
+        this.adLoading = false;
+        this.refresh();
+        // 玩家自己看到一半关掉的,安静回到失败页,不要弹指责性提示
+        if (reason === 'closed-early') return;
+        this.flashHint('暂时没有广告,稍后再试');
+      },
+    );
   }
 
   private onTapSlot(s: number) {
@@ -616,7 +645,16 @@ export class GameView extends Component {
     } else {
       this.makeLabel(panel, '没有地方放了', 0, 130, 52, COLOR.text);
       this.makeLabel(panel, '暂存槽满了,也没有物品能归位', 0, 50, 26, COLOR.brown);
-      this.makeButton(panel, '重新开始', 0, -90, 260, 90, () => this.startLevel(this.levelIndex));
+      if (this.adLoading) {
+        // 等广告期间收起按钮,防止重复点击;没广告时下面会很快回到按钮状态
+        this.makeLabel(panel, '正在加载广告…', 0, -80, 28, COLOR.text);
+        return;
+      }
+      // 主按钮:重玩本关。绿色实心、更大、更靠上,视觉上明显是"正常继续游戏"的入口
+      this.makeButton(panel, '重玩本关', 0, -30, 300, 88, () => this.startLevel(this.levelIndex));
+      // 次按钮:看广告再来一次。只描边、更小、更靠下,和主按钮明确区分
+      // (微信规范:广告不能遮挡或伪装成"继续游戏"按钮)
+      this.makeAdButton(panel, '看广告再来一次', 0, -150, 260, 60, () => this.onWatchAd());
     }
   }
 
@@ -655,6 +693,25 @@ export class GameView extends Component {
     l.fontSize = size;
     l.lineHeight = size + 6;
     l.color = rgb(color);
+    return n;
+  }
+
+  /**
+   * 广告按钮:浅底 + 细描边,没有实心色块。
+   * 和绿色实心的主按钮在颜色、大小、视觉重量上都不同,避免被误认成"继续游戏"。
+   */
+  private makeAdButton(parent: Node, text: string, x: number, y: number, w: number, h: number, onClick: () => void): Node {
+    const n = this.makeNode('adBtn', parent, x, y, w, h);
+    const g = n.addComponent(Graphics);
+    g.fillColor = rgb(COLOR.cream, 210);
+    g.roundRect(-w / 2, -h / 2, w, h, 18);
+    g.fill();
+    g.strokeColor = rgb(COLOR.brown);
+    g.lineWidth = 3;
+    g.roundRect(-w / 2, -h / 2, w, h, 18);
+    g.stroke();
+    this.makeLabel(n, text, 0, 0, 26, COLOR.brown);
+    n.on(Node.EventType.TOUCH_END, onClick);
     return n;
   }
 

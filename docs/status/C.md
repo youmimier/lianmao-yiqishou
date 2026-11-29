@@ -39,7 +39,8 @@
   同步方式写在 `docs/art/sprites/README.md`(这里用 cp 而非 M 要求的 git mv,因为要求里同时说"源图不要删")
 - 房间区按 `docs/requests/M-to-C-房间区域对齐.md` 重排:`ROOM_SCALE=0.828 / ROOM_LEFT=-250 / ROOM_TOP=240`,
   折合屏幕 x 110~640、y 400~930;换算收敛到 `roomToDesign()` / `designToRoom()` 一对函数,
-  `BOARD_CENTER_Y` 已删除。实测 10 关共 260 件物品全部在地毯内。
+  `BOARD_CENTER_Y` 已删除。逐关实测物品数为 8/12/16/20/20/24/24/30/36/42,
+  脚本合计 **232 件**,全部落在地毯内,出界 0 件。(此前文档里误写为 260,已更正)
 
 ### 抬爪预警圈的数字为什么这么定
 B 给的补丁是在房间缩放之前写的,原样套用会算错。按缩放后的 `CAT_DRAW_SIZE = 97` 重算:

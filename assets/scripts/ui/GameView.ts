@@ -7,6 +7,7 @@ import { makeSafeSolvableCheck } from '../logic/Solver';
 import { CatSystem } from '../logic/cat/CatSystem';
 import { loadAllLevels } from '../level/LevelLoader';
 import { SaveManager } from '../save/SaveManager';
+import { AudioManager } from '../audio/AudioManager';
 import { AdManager } from '../ad/AdManager';
 import { COLOR, ITEM_NAME, styleOf, CATEGORY_STYLE } from './Palette';
 
@@ -155,6 +156,8 @@ export class GameView extends Component {
   private catAnchor: { x: number; y: number } | null = null;
   /** 正在等广告拉起。true 时失败页显示"正在加载广告",按钮暂时收起,避免重复点击 */
   private adLoading = false;
+  /** 设置面板有没有开。开关状态由 refresh() 重画即可,不需要单独一层节点 */
+  private showSettings = false;
   /** 收纳动画专用的图层,和 content 平级,refresh() 清不到它 */
   private fxLayer: Node | null = null;
   /** 物品种类 → 美术图。没加载到就退回色块占位,所以缺图也不会崩 */
@@ -232,6 +235,10 @@ export class GameView extends Component {
     });
     // 动画层放在猫之后:飞行中的物品影子盖在一切之上,不会被 refresh() 清掉
     this.fxLayer = this.makeNode('fx', this.node);
+    // 音频:没有音频文件时整条链路都是空转,不会报错、不会卡帧
+    AudioManager.attach(this.node);
+    AudioManager.preload();
+    AudioManager.playMusic();
     this.showMessage('加载中...');
     loadAllLevels(
       (levels) => {
@@ -366,6 +373,7 @@ export class GameView extends Component {
     this.walkFrom = { x: CAT_HOME.x, y: CAT_HOME.y };
     this.runFrom = { x: CAT_HOME.x, y: CAT_HOME.y };
     this.adLoading = false;
+    this.showSettings = false;
     this.clearFx();
     this.catPos = { x: CAT_HOME.x, y: CAT_HOME.y };
     if (this.catNode) {
@@ -419,6 +427,10 @@ export class GameView extends Component {
     // 只报告,不在这里播动画:被 1.5 秒节流拦掉的调用不会发事件,动画统一走 handleCatEvents
     if (this.cat) this.cat.nudge(r.ok ? 'happy' : 'curious');
     if (r.status === 'won') this.recordWin();
+    // 音效:点下去一声,成功了再补一声(进箱子 / 进暂存槽不一样),通关另有一声
+    AudioManager.play('tap');
+    if (r.ok) AudioManager.play(r.kind === 'bin' ? 'drop' : 'pick');
+    if (r.status === 'won') AudioManager.play('win');
     this.refresh();
     if (r.ok && r.target !== undefined) {
       const to = r.kind === 'bin' ? this.binScreenPos(r.target) : this.slotScreenPos(r.target);
@@ -474,6 +486,9 @@ export class GameView extends Component {
     if (r.status === 'won') this.recordWin();
     // 暂存槽里的物品成功归位,同样让猫高兴一下;被拒绝则歪头
     if (this.cat) this.cat.nudge(r.ok ? 'happy' : 'curious');
+    AudioManager.play('tap');
+    if (r.ok) AudioManager.play(r.kind === 'bin' ? 'drop' : 'pick');
+    if (r.status === 'won') AudioManager.play('win');
     this.refresh();
     if (r.ok && r.target !== undefined) {
       const to = r.kind === 'bin' ? this.binScreenPos(r.target) : this.slotScreenPos(r.target);
@@ -492,9 +507,11 @@ export class GameView extends Component {
     if (!cat) return;
     const r = cat.tap();
     if (r.cancelled) {
+      AudioManager.play('cat');
       this.flashHint('猫被你赶走了,还剩 ' + cat.quotaLeft + ' 次机会');
       this.refresh();
     } else if (r.reason === 'too-late') {
+      AudioManager.play('cat');
       this.flashHint('它已经扒完了,赶不上啦');
       this.refresh();
     }
@@ -507,6 +524,7 @@ export class GameView extends Component {
     for (const e of cat.drainEvents()) {
       if (e.type === 'mischief') {
         // 物品在逻辑上已经被挪走了,重画一次让它出现在新位置
+        AudioManager.play('cat');
         this.refresh();
       } else if (e.type === 'nudge') {
         // 走到这里才播动画:被节流拦下的 nudge() 不会有事件,猫也就不会抽筋
@@ -1017,24 +1035,31 @@ export class GameView extends Component {
 
     if (this.screen === 'select') {
       this.drawLevelSelect(root);
-      return;
+    } else {
+      const state = this.state;
+      if (!state) return;
+      const level = state.level;
+
+      this.drawBackground(root);
+      this.drawHeader(root, level, state);
+      this.drawBins(root, state);
+      this.drawBoard(root, state);
+      this.drawSlots(root, state);
+      if (this.hint) this.drawHint(root);
+      // 随时能回选关页。放在右上角,避开居中的标题和左侧的「最好 ★★☆」
+      this.makeMiniButton(root, '选关', 290, 610, 110, 36, () => this.showLevelSelect());
+      // 设置放左上角,和「选关」对称,不挤标题
+      this.makeMiniButton(root, '设置', -290, 610, 110, 36, () => {
+        this.showSettings = true;
+        this.refresh();
+      });
+
+      if (state.status === 'won') this.drawResult(root, true, state);
+      else if (state.status === 'lost') this.drawResult(root, false, state);
     }
 
-    const state = this.state;
-    if (!state) return;
-    const level = state.level;
-
-    this.drawBackground(root);
-    this.drawHeader(root, level, state);
-    this.drawBins(root, state);
-    this.drawBoard(root, state);
-    this.drawSlots(root, state);
-    if (this.hint) this.drawHint(root);
-    // 随时能回选关页。放在右上角,避开居中的标题和左侧的「最好 ★★☆」
-    this.makeMiniButton(root, '选关', 290, 610, 110, 36, () => this.showLevelSelect());
-
-    if (state.status === 'won') this.drawResult(root, true, state);
-    else if (state.status === 'lost') this.drawResult(root, false, state);
+    // 设置面板永远画在最上层,压在结算弹窗之上
+    if (this.showSettings) this.drawSettings(root);
   }
 
   /**
@@ -1097,6 +1122,81 @@ export class GameView extends Component {
       const text = next > this.levels.length ? '重新挑战第 ' + this.levels.length + ' 关' : '继续第 ' + next + ' 关';
       this.makeButton(root, text, 0, -530, 340, 76, () => this.startLevel(idx));
     }
+
+    // 选关页也给一个设置入口,不用先进关卡才能关声音
+    this.makeMiniButton(root, '设置', 290, 600, 110, 36, () => {
+      this.showSettings = true;
+      this.refresh();
+    });
+  }
+
+  /**
+   * 设置面板。做得极简:音效开关 / 音乐开关 / 音量,全部存在 SaveManager 里,下次进来还记得。
+   * 现在仓库里没有任何音频文件,所以这里点开是"能调但听不到"—— 面板底部有一行说明,
+   * 免得玩家以为是坏了。文件放进 assets/resources/audio/ 后自动生效。
+   */
+  private drawSettings(root: Node) {
+    const maskW = DESIGN_W + 400;
+    const maskH = DESIGN_H + 800;
+    const mask = this.makeNode('mask', root, 0, 0, maskW, maskH);
+    const mg = mask.addComponent(Graphics);
+    mg.fillColor = rgb([0, 0, 0], 120);
+    mg.rect(-maskW / 2, -maskH / 2, maskW, maskH);
+    mg.fill();
+    // 点面板外的空白处 = 关掉,这是手机上最常见的习惯
+    mask.on(Node.EventType.TOUCH_END, () => {
+      this.showSettings = false;
+      this.refresh();
+    });
+
+    const card = this.makeNode('settings', root, 0, 20, 560, 520);
+    const cg = card.addComponent(Graphics);
+    cg.fillColor = rgb(COLOR.cream);
+    cg.roundRect(-280, -260, 560, 520, 28);
+    cg.fill();
+    cg.strokeColor = rgb(COLOR.brown);
+    cg.lineWidth = 4;
+    cg.roundRect(-280, -260, 560, 520, 28);
+    cg.stroke();
+    // 点在卡片上要吞掉,否则会穿到遮罩上把面板关掉
+    card.on(Node.EventType.TOUCH_END, (ev: EventTouch) => {
+      ev.propagationStopped = true;
+    });
+
+    this.makeLabel(card, '设置', 0, 210, 30, COLOR.text);
+
+    this.drawSettingRow(card, '音效', 110, AudioManager.soundOn, () => {
+      AudioManager.setSoundOn(!AudioManager.soundOn);
+      this.refresh();
+    });
+    this.drawSettingRow(card, '音乐', 20, AudioManager.musicOn, () => {
+      AudioManager.setMusicOn(!AudioManager.musicOn);
+      this.refresh();
+    });
+
+    // 音量:10% 一档。没有滑条就没有拖动,少一类触摸问题
+    this.makeLabel(card, '音量', -170, -70, 24, COLOR.brown);
+    this.makeMiniButton(card, '-', 10, -70, 70, 56, () => {
+      AudioManager.setVolume(AudioManager.volume - 0.1);
+      this.refresh();
+    });
+    this.makeLabel(card, Math.round(AudioManager.volume * 100) + '%', 105, -70, 24, COLOR.text);
+    this.makeMiniButton(card, '+', 200, -70, 70, 56, () => {
+      AudioManager.setVolume(AudioManager.volume + 0.1);
+      this.refresh();
+    });
+
+    this.makeLabel(card, '还没有音频文件时,听不到声音是正常的', 0, -140, 16, COLOR.wood);
+    this.makeButton(card, '关闭', 0, -200, 300, 76, () => {
+      this.showSettings = false;
+      this.refresh();
+    });
+  }
+
+  /** 设置面板里的一行:左边名字,右边开/关 */
+  private drawSettingRow(card: Node, name: string, y: number, on: boolean, onClick: () => void) {
+    this.makeLabel(card, name, -170, y, 24, COLOR.brown);
+    this.makeMiniButton(card, on ? '开' : '关', 200, y, 90, 56, onClick);
   }
 
   /**

@@ -33,13 +33,24 @@ export interface SaveData {
   unlockedLevel: number;
   /** 每关成绩,键是关卡 id(数字转成字符串) */
   levels: { [levelId: string]: LevelRecord };
-  /** 音效开关,阶段四接音效时用 */
+  /** 音效开关(点击、收纳、通关这类短音) */
   soundOn: boolean;
+  /** 音乐开关(背景音乐),现在还没有音乐文件,先把开关存好 */
+  musicOn: boolean;
+  /** 音量 0~1,音效和音乐共用 */
+  volume: number;
 }
 
 /** 一份全新的存档 */
 function defaultData(): SaveData {
-  return { version: SAVE_VERSION, unlockedLevel: 1, levels: {}, soundOn: true };
+  return {
+    version: SAVE_VERSION,
+    unlockedLevel: 1,
+    levels: {},
+    soundOn: true,
+    musicOn: true,
+    volume: 0.7,
+  };
 }
 
 /** 最小存储接口,微信和浏览器各实现一份 */
@@ -96,6 +107,11 @@ function sanitize(raw: unknown): SaveData {
   const r = raw as Partial<SaveData> & { levels?: { [k: string]: unknown } };
 
   if (typeof r.soundOn === 'boolean') out.soundOn = r.soundOn;
+  if (typeof r.musicOn === 'boolean') out.musicOn = r.musicOn;
+  if (typeof r.volume === 'number' && isFinite(r.volume)) {
+    // 老存档没有这个字段时保留默认 0.7;有但越界(被改过)就夹回 0~1
+    out.volume = Math.max(0, Math.min(1, r.volume));
+  }
   if (typeof r.unlockedLevel === 'number' && isFinite(r.unlockedLevel)) {
     out.unlockedLevel = Math.max(1, Math.floor(r.unlockedLevel));
   }
@@ -182,6 +198,18 @@ class SaveManagerImpl {
 
   setSoundOn(on: boolean): void {
     this.get().soundOn = !!on;
+    this.flush();
+  }
+
+  setMusicOn(on: boolean): void {
+    this.get().musicOn = !!on;
+    this.flush();
+  }
+
+  /** 音量 0~1。越界的值直接夹住,免得写进存档一个非法值 */
+  setVolume(v: number): void {
+    const n = Number(v);
+    this.get().volume = isFinite(n) ? Math.max(0, Math.min(1, n)) : 0.7;
     this.flush();
   }
 

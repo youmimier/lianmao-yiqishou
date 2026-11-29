@@ -1,5 +1,5 @@
 import { _decorator, Component, Node, Graphics, Label, UITransform, Color, EventTouch, view, ResolutionPolicy, Vec3 } from 'cc';
-import type { LevelData } from '../logic/Types';
+import type { LevelData, ItemSpec } from '../logic/Types';
 import { itemW, itemH, ROOM_WIDTH, ROOM_HEIGHT } from '../logic/Types';
 import { GameState } from '../logic/GameState';
 import type { BinQueue } from '../logic/BinQueue';
@@ -75,6 +75,10 @@ export class GameView extends Component {
   private catAnchor: { x: number; y: number } | null = null;
   /** 正在等广告拉起。true 时失败页显示"正在加载广告",按钮暂时收起,避免重复点击 */
   private adLoading = false;
+  /** 收纳动画专用的图层,和 content 平级,refresh() 清不到它 */
+  private fxLayer: Node | null = null;
+  /** 正在飞的"物品影子"。纯表现,不参与任何规则计算 */
+  private ghosts: { node: Node; from: { x: number; y: number }; to: { x: number; y: number }; t: number; dur: number }[] = [];
 
   start() {
     // 手机竖屏:按宽度适配
@@ -95,6 +99,8 @@ export class GameView extends Component {
       ev.propagationStopped = true;
       this.onTapCat();
     });
+    // 动画层放在猫之后:飞行中的物品影子盖在一切之上,不会被 refresh() 清掉
+    this.fxLayer = this.makeNode('fx', this.node);
     this.showMessage('加载中...');
     loadAllLevels(
       (levels) => {
@@ -109,6 +115,7 @@ export class GameView extends Component {
   private showLevelSelect() {
     this.screen = 'select';
     this.hint = '';
+    this.clearGhosts();
     this.unscheduleAllCallbacks();
     if (this.catNode) this.catNode.active = false;
     this.refresh();
@@ -139,6 +146,7 @@ export class GameView extends Component {
     this.catClock = 0;
     this.catAnchor = null;
     this.adLoading = false;
+    this.clearGhosts();
     this.catPos = { x: CAT_HOME.x, y: CAT_HOME.y };
     if (this.catNode) {
       this.catNode.setPosition(new Vec3(this.catPos.x, this.catPos.y, 0));
@@ -149,6 +157,8 @@ export class GameView extends Component {
 
   /** 每帧:推进猫咪逻辑 → 处理事件 → 更新画面 */
   update(dt: number) {
+    // 收纳动画要一直在跑,哪怕这关没有猫
+    this.updateGhosts(dt);
     // 选关页不推进猫咪,也不画它
     if (this.screen !== 'play') {
       if (this.catNode && this.catNode.active) this.catNode.active = false;
@@ -174,14 +184,22 @@ export class GameView extends Component {
 
   private onTapItem(i: number) {
     if (!this.state) return;
+    const spec = this.state.items[i];
+    // 起点要在改状态之前算:入箱后物品就不在场上,坐标也就没意义了
+    const from = this.itemScreenPos(spec);
+    const size = itemW(spec);
     const r = this.state.tapItem(i);
     // 操作被拒绝时必须给玩家解释,否则就是"点了没反应",玩家会以为游戏坏了
     if (!r.ok && r.reason === 'slot-full') {
-      const name = ITEM_NAME[this.state.items[i].type] || '这件';
+      const name = ITEM_NAME[spec.type] || '这件';
       this.flashHint('「' + name + '」暂时没地方放,暂存槽也满了');
     }
     if (r.status === 'won') this.recordWin();
     this.refresh();
+    if (r.ok && r.target !== undefined) {
+      const to = r.kind === 'bin' ? this.binScreenPos(r.target) : this.slotScreenPos(r.target);
+      this.flyItem(from, to, styleOf(spec.category).color, ITEM_NAME[spec.type] || spec.type, size);
+    }
   }
 
   /** 通关瞬间记一次成绩。放在点击处理里而不是 refresh() 里,免得每次重画都写一次盘 */
@@ -218,12 +236,20 @@ export class GameView extends Component {
 
   private onTapSlot(s: number) {
     if (!this.state) return;
+    const idx = this.state.slots.slots[s];
+    if (idx < 0) return;
+    const spec = this.state.items[idx];
+    const from = this.slotScreenPos(s);
     const r = this.state.tapSlot(s);
     if (!r.ok && r.reason === 'no-bin') {
       this.flashHint('要等对应的箱子出现,才能放进去');
     }
     if (r.status === 'won') this.recordWin();
     this.refresh();
+    if (r.ok && r.target !== undefined) {
+      const to = r.kind === 'bin' ? this.binScreenPos(r.target) : this.slotScreenPos(r.target);
+      this.flyItem(from, to, styleOf(spec.category).color, ITEM_NAME[spec.type] || spec.type, SLOT_SIZE);
+    }
   }
 
   // ===================== 猫咪 =====================
@@ -393,6 +419,72 @@ export class GameView extends Component {
     gf.moveTo(r * 0.45, -r * 0.34);
     gf.lineTo(r * 0.92, -r * 0.46);
     gf.stroke();
+  }
+
+  // ===================== 收纳动画(纯表现,不改任何状态) =====================
+
+  /** 场上物品中心 → 屏幕坐标(和 drawBoard 同一套换算) */
+  private itemScreenPos(spec: ItemSpec): { x: number; y: number } {
+    return { x: spec.x - ROOM_WIDTH / 2, y: BOARD_CENTER_Y + ROOM_HEIGHT / 2 - spec.y };
+  }
+
+  /** 分类箱第 p 个显示位的中心(和 drawBins 同一套算式,改一处必须改两处) */
+  private binScreenPos(p: number): { x: number; y: number } {
+    const q = this.state!.bins;
+    const gap = 20;
+    const totalW = q.visible * BIN_W + (q.visible - 1) * gap;
+    return { x: -totalW / 2 + BIN_W / 2 + p * (BIN_W + gap), y: BIN_Y };
+  }
+
+  /** 暂存槽第 s 格的中心(和 drawSlots 同一套算式) */
+  private slotScreenPos(s: number): { x: number; y: number } {
+    const cap = this.state!.slots.capacity;
+    const gap = 14;
+    const totalW = cap * SLOT_SIZE + (cap - 1) * gap;
+    return { x: -totalW / 2 + SLOT_SIZE / 2 + s * (SLOT_SIZE + gap), y: SLOT_Y };
+  }
+
+  /** 让一个"影子"从起点飞到终点并缩小消失。状态在调用前早就改完了,这里只补视觉 */
+  private flyItem(from: { x: number; y: number }, to: { x: number; y: number }, color: [number, number, number], name: string, size: number) {
+    if (!this.fxLayer) return;
+    const n = this.makeNode('fx', this.fxLayer, from.x, from.y, size, size);
+    const g = n.addComponent(Graphics);
+    g.fillColor = rgb(color, 235);
+    g.roundRect(-size / 2, -size / 2, size, size, 18);
+    g.fill();
+    g.strokeColor = rgb(COLOR.brown);
+    g.lineWidth = 3;
+    g.roundRect(-size / 2, -size / 2, size, size, 18);
+    g.stroke();
+    this.makeLabel(n, name, 0, 0, 24, COLOR.text);
+    this.ghosts.push({ node: n, from, to, t: 0, dur: 0.26 });
+  }
+
+  /** 每帧推进所有影子,飞完销毁 */
+  private updateGhosts(dt: number) {
+    for (let k = this.ghosts.length - 1; k >= 0; k--) {
+      const gh = this.ghosts[k];
+      gh.t += dt;
+      const p = Math.min(1, gh.t / gh.dur);
+      const e = p * p; // 缓入:先慢后快,像被箱子"吸"进去
+      gh.node.setPosition(new Vec3(gh.from.x + (gh.to.x - gh.from.x) * e, gh.from.y + (gh.to.y - gh.from.y) * e, 0));
+      const s = 1 - 0.72 * e;
+      gh.node.setScale(new Vec3(s, s, 1));
+      if (p >= 1) {
+        gh.node.removeFromParent();
+        gh.node.destroy();
+        this.ghosts.splice(k, 1);
+      }
+    }
+  }
+
+  /** 清掉所有还在飞的影子(换关、回选关页时用,免得飞到新画面上) */
+  private clearGhosts() {
+    for (const gh of this.ghosts) {
+      gh.node.removeFromParent();
+      gh.node.destroy();
+    }
+    this.ghosts.length = 0;
   }
 
   // ===================== 绘制 =====================

@@ -22,22 +22,26 @@ import type {
   CatState,
   CatTapResult,
   CatTiming,
+  CatTimingFields,
   MischiefPlan,
 } from './CatTypes';
-import { makeCatTiming } from './CatTypes';
+import { makeCatTiming, timingFromConfig } from './CatTypes';
 import type { SolvableCheck } from './CatSafety';
 import { findMischiefPlan, isSafeFreeMove, isSafeRelocation } from './CatSafety';
 
 export interface CatSystemOptions {
   /** 猫咪看到/改动的游戏状态 */
   host: CatHost;
-  /** 关卡的 cat 字段:enabled / 判定间隔 / 每关次数上限 */
-  config: CatConfig;
+  /** 关卡的 cat 字段:enabled / 判定间隔 / 每关次数上限(以及可选的时长,见 CatTimingFields) */
+  config: CatConfig & CatTimingFields;
   /** 外部随机数,返回 [0,1) */
   rng: () => number;
   /** 可解性预判(生产环境用 Solver:solveState(state).verdict === 'solvable') */
   canStillWin: SolvableCheck;
-  /** 覆盖默认时长(走动/预警/扒拉/逃跑),不传就用 DEFAULT_CAT_TIMING */
+  /**
+   * 覆盖时长(走动/预警/扒拉/逃跑)。不传时自动读关卡 cat 字段里的同名可选参数,
+   * 都没有才用 DEFAULT_CAT_TIMING。传了以这里为准(关卡 JSON 里的同名字段被忽略)。
+   */
   timing?: Partial<CatTiming>;
 }
 
@@ -46,7 +50,7 @@ const MAX_STEPS_PER_UPDATE = 64;
 
 export class CatSystem {
   readonly host: CatHost;
-  readonly config: CatConfig;
+  readonly config: CatConfig & CatTimingFields;
   readonly timing: CatTiming;
   rng: () => number;
   canStillWin: SolvableCheck;
@@ -73,7 +77,8 @@ export class CatSystem {
   constructor(opts: CatSystemOptions) {
     this.host = opts.host;
     this.config = opts.config;
-    this.timing = makeCatTiming(opts.timing);
+    // 优先级:显式传入的 timing > 关卡 JSON 的 cat 字段 > 默认值
+    this.timing = makeCatTiming({ ...timingFromConfig(opts.config), ...opts.timing });
     this.rng = opts.rng;
     this.canStillWin = opts.canStillWin;
     this.state = 'IDLE';

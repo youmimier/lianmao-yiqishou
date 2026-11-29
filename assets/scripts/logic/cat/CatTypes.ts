@@ -62,8 +62,7 @@ export interface CatHost {
 
 /**
  * 猫咪的时间参数(单位:秒)。
- * 判定间隔和每关次数上限来自关卡 JSON 的 cat 字段;
- * 这里的几个时长是表现节奏,先给默认值,以后可以在 cat 配置里再暴露。
+ * 全部都可以在关卡 JSON 的 cat 字段里写(见 CatTimingFields),不写就用默认值。
  */
 export interface CatTiming {
   /** 从待机走到目标物品旁边的时间(属预警的一部分) */
@@ -95,6 +94,57 @@ export const DEFAULT_CAT_TIMING: CatTiming = {
   fallbackAttempts: 1,
   minMoveDistance: 60,
 };
+
+/**
+ * 关卡 JSON 的 cat 字段里可以写的时长(全部可选,不写就用默认值)。
+ * 例如:
+ *   "cat": { "enabled": true, "intervalMin": 20, "intervalMax": 30, "maxMischief": 1,
+ *            "walkSeconds": 0.9, "prepareSeconds": 1.6, "mischiefSeconds": 0.5, "runAwaySeconds": 0.9 }
+ *
+ * 说明:这些字段目前还没写进 `Types.ts` 的 CatConfig(那是窗口 A 的文件,请求已提交),
+ * 所以猫咪这边用"结构化读取 + 非法值忽略"的方式先跑起来 —— 关卡 JSON 里写了就生效,没写就用默认。
+ */
+export interface CatTimingFields {
+  /** 从待机走到目标物品旁边要多久(秒,>=0) */
+  walkSeconds?: number;
+  /** 抬爪预警多久(秒,>=0);玩家只能在这段时间里驱赶 */
+  prepareSeconds?: number;
+  /** 扒拉动作多久(秒,>=0) */
+  mischiefSeconds?: number;
+  /** 逃跑动作多久(秒,>=0) */
+  runAwaySeconds?: number;
+  /** 找"不动遮挡"的落点最多试几次(整数,>=1) */
+  planAttempts?: number;
+  /** 兜底(改变遮挡)的落点最多试几次(整数,>=0);每试一次都要跑求解器,别调大 */
+  fallbackAttempts?: number;
+  /** 落点离原位至少多远(px,>=0) */
+  minMoveDistance?: number;
+}
+
+/** 从关卡 cat 配置里挑出合法的时长参数;写错/负数/NaN 一律忽略,用默认值兜住 */
+export function timingFromConfig(config: CatTimingFields | null | undefined): Partial<CatTiming> {
+  const out: Partial<CatTiming> = {};
+  if (!config) return out;
+  const num = (v: unknown, min: number): number | undefined => {
+    const n = typeof v === 'number' ? v : NaN;
+    return Number.isFinite(n) && n >= min ? n : undefined;
+  };
+  const walk = num(config.walkSeconds, 0);
+  if (walk !== undefined) out.walkSeconds = walk;
+  const prepare = num(config.prepareSeconds, 0);
+  if (prepare !== undefined) out.prepareSeconds = prepare;
+  const mischief = num(config.mischiefSeconds, 0);
+  if (mischief !== undefined) out.mischiefSeconds = mischief;
+  const runAway = num(config.runAwaySeconds, 0);
+  if (runAway !== undefined) out.runAwaySeconds = runAway;
+  const plan = num(config.planAttempts, 1);
+  if (plan !== undefined) out.planAttempts = Math.floor(plan);
+  const fallback = num(config.fallbackAttempts, 0);
+  if (fallback !== undefined) out.fallbackAttempts = Math.floor(fallback);
+  const dist = num(config.minMoveDistance, 0);
+  if (dist !== undefined) out.minMoveDistance = dist;
+  return out;
+}
 
 /** 合并外部传入的时间参数与默认值(不修改默认值对象) */
 export function makeCatTiming(over?: Partial<CatTiming>): CatTiming {

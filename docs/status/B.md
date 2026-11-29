@@ -239,6 +239,24 @@ C 已接线(`GameView.ts` 里 `canStillWin: makeSafeSolvableCheck()`)。复测�
 `unknown` 比例那一半按 M 的纠正不再用我这套"任意局面"分布来判(我的 31% 是任意搬家的分布,不是猫实际候选落点的分布;
 猫实际只在候选落点上调用,而当前三关每次都走快路、根本不调求解器)。这个判据由 A 用真实候选分布去测。
 
+## 猫咪时长参数进关卡 JSON(2025-11-27,按用户要求)
+
+以前走动 0.9s / 抬爪 1.6s / 扒拉 0.5s / 逃跑 0.9s 是写死在代码里的,调手感要改代码。
+现在**关卡 `cat` 字段里写了就生效**,不写用默认,写错(负数/字符串/NaN)自动忽略,不会崩:
+
+```json
+"cat": { "enabled": true, "intervalMin": 20, "intervalMax": 30, "maxMischief": 3,
+         "walkSeconds": 0.8, "prepareSeconds": 1.2 }
+```
+
+- 可写:`walkSeconds`、`prepareSeconds`、`mischiefSeconds`、`runAwaySeconds`、`planAttempts`、`fallbackAttempts`、`minMoveDistance`(含义与默认值见 `docs/requests/B-to-A-猫咪时长参数进关卡配置.md`)
+- 优先级:**构造时显式传的 `timing` > 关卡 JSON > 默认值**
+- 界面**不用改**:C 传的就是 `config: state.level.cat`,这些字段会自动被读进去
+- 测试 `tests/cat/timing.test.ts` 6 项:JSON 生效、缺省默认、非法值回落、整数取整、显式优先、真实第 8~10 关仍是默认节奏
+
+**还差 A 补类型**:`Types.ts` 的 `CatConfig` 目前没有这些字段(我是在 `logic/cat/` 里结构化读取绕过去的),
+写错时编辑器不会提示、`LevelValidator` 也不会校验。请求已写在上面那个文件里,等 A 补。
+
 ## 待确认的设计问题(需要你拍板)
 
 1. ~~驱赶可以 100% 躲掉捣乱~~ **已按你的决定改为"驱赶也消耗一次机会"**(2025-11-27)。

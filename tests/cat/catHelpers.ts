@@ -7,7 +7,7 @@
 import { GameState } from '../../assets/scripts/logic/GameState';
 import { solveState } from '../../assets/scripts/logic/Solver';
 import { CatSystem } from '../../assets/scripts/logic/cat/CatSystem';
-import type { CatTiming, CatHost } from '../../assets/scripts/logic/cat/CatTypes';
+import type { CatTiming, CatTimingFields, CatHost } from '../../assets/scripts/logic/cat/CatTypes';
 import type { SolvableCheck } from '../../assets/scripts/logic/cat/CatSafety';
 import type { CatConfig, ItemSpec, LevelData } from '../../assets/scripts/logic/Types';
 import { makeItem, makeLevel, makeRng } from '../helpers';
@@ -36,18 +36,8 @@ export interface CatRigOptions {
 
 /** 组装一套"游戏 + 猫"用于测试。GameState 直接当 CatHost 用,不套适配层 */
 export function makeCatRig(level: LevelData, opts: CatRigOptions = {}): CatRig {
-  const config: CatConfig = {
-    enabled: level.cat.enabled,
-    intervalMin: level.cat.intervalMin,
-    intervalMax: level.cat.intervalMax,
-    maxMischief: level.cat.maxMischief,
-  };
-  if (opts.cat) {
-    if (opts.cat.enabled !== undefined) config.enabled = opts.cat.enabled;
-    if (opts.cat.intervalMin !== undefined) config.intervalMin = opts.cat.intervalMin;
-    if (opts.cat.intervalMax !== undefined) config.intervalMax = opts.cat.intervalMax;
-    if (opts.cat.maxMischief !== undefined) config.maxMischief = opts.cat.maxMischief;
-  }
+  // 整份 cat 配置照搬(含关卡 JSON 里可选的时长字段),再叠加测试传入的覆盖值
+  const config = Object.assign({}, level.cat, opts.cat || {}) as CatConfig & CatTimingFields;
   const game = new GameState(level);
   const cat = new CatSystem({
     host: game,

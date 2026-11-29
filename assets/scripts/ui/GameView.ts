@@ -16,19 +16,45 @@ const { ccclass, property } = _decorator;
 const DESIGN_W = 720;
 const DESIGN_H = 1280;
 const BIN_Y = 455; // 分类箱一行的中心高度
-const BOARD_CENTER_Y = 0; // 房间区域中心高度
+// ===== 房间区域在屏幕上的位置 =====
+// 背景图里那块地毯只有约 530 宽,而房间坐标是 640x640。
+// 所以房间区不再横向铺满屏幕,而是按 ROOM_SCALE 缩小后摆在地毯上。
+// 【换算只写在这个文件顶部的 roomToDesign / designToRoom 两处,别处一律调用它们】
+const ROOM_SCALE = 0.828; // 530 / 640
+const ROOM_LEFT = -250; // 房间左上角在设计坐标里的 x(对应屏幕 x = 110)
+const ROOM_TOP = 240; // 房间左上角在设计坐标里的 y(对应屏幕 y = 400)
+
+/** 房间坐标(左上原点、y 向下)→ 设计坐标(屏幕中心原点、y 向上) */
+function roomToDesign(x: number, y: number): { x: number; y: number } {
+  return { x: ROOM_LEFT + x * ROOM_SCALE, y: ROOM_TOP - y * ROOM_SCALE };
+}
+
+/**
+ * roomToDesign 的逆运算(设计坐标 → 房间坐标)。
+ * 物品的触摸命中由 Cocos 按节点包围盒自动处理,不需要手写反算;
+ * 这个函数留给以后要做拖动、落点判断之类需要反查房间坐标的功能,请配合 roomToDesign 一起用。
+ */
+function designToRoom(sx: number, sy: number): { x: number; y: number } {
+  return { x: (sx - ROOM_LEFT) / ROOM_SCALE, y: (ROOM_TOP - sy) / ROOM_SCALE };
+}
+
+/** 房间区在设计坐标里的四条边 */
+const ROOM_MIN_X = ROOM_LEFT;
+const ROOM_MAX_X = ROOM_LEFT + ROOM_WIDTH * ROOM_SCALE;
+const ROOM_MIN_Y = ROOM_TOP - ROOM_HEIGHT * ROOM_SCALE;
+const ROOM_MAX_Y = ROOM_TOP;
 const SLOT_Y = -470; // 暂存槽一行的中心高度
 const BIN_W = 200;
 const BIN_H = 130;
 const SLOT_SIZE = 110;
 
 // ===== 猫咪(纯表现,规则全在 logic/cat/ 里)=====
-const CAT_RADIUS = 38; // 画的半径
+const CAT_RADIUS = 32; // 手绘兜底时的半径(已按 ROOM_SCALE 缩小)
 const CAT_HIT = 150; // 点击热区(比画的大一圈,手指好点)
-const CAT_DRAW_SIZE = 118; // 奶牛贴图的显示边长(素材是 256x256,缩小到物品大小附近)
+const CAT_DRAW_SIZE = Math.round(118 * ROOM_SCALE); // 奶牛贴图显示边长,随房间缩放一起缩
 const PANEL_ALPHA = 210; // 顶部箱子区/底部暂存槽区半透明底板的透明度(0~255)
 /** 待机时猫待的位置(房间右下角附近,屏幕坐标) */
-const CAT_HOME = { x: ROOM_WIDTH / 2 - 60, y: BOARD_CENTER_Y - ROOM_HEIGHT / 2 + 60 };
+const CAT_HOME = roomToDesign(ROOM_WIDTH - 90, ROOM_HEIGHT - 90);
 
 function rgb(c: [number, number, number], a = 255): Color {
   return new Color(c[0], c[1], c[2], a);
@@ -247,7 +273,7 @@ export class GameView extends Component {
     const spec = this.state.items[i];
     // 起点要在改状态之前算:入箱后物品就不在场上,坐标也就没意义了
     const from = this.itemScreenPos(spec);
-    const size = itemW(spec);
+    const size = itemW(spec) * ROOM_SCALE;
     const r = this.state.tapItem(i);
     // 操作被拒绝时必须给玩家解释,否则就是"点了没反应",玩家会以为游戏坏了
     if (!r.ok && r.reason === 'slot-full') {
@@ -396,10 +422,11 @@ export class GameView extends Component {
     const cat = this.cat;
     const state = this.state;
     if (!cat || !state) return CAT_HOME;
-    const loX = -DESIGN_W / 2 + CAT_RADIUS;
-    const hiX = DESIGN_W / 2 - CAT_RADIUS;
-    const loY = BOARD_CENTER_Y - ROOM_HEIGHT / 2 + CAT_RADIUS;
-    const hiY = BOARD_CENTER_Y + ROOM_HEIGHT / 2 - CAT_RADIUS;
+    // 猫只能在地毯范围内活动,不能跑到沙发和地板上
+    const loX = ROOM_MIN_X + CAT_RADIUS;
+    const hiX = ROOM_MAX_X - CAT_RADIUS;
+    const loY = ROOM_MIN_Y + CAT_RADIUS;
+    const hiY = ROOM_MAX_Y - CAT_RADIUS;
     if (cat.state === 'RUN_AWAY') {
       const dir = this.catPos.x < 0 ? -1 : 1;
       return { x: dir * (DESIGN_W / 2 + 240), y: this.catPos.y };
@@ -407,10 +434,11 @@ export class GameView extends Component {
     const i = cat.targetItem;
     if (i >= 0) {
       const spec = state.items[i];
-      const sx = spec.x - ROOM_WIDTH / 2;
-      const sy = BOARD_CENTER_Y + ROOM_HEIGHT / 2 - spec.y;
+      const p = roomToDesign(spec.x, spec.y);
+      const sx = p.x;
+      const sy = p.y;
       // 站在物品左下方,别把物品整个挡住
-      const off = itemW(spec) / 2 + CAT_RADIUS - 10;
+      const off = (itemW(spec) * ROOM_SCALE) / 2 + CAT_RADIUS - 10;
       // 记住这个点:扒拉动作一开始,cat.targetItem 就会变回 -1,
       // 那时猫应该还站在原处做动作,而不是立刻掉头往家走
       this.catAnchor = { x: clamp(sx - off, loX, hiX), y: clamp(sy - off, loY, hiY) };
@@ -535,7 +563,7 @@ export class GameView extends Component {
 
   /** 场上物品中心 → 屏幕坐标(和 drawBoard 同一套换算) */
   private itemScreenPos(spec: ItemSpec): { x: number; y: number } {
-    return { x: spec.x - ROOM_WIDTH / 2, y: BOARD_CENTER_Y + ROOM_HEIGHT / 2 - spec.y };
+    return roomToDesign(spec.x, spec.y);
   }
 
   /** 分类箱第 p 个显示位的中心(和 drawBins 同一套算式,改一处必须改两处) */
@@ -708,12 +736,14 @@ export class GameView extends Component {
       g.rect(-DESIGN_W / 2 - 200, -DESIGN_H / 2 - 400, DESIGN_W + 400, DESIGN_H + 800);
       g.fill();
       // 没有背景图时保留原来的米色地面,物品才有"房间"的边界
+      const rw = ROOM_WIDTH * ROOM_SCALE;
+      const rh = ROOM_HEIGHT * ROOM_SCALE;
       g.fillColor = rgb(COLOR.beige);
-      g.roundRect(-ROOM_WIDTH / 2 - 10, BOARD_CENTER_Y - ROOM_HEIGHT / 2 - 10, ROOM_WIDTH + 20, ROOM_HEIGHT + 20, 24);
+      g.roundRect(ROOM_MIN_X - 10, ROOM_MIN_Y - 10, rw + 20, rh + 20, 24);
       g.fill();
       g.strokeColor = rgb(COLOR.wood);
       g.lineWidth = 6;
-      g.roundRect(-ROOM_WIDTH / 2 - 10, BOARD_CENTER_Y - ROOM_HEIGHT / 2 - 10, ROOM_WIDTH + 20, ROOM_HEIGHT + 20, 24);
+      g.roundRect(ROOM_MIN_X - 10, ROOM_MIN_Y - 10, rw + 20, rh + 20, 24);
       g.stroke();
     }
     this.drawPanels(root);
@@ -853,11 +883,12 @@ export class GameView extends Component {
 
     for (const i of order) {
       const spec = state.items[i];
-      const w = itemW(spec);
-      const h = itemH(spec);
-      // 房间坐标(左上角为原点、y 向下) → 屏幕坐标(中心为原点、y 向上)
-      const sx = spec.x - ROOM_WIDTH / 2;
-      const sy = BOARD_CENTER_Y + ROOM_HEIGHT / 2 - spec.y;
+      // 物品尺寸也要跟着房间一起缩放,否则会互相压到一起、看着像溢出地毯
+      const w = itemW(spec) * ROOM_SCALE;
+      const h = itemH(spec) * ROOM_SCALE;
+      const p = roomToDesign(spec.x, spec.y);
+      const sx = p.x;
+      const sy = p.y;
       const n = this.makeNode('item' + i, root, sx, sy, w, h);
       this.drawItemBody(n, spec.category, spec.type, w, h, state.isBlocked(i), spec.key === true);
       if (!state.isBlocked(i)) {

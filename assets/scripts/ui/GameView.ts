@@ -1196,16 +1196,74 @@ export class GameView extends Component {
   }
 
   /**
+   * 选关页的底:铺真背景图,再盖一层奶油色半透明罩。
+   * 这样选关页和关卡里是同一个"家",而不是一块死板的纯色。
+   * 罩子必须单独一个节点:图片和 Graphics 挂在同一个节点上会互相盖住(踩过的坑)。
+   */
+  private drawSelectBackdrop(root: Node) {
+    const n = this.makeNode('selectBg', root, 0, 0, DESIGN_W, DESIGN_H);
+    if (this.bgFrame) {
+      const sp = n.addComponent(Sprite);
+      sp.sizeMode = Sprite.SizeMode.CUSTOM;
+      sp.spriteFrame = this.bgFrame;
+      const t = n.getComponent(UITransform);
+      if (t) t.setContentSize(DESIGN_W, DESIGN_H);
+    } else {
+      const g = n.addComponent(Graphics);
+      g.fillColor = rgb(COLOR.cream);
+      g.rect(-DESIGN_W / 2 - 200, -DESIGN_H / 2 - 400, DESIGN_W + 400, DESIGN_H + 800);
+      g.fill();
+    }
+    // alpha 210:太透会跟家具花纹打架、卡片读不清;太实又跟纯色底没区别
+    const veil = this.makeNode('veil', root, 0, 0, DESIGN_W, DESIGN_H);
+    const gv = veil.addComponent(Graphics);
+    gv.fillColor = rgb(COLOR.cream, 210);
+    gv.rect(-DESIGN_W / 2 - 200, -DESIGN_H / 2 - 400, DESIGN_W + 400, DESIGN_H + 800);
+    gv.fill();
+  }
+
+  /** 往当前路径上加一颗五角星(不 fill/stroke,由调用方统一决定) */
+  private starPoints(g: Graphics, cx: number, cy: number, r: number) {
+    g.moveTo(cx, cy + r);
+    for (let i = 1; i <= 10; i++) {
+      const a = Math.PI / 2 + (i * Math.PI) / 5;
+      const rr = i % 2 === 0 ? r : r * 0.45;
+      g.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
+    }
+    g.close();
+  }
+
+  /**
+   * 一排 total 颗星,前 got 颗实心,其余空心。以 (cx, cy) 为中心水平排开。
+   *
+   * 为什么不用 "★☆" 字符:微信小游戏的默认字体不一定带这两个字形,
+   * 缺字时星级会变成方块或空白,玩家就看不出自己拿了几星。用 Graphics 画永远不依赖字体。
+   *
+   * 顺序有讲究:先把实心星的路径攒完 fill 一次,再攒空心的路径 stroke 一次。
+   * 反过来的话,后一次 fill 会把空心的那颗也涂实。
+   */
+  private drawStarRow(parent: Node, cx: number, cy: number, r: number, got: number, total: number): Node {
+    const gap = r * 2.5;
+    const startX = cx - (gap * (total - 1)) / 2;
+    const n = this.makeNode('stars', parent, 0, cy, gap * total + r * 2, r * 2.6);
+    const g = n.addComponent(Graphics);
+    g.fillColor = rgb([247, 206, 92]);
+    g.strokeColor = rgb(COLOR.brown);
+    g.lineWidth = 3;
+    for (let i = 0; i < got && i < total; i++) this.starPoints(g, startX + i * gap, 0, r);
+    if (got > 0) g.fill();
+    for (let i = Math.max(0, got); i < total; i++) this.starPoints(g, startX + i * gap, 0, r);
+    g.stroke();
+    return n;
+  }
+
+  /**
    * 选关页。每关一张卡片,显示关卡名和历史最好星级。
    * 原型阶段所有关卡都可点(方便测试任意一关),以后要做进度解锁时,
    * 用 SaveManager.get().unlockedLevel 判断即可。
    */
   private drawLevelSelect(root: Node) {
-    const n = this.makeNode('selectBg', root);
-    const g = n.addComponent(Graphics);
-    g.fillColor = rgb(COLOR.cream);
-    g.rect(-DESIGN_W / 2 - 200, -DESIGN_H / 2 - 400, DESIGN_W + 400, DESIGN_H + 800);
-    g.fill();
+    this.drawSelectBackdrop(root);
 
     this.makeLabel(root, '连猫一起收', 0, 576, 46, COLOR.text);
     this.makeLabel(root, '选一个关卡开始', 0, 520, 24, COLOR.brown);
@@ -1237,12 +1295,28 @@ export class GameView extends Component {
       cg.roundRect(-CARD_W / 2, -CARD_H / 2, CARD_W, CARD_H, 20);
       cg.stroke();
 
-      this.makeLabel(card, '第 ' + lv.id + ' 关', 0, 44, 26, COLOR.text);
-      this.makeLabel(card, lv.name, 0, 4, 16, COLOR.brown);
+      // 左边圆形关卡号徽章:深木色圆底 + 奶油色数字。有了它"第几关"一眼能扫,
+      // 右边就只放关卡名,主次分明(原来两行字挤在中间,分不出哪个是重点)
+      const badge = this.makeNode('badge', card, -110, 8, 68, 68);
+      const bg = badge.addComponent(Graphics);
+      bg.fillColor = rgb(COLOR.brown);
+      bg.circle(0, 0, 34);
+      bg.fill();
+      bg.strokeColor = rgb(COLOR.cream, 200);
+      bg.lineWidth = 3;
+      bg.circle(0, 0, 29);
+      bg.stroke();
+      this.makeLabel(badge, String(lv.id), 0, 0, 28, COLOR.cream);
+
+      this.makeLabel(card, lv.name, 30, 26, 22, COLOR.text);
 
       const stars = SaveManager.getBestStars(lv.id);
-      const starsText = stars > 0 ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : '还没通关';
-      this.makeLabel(card, starsText, 0, -40, 18, stars > 0 ? COLOR.brown : COLOR.wood);
+      if (stars > 0) {
+        // 星级用 Graphics 画,不再用 ★/☆ 字符:微信小游戏默认字体可能缺这两个字形
+        this.drawStarRow(card, 30, -30, 15, stars, 3);
+      } else {
+        this.makeLabel(card, '还没通关', 30, -30, 16, COLOR.wood);
+      }
 
       card.on(Node.EventType.TOUCH_END, () => this.startLevel(i));
     }
@@ -1390,7 +1464,9 @@ export class GameView extends Component {
     // 历史最好成绩(存在本地存档里)。刷新纪录时数字会变,玩家能看出自己进步了
     const best = SaveManager.getBestStars(level.id);
     if (best > 0) {
-      this.makeLabel(root, '最好 ' + '★'.repeat(best) + '☆'.repeat(3 - best), 255, 550, 20, COLOR.wood);
+      // 这里以前是「最好 ★★☆」的纯文字,同样有缺字形风险,改成 文字 + 画出来的三颗小星
+      this.makeLabel(root, '最好', 212, 550, 20, COLOR.wood);
+      this.drawStarRow(root, 262, 551, 8, best, 3);
     }
   }
 
@@ -1648,7 +1724,8 @@ export class GameView extends Component {
     if (won) {
       const stars = state.stars();
       this.makeLabel(panel, '整理完成!', 0, 150, 52, COLOR.text);
-      this.makeLabel(panel, '★'.repeat(stars) + '☆'.repeat(3 - stars), 0, 70, 64, COLOR.brown);
+      // 星级同样用画的,不用 ★/☆ 字符(微信默认字体可能缺字形)
+      this.drawStarRow(panel, 0, 70, 26, stars, 3);
       this.makeLabel(panel, '操作 ' + state.moveCount + ' 次,暂存槽最多用到 ' + state.peakSlots + ' 格', 0, 0, 24, COLOR.brown);
       const hasNext = this.levelIndex + 1 < this.levels.length;
       if (hasNext) {

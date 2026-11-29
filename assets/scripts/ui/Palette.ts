@@ -26,6 +26,21 @@ export const ITEM_NAME: { [type: string]: string } = {
   plate: '盘子',
   spoon: '勺子',
   bowl: '碗',
+  // 书本箱
+  novel: '小说',
+  comic: '漫画',
+  album: '相册',
+  magazine: '杂志',
+  // 工具箱
+  hammer: '锤子',
+  screwdriver: '螺丝刀',
+  wrench: '扳手',
+  tape: '胶带',
+  // 衣物箱
+  tshirt: 'T恤',
+  sock: '袜子',
+  scarf: '围巾',
+  cap: '帽子',
 };
 
 export const COLOR = {

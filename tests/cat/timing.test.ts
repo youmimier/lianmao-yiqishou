@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { GameState } from '../../assets/scripts/logic/GameState';
 import { CatSystem } from '../../assets/scripts/logic/cat/CatSystem';
 import { DEFAULT_CAT_TIMING, makeCatTiming, timingFromConfig } from '../../assets/scripts/logic/cat/CatTypes';
-import type { CatTimingFields } from '../../assets/scripts/logic/cat/CatTypes';
+import type { CatTiming, CatTimingFields } from '../../assets/scripts/logic/cat/CatTypes';
 import type { CatConfig, LevelData } from '../../assets/scripts/logic/Types';
 import { makeRng } from '../helpers';
 import { makeCatRig, simpleLevel, solverCheck } from './catHelpers';
@@ -96,11 +96,27 @@ test('构造时显式传的 timing 优先于关卡 JSON', () => {
   assert.equal(cat.timing.walkSeconds, 0.3, '没被覆盖的仍然读关卡 JSON');
 });
 
-test('真实关卡 JSON(第 8~10 关没写时长)仍然是默认节奏', () => {
+test('真实关卡 JSON 的时长字段都能被读进去(没写的用默认值)', () => {
+  // 注意:断言的是"等于 JSON 里写的值",不是"等于默认值" —— 这样关卡 JSON 里加/去掉
+  // walkSeconds 之类的字段时,这条测试在改之前和改之后都成立(A 改 JSON 不会被卡住)。
+  // 它真正盯的是:字段名写错 / 读了却没用上 这类"静默失效"。
   for (const file of ['level_08.json', 'level_09.json', 'level_10.json']) {
     const raw = JSON.parse(readFileSync(join(LEVEL_DIR, file), 'utf8')) as LevelData;
+    const fields = raw.cat as CatConfig & CatTimingFields;
     const game = new GameState(raw);
     const cat = new CatSystem({ host: game, config: raw.cat, rng: makeRng(1), canStillWin: solverCheck });
-    assert.deepEqual(cat.timing, DEFAULT_CAT_TIMING, file + ' 应该用默认节奏');
+
+    const expectNum = (key: keyof CatTiming): number => {
+      const v = fields[key];
+      if (v === undefined) return DEFAULT_CAT_TIMING[key];
+      return key === 'planAttempts' || key === 'fallbackAttempts' ? Math.floor(v) : v;
+    };
+    assert.equal(cat.timing.walkSeconds, expectNum('walkSeconds'), file + ' walkSeconds');
+    assert.equal(cat.timing.prepareSeconds, expectNum('prepareSeconds'), file + ' prepareSeconds');
+    assert.equal(cat.timing.mischiefSeconds, expectNum('mischiefSeconds'), file + ' mischiefSeconds');
+    assert.equal(cat.timing.runAwaySeconds, expectNum('runAwaySeconds'), file + ' runAwaySeconds');
+    assert.equal(cat.timing.planAttempts, expectNum('planAttempts'), file + ' planAttempts');
+    assert.equal(cat.timing.fallbackAttempts, expectNum('fallbackAttempts'), file + ' fallbackAttempts');
+    assert.equal(cat.timing.minMoveDistance, expectNum('minMoveDistance'), file + ' minMoveDistance');
   }
 });

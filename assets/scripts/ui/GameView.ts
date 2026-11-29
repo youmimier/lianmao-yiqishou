@@ -33,6 +33,11 @@ const ROOM_TOP = 240; // 房间左上角在设计坐标里的 y(对应屏幕 y =
 
 /** 猫咪整套动作的图片文件名(对应 assets/resources/images/cat/*.png) */
 const CAT_POSES = ['idle', 'walk', 'mischief', 'runaway', 'face'];
+/**
+ * 四只猫的品种。素材文件名 = 品种_动作.png(英式 grey,和 B 的 catIds 一致)。
+ * 关卡里 cat.catIds 写别的名字时,那只会退回老的单猫图或手绘 —— 不会崩。
+ */
+const CAT_IDS = ['cow', 'tux', 'grey', 'silver'];
 
 /** 房间坐标(左上原点、y 向下)→ 设计坐标(屏幕中心原点、y 向上) */
 function roomToDesign(x: number, y: number): { x: number; y: number } {
@@ -64,8 +69,41 @@ const CAT_HIT = 110; // 点击热区:比 72px 的猫大一圈好点中,又不会
 // 奶牛贴图显示边长。原来是 118*ROOM_SCALE≈98,比放大后的物品还大,用户反馈"猫太大",收到 72
 const CAT_DRAW_SIZE = 72;
 const PANEL_ALPHA = 210; // 顶部箱子区/底部暂存槽区半透明底板的透明度(0~255)
-/** 待机时猫待的位置(房间右下角附近,屏幕坐标) */
-const CAT_HOME = roomToDesign(ROOM_WIDTH - 90, ROOM_HEIGHT - 90);
+/** 待机时猫待的位置改了打法:不再是固定一个点,而是按 catCount 沿地毯下沿排开 */
+/**
+ * 第 i 只猫(一共 n 只)待机的位置(屏幕坐标)。
+ * 沿地毯下沿均匀排开,四只时正好一只一个点位,不会叠在一起。
+ */
+function catHomeAt(i: number, n: number): { x: number; y: number } {
+  const k = Math.max(1, n);
+  const w = ROOM_MAX_X - ROOM_MIN_X;
+  const x = ROOM_MIN_X + (w * (i + 0.5)) / k;
+  return {
+    x: clamp(x, ROOM_MIN_X + CAT_RADIUS, ROOM_MAX_X - CAT_RADIUS),
+    y: ROOM_MIN_Y + CAT_RADIUS + 8,
+  };
+}
+
+/** 一只猫的画面数据。位置每帧由 drawCat 算,这里只存节点引用和各段动画的起点 */
+interface CatView {
+  /** 猫的品种,和素材前缀一致:cow / tux / grey / silver */
+  id: string;
+  node: Node;
+  /** 预警圈 */
+  alert: Node;
+  /** 身体:nudge 的旋转/缩放加在这一层,不影响预警圈 */
+  body: Node;
+  /** 手绘兜底的五官 */
+  face: Node;
+  /** 贴图节点 */
+  sprite: Node;
+  pos: { x: number; y: number };
+  home: { x: number; y: number };
+  /** 本段动作的起点(WALK / RUN_AWAY 用) */
+  from: { x: number; y: number };
+  /** 待机浮动的相位差,四只错开才不会像复制粘贴 */
+  bob: number;
+}
 
 // ===== 手感特效(全部代码画,不依赖任何美术资源)=====
 /** 点一下物品放大到的倍数。1.08 是"看得出来又不会吓一跳"的量 */
@@ -126,21 +164,14 @@ export class GameView extends Component {
   private hint = '';
   /** 猫咪逻辑(关卡没开猫时也不会行动,isGone 为真) */
   private cat: CatSystem | null = null;
-  /** 猫的画面节点:常驻,不随 refresh() 重建,保证动画连续、点击不断 */
-  private catNode: Node | null = null;
-  /** 猫的三层画布:警报圈 / 身体 / 五官。分层是为了各用一种颜色,互不串色 */
-  private catAlertNode: Node | null = null;
-  private catBodyNode: Node | null = null;
-  private catFaceNode: Node | null = null;
-  /** 奶牛贴图节点;有图时用它,没有才退回手绘 */
-  private catSpriteNode: Node | null = null;
+  /**
+   * 猫的画面:每只猫一套常驻节点,不随 refresh() 重建(动画连续、点击不断)。
+   * 逻辑层只有**一个** CatSystem 管四只猫(cat.cats / cat.activeCat),
+   * 这里按关卡配置的 catCount 建对应数量的画面。
+   */
+  private catViews: CatView[] = [];
   /** 上一帧的猫咪状态,用来捕捉状态切换的瞬间(比如 WALK 的起点) */
   private lastCatState = 'IDLE';
-  /** 本次 WALK 的起点,配合 cat.progress 做插值 */
-  private walkFrom = { x: CAT_HOME.x, y: CAT_HOME.y };
-  private runFrom = { x: CAT_HOME.x, y: CAT_HOME.y };
-  /** 猫当前画面位置(屏幕坐标) */
-  private catPos = { x: CAT_HOME.x, y: CAT_HOME.y };
   /** 猫的表现计时(只用于抖动/眨眼这类小动画) */
   private catClock = 0;
   /**
@@ -154,6 +185,10 @@ export class GameView extends Component {
   private nudgeDir = 1;
   /** 上一次瞄准的物品旁边的屏幕坐标;扒拉动画期间猫要停在这里,不能立刻往家走 */
   private catAnchor: { x: number; y: number } | null = null;
+  /** 打架的表现阶段(逻辑层的 cat.catfightPhase 才是真相,这里只为做过渡动画) */
+  private fightPhase: 'none' | 'warn' | 'fight' = 'none';
+  /** 打架阶段已经过了多久,用来做猫聚拢的过渡 */
+  private fightT = 0;
   /** 正在等广告拉起。true 时失败页显示"正在加载广告",按钮暂时收起,避免重复点击 */
   private adLoading = false;
   /** 设置面板有没有开。开关状态由 refresh() 重画即可,不需要单独一层节点 */
@@ -214,26 +249,8 @@ export class GameView extends Component {
     // 手机竖屏:按宽度适配
     view.setDesignResolutionSize(DESIGN_W, DESIGN_H, ResolutionPolicy.FIXED_WIDTH);
     this.content = this.makeNode('content', this.node);
-    // 猫的节点放在 content 之后:画在物品上面,点击也先命中它
-    this.catNode = this.makeNode('cat', this.node, this.catPos.x, this.catPos.y, CAT_HIT, CAT_HIT);
-    this.catAlertNode = this.makeNode('alert', this.catNode);
-    this.catBodyNode = this.makeNode('body', this.catNode);
-    this.catFaceNode = this.makeNode('face', this.catNode);
-    // 各层先各自建好 Graphics,之后每帧只 clear + 重画,不用反复 addComponent
-    this.catAlertNode.addComponent(Graphics);
-    this.catBodyNode.addComponent(Graphics);
-    this.catFaceNode.addComponent(Graphics);
-    // 奶牛贴图层:有图时显示它、隐藏手绘层;没图就反过来
-    this.catSpriteNode = this.makeNode('catSprite', this.catBodyNode, 0, 0, CAT_DRAW_SIZE, CAT_DRAW_SIZE);
-    this.catSpriteNode.addComponent(Sprite);
-    this.catSpriteNode.active = false;
-    this.catNode.active = false;
-    this.catNode.on(Node.EventType.TOUCH_END, (ev: EventTouch) => {
-      // 吞掉这次点击,免得穿透到下面的物品
-      ev.propagationStopped = true;
-      this.onTapCat();
-    });
-    // 动画层放在猫之后:飞行中的物品影子盖在一切之上,不会被 refresh() 清掉
+    // 猫的节点不在这里建:每关按 catCount 现建(catViews),建好后再把 fxLayer 提到最上层
+    // 动画层放在猫之上:飞行中的物品影子、星星要盖在一切之上,不会被 refresh() 清掉
     this.fxLayer = this.makeNode('fx', this.node);
     // 音频:没有音频文件时整条链路都是空转,不会报错、不会卡帧
     AudioManager.attach(this.node);
@@ -312,7 +329,7 @@ export class GameView extends Component {
         console.log(
           '[GameView] 贴图 items=' + Object.keys(this.itemFrames).length + '/' + Object.keys(ITEM_NAME).length +
           ' bins=' + Object.keys(this.binFrames).length + '/' + Object.keys(CATEGORY_STYLE).length +
-          ' cat=' + Object.keys(this.catFrames).length + '/' + CAT_POSES.length +
+          ' cat=' + Object.keys(this.catFrames).length + '/' + (CAT_IDS.length * CAT_POSES.length + CAT_POSES.length) +
           ' bg=' + (this.bgFrame ? 1 : 0) + '/1',
         );
         console.log('[GameView] 明细: ' + this.spriteLog.join(' | '));
@@ -321,7 +338,10 @@ export class GameView extends Component {
     };
     this.loadSpritesByName('images/items', Object.keys(ITEM_NAME), (m) => { this.itemFrames = m; }, finish);
     this.loadSpritesByName('images/bins', Object.keys(CATEGORY_STYLE), (m) => { this.binFrames = m; }, finish);
-    this.loadSpritesByName('images/cat', CAT_POSES, (m) => { this.catFrames = m; }, finish);
+    // 25 个名字:四只猫 × 五个动作(品种_动作),外加老的五个单猫名做兜底
+    const catNames: string[] = CAT_POSES.slice();
+    for (const id of CAT_IDS) for (const pose of CAT_POSES) catNames.push(id + '_' + pose);
+    this.loadSpritesByName('images/cat', catNames, (m) => { this.catFrames = m; }, finish);
     this.loadSpritesByName('images/bg', ['room'], (m) => {
       this.bgFrame = m['room'] || null;
     }, finish);
@@ -338,7 +358,7 @@ export class GameView extends Component {
     this.hint = '';
     this.clearFx();
     this.unscheduleAllCallbacks();
-    if (this.catNode) this.catNode.active = false;
+    for (const v of this.catViews) if (v.node.active) v.node.active = false;
     this.refresh();
   }
 
@@ -370,16 +390,13 @@ export class GameView extends Component {
     this.nudgeDir = 1;
     this.catAnchor = null;
     this.lastCatState = 'IDLE';
-    this.walkFrom = { x: CAT_HOME.x, y: CAT_HOME.y };
-    this.runFrom = { x: CAT_HOME.x, y: CAT_HOME.y };
+    this.fightPhase = 'none';
+    this.fightT = 0;
     this.adLoading = false;
     this.showSettings = false;
     this.clearFx();
-    this.catPos = { x: CAT_HOME.x, y: CAT_HOME.y };
-    if (this.catNode) {
-      this.catNode.setPosition(new Vec3(this.catPos.x, this.catPos.y, 0));
-      this.catNode.active = false; // 先在 update 里根据 isGone 决定显示
-    }
+    // 按本关的 catCount / catIds 重建猫的画面(没开猫就是 0 只)
+    this.buildCatViews();
     this.refresh();
   }
 
@@ -391,7 +408,7 @@ export class GameView extends Component {
     this.updateParticles(dt);
     // 选关页不推进猫咪,也不画它
     if (this.screen !== 'play') {
-      if (this.catNode && this.catNode.active) this.catNode.active = false;
+      for (const v of this.catViews) if (v.node.active) v.node.active = false;
       return;
     }
     if (!this.cat) return;
@@ -499,22 +516,81 @@ export class GameView extends Component {
   // ===================== 猫咪 =====================
 
   /**
-   * 点猫 = 驱赶。
-   * 只有预警阶段(猫走过去 + 抬爪)点它才有用:猫逃跑、本次捣乱取消,但会消耗一次机会。
+   * 按本关配置建猫的画面节点。
+   * 数量取 `cat.catCount`(1~4,默认 4),品种取 `cat.catIds`(默认 cow/tux/grey/silver)。
+   * 全部由逻辑层决定,这里不写死 —— 换配置就换猫,不用改界面代码。
    */
-  private onTapCat() {
+  private buildCatViews() {
+    for (const v of this.catViews) {
+      if (v.node.isValid) {
+        v.node.removeFromParent();
+        v.node.destroy();
+      }
+    }
+    this.catViews = [];
     const cat = this.cat;
     if (!cat) return;
+
+    const ids = cat.cats && cat.cats.length > 0 ? cat.cats : ['cow'];
+    const n = Math.max(1, Math.min(4, ids.length));
+    for (let i = 0; i < n; i++) {
+      const id = ids[i];
+      const home = catHomeAt(i, n);
+      const node = this.makeNode('cat' + i, this.node, home.x, home.y, CAT_HIT, CAT_HIT);
+      // 三层各用一个 Graphics:预警圈 / 身体 / 五官,每帧只 clear 自己那一层
+      const alert = this.makeNode('alert', node);
+      const body = this.makeNode('body', node);
+      const face = this.makeNode('face', body);
+      alert.addComponent(Graphics);
+      body.addComponent(Graphics);
+      face.addComponent(Graphics);
+      // 贴图层:有图时显示它、隐藏手绘层;没图就反过来
+      const sprite = this.makeNode('catSprite', body, 0, 0, CAT_DRAW_SIZE, CAT_DRAW_SIZE);
+      sprite.addComponent(Sprite);
+      sprite.active = false;
+      node.active = false;
+      node.on(Node.EventType.TOUCH_END, this.onCatTouch, this);
+      this.catViews.push({
+        id, node, alert, body, face, sprite,
+        pos: { x: home.x, y: home.y },
+        home,
+        from: { x: home.x, y: home.y },
+        bob: i * 1.7,
+      });
+    }
+    // 猫是新加的子节点,会把星星粒子压到下面 —— 把特效层提回最上层
+    if (this.fxLayer && this.fxLayer.isValid && this.fxLayer.parent) {
+      this.fxLayer.setSiblingIndex(this.node.children.length - 1);
+    }
+  }
+
+  /** 来了就给这次点击,别再往下传给物品;没给出去就不吞(理论上也传不到物品,但别自找麻烦) */
+  private onCatTouch(ev: EventTouch) {
+    if (this.onTapCat()) ev.propagationStopped = true;
+  }
+
+  /**
+   * 点猫 = 驱赶。返回 true 表示这次点击被猫吃掉了。
+   * 只有预警阶段(走过去 + 抬爪)点它才有用:猫逃跑、本次捣乱取消,但会消耗一次机会。
+   * 打架预警期间点任意一只 → 整场取消,不消耗次数(B 的规则)。
+   */
+  private onTapCat(): boolean {
+    const cat = this.cat;
+    if (!cat) return false;
     const r = cat.tap();
     if (r.cancelled) {
       AudioManager.play('cat');
-      this.flashHint('猫被你赶走了,还剩 ' + cat.quotaLeft + ' 次机会');
+      this.flashHint(r.catfight ? '猫被你赶走了,这场架没打成' : '猫被你赶走了,还剩 ' + cat.quotaLeft + ' 次机会');
       this.refresh();
-    } else if (r.reason === 'too-late') {
+      return true;
+    }
+    if (r.reason === 'too-late') {
       AudioManager.play('cat');
       this.flashHint('它已经扒完了,赶不上啦');
       this.refresh();
+      return true;
     }
+    return r.hit;
   }
 
   /** 把猫咪事件翻译成画面动作。逻辑状态已经是唯一真相,这里只负责表现 */
@@ -531,19 +607,38 @@ export class GameView extends Component {
         this.nudgeKind = e.kind;
         this.nudgeT = 0;
         if (e.kind === 'curious') this.nudgeDir = -this.nudgeDir;
+      } else if (e.type === 'CATFIGHT_WARN') {
+        // 四只猫聚拢,这 3 秒里点任意一只都能拦下来
+        this.fightPhase = 'warn';
+        this.fightT = 0;
+        AudioManager.play('cat');
+        this.flashHint('猫要打起来了!点任意一只猫能拦下来');
+      } else if (e.type === 'CATFIGHT_START') {
+        this.fightPhase = 'fight';
+        this.fightT = 0;
+        AudioManager.play('cat');
+        if (e.items.length > 0) this.refresh(); // 物品被挪乱了,重画一次
+      } else if (e.type === 'CATFIGHT_END') {
+        this.fightPhase = 'none';
+        this.fightT = 0;
+        if (e.cancelled) this.flashHint('拦住了,猫散了');
+        else this.flashHint('猫打了一架,东西全乱了');
       }
       // 'cancelled' 里只有玩家自己驱赶(shooed)需要提示,已经在 onTapCat 里给了;
       // unsafe / no-candidate / game-over 玩家无感,不打扰
     }
   }
 
+  /** 打架时四只猫聚拢的点(屏幕坐标):地毯中间偏下,不压住顶部的箱子 */
+  private fightGatherPoint(): { x: number; y: number } {
+    return { x: 0, y: ROOM_MIN_Y + 90 };
+  }
+
   /**
-   * 把 nudge 的进度画到猫身上。**只动旋转和缩放,绝不动位置** ——
+   * 把 nudge 的进度画到某只猫身上。**只动旋转和缩放,绝不动位置** ——
    * 位置归 drawCat 的插值管,两边都写会打架(B 的请求里专门提醒过这一点)。
    */
-  private applyNudgePose() {
-    const body = this.catBodyNode;
-    if (!body) return;
+  private applyNudgePose(body: Node) {
     if (!this.nudgeKind) {
       body.angle = 0;
       body.setScale(new Vec3(1, 1, 1));
@@ -565,22 +660,21 @@ export class GameView extends Component {
     }
   }
 
-  /** 每帧根据猫咪状态移动并重画猫本身(不碰物品节点,避免整屏重建) */
+  /** 每帧根据猫咪状态移动并重画所有猫(不碰物品节点,避免整屏重建) */
   private drawCat(dt: number) {
     const cat = this.cat;
-    const node = this.catNode;
     const state = this.state;
-    if (!cat || !node) return;
+    if (!cat || !state || this.catViews.length === 0) return;
+
     // 关卡没开猫、机会用完、或者结算弹窗出来时不画猫
-    const visible = !cat.isGone && state !== null && state.status === 'playing';
+    const visible = !cat.isGone && state.status === 'playing';
     if (!visible) {
-      if (node.active) node.active = false;
+      for (const v of this.catViews) if (v.node.active) v.node.active = false;
       // 猫下场时不保留任何半截姿势,免得下次出现时还歪着头
       this.nudgeKind = '';
       this.nudgeT = 0;
       return;
     }
-    if (!node.active) node.active = true;
 
     // nudge 的计时:播完就停,别让角度/缩放留在最后那一帧
     if (this.nudgeKind) {
@@ -593,53 +687,88 @@ export class GameView extends Component {
     }
 
     this.catClock += dt;
-    const target = this.catTarget();
+    if (this.fightPhase !== 'none') this.fightT += dt;
 
+    const activeIdx = clamp(Math.floor(cat.activeCat), 0, this.catViews.length - 1);
     // 状态刚切换的那一帧记下起点,之后用 cat.progress 在起点与终点之间插值
     if (cat.state !== this.lastCatState) {
-      if (cat.state === 'WALK') this.walkFrom = { x: this.catPos.x, y: this.catPos.y };
-      if (cat.state === 'RUN_AWAY') this.runFrom = { x: this.catPos.x, y: this.catPos.y };
+      const v = this.catViews[activeIdx];
+      if (v && (cat.state === 'WALK' || cat.state === 'RUN_AWAY')) {
+        v.from = { x: v.pos.x, y: v.pos.y };
+      }
+      if (cat.state === 'IDLE') this.catAnchor = null;
       this.lastCatState = cat.state;
     }
 
-    if (cat.state === 'WALK') {
-      // 走多久完全由逻辑层的 timing.walkSeconds 决定,界面不再自己算 px/秒,
-      // 否则会出现"0.2 秒滑完、剩下 0.7 秒干站着"的观感问题
-      const p = cat.progress;
-      this.catPos.x = this.walkFrom.x + (target.x - this.walkFrom.x) * p;
-      this.catPos.y = this.walkFrom.y + (target.y - this.walkFrom.y) * p;
-    } else if (cat.state === 'RUN_AWAY') {
-      const p = cat.progress;
-      this.catPos.x = this.runFrom.x + (target.x - this.runFrom.x) * p;
-      this.catPos.y = this.runFrom.y + (target.y - this.runFrom.y) * p;
-    } else {
-      this.catPos.x = target.x;
-      this.catPos.y = target.y;
-    }
+    const target = this.catTarget();
 
-    // 待机时轻微上下浮动,幅度很小,不能像抽搐
-    let vy = this.catPos.y;
-    if (cat.state === 'IDLE') vy += Math.sin(this.catClock * 2.2) * 4;
-    node.setPosition(new Vec3(this.catPos.x, vy, 0));
-    this.paintCat();
-    // 画完再叠姿势:姿势只改 body 的旋转/缩放,不会覆盖 paintCat 画的任何东西
-    this.applyNudgePose();
+    for (let i = 0; i < this.catViews.length; i++) {
+      const v = this.catViews[i];
+      if (!v.node.active) v.node.active = true;
+      const isActive = i === activeIdx;
+
+      let px = v.home.x;
+      let py = v.home.y;
+
+      if (this.fightPhase !== 'none') {
+        // 打架:所有猫从各自的点位往聚拢点靠,0.5 秒凑齐;打完(fightPhase 归零)自然散回
+        const g = this.fightGatherPoint();
+        const k = this.fightPhase === 'warn' ? Math.min(1, this.fightT / 0.5) : 1;
+        px = v.home.x + (g.x - v.home.x) * k;
+        py = v.home.y + (g.y - v.home.y) * k;
+      } else if (isActive) {
+        if (cat.state === 'WALK') {
+          // 走多久完全由逻辑层的 timing.walkSeconds 决定,界面不再自己算 px/秒
+          const p = cat.progress;
+          px = v.from.x + (target.x - v.from.x) * p;
+          py = v.from.y + (target.y - v.from.y) * p;
+        } else if (cat.state === 'RUN_AWAY') {
+          // 猫不再跑出屏幕(机会用完后它还要留在场上等打架),而是跑回自己的点位
+          const p = cat.progress;
+          px = v.from.x + (v.home.x - v.from.x) * p;
+          py = v.from.y + (v.home.y - v.from.y) * p;
+        } else if (cat.state !== 'IDLE') {
+          // PREPARE_MISCHIEF / MISCHIEF:站在下手的地方
+          px = target.x;
+          py = target.y;
+        }
+      }
+
+      v.pos = { x: px, y: py };
+      // 待机时轻微上下浮动,幅度很小,不能像抽搐;四只错开相位
+      let yy = py;
+      if (cat.state === 'IDLE' && this.fightPhase === 'none') {
+        yy += Math.sin(this.catClock * 2.2 + v.bob) * 4;
+      }
+      v.node.setPosition(new Vec3(px, yy, 0));
+
+      const preparing = isActive && cat.state === 'PREPARE_MISCHIEF';
+      const alertOn = preparing || this.fightPhase === 'warn';
+      const pose = this.fightPhase === 'fight' ? 'mischief' : isActive ? this.poseOf(cat.state) : 'idle';
+      this.paintCatAt(v, pose, alertOn, preparing);
+
+      // 只有"现在点它有用"的时候才把热区放到 CAT_HIT,平时缩到猫本身那么大,
+      // 否则四只猫会在地毯上挖出四块点不到物品的死区
+      const tappable = preparing || (isActive && cat.state === 'WALK') || this.fightPhase === 'warn';
+      const ut = v.node.getComponent(UITransform);
+      if (ut) {
+        const sz = tappable ? CAT_HIT : CAT_DRAW_SIZE;
+        if (ut.width !== sz) ut.setContentSize(sz, sz);
+      }
+      if (isActive) this.applyNudgePose(v.body);
+    }
   }
 
-  /** 猫当前该待的位置(屏幕坐标):预警时站在目标物品旁边,逃跑时跑向最近的屏幕边缘 */
+  /** 猫当前该待的位置(屏幕坐标):预警时站在目标物品旁边 */
   private catTarget(): { x: number; y: number } {
     const cat = this.cat;
     const state = this.state;
-    if (!cat || !state) return CAT_HOME;
+    if (!cat || !state || this.catViews.length === 0) return this.catViews.length > 0 ? this.catViews[0].home : { x: 0, y: 0 };
     // 猫只能在地毯范围内活动,不能跑到沙发和地板上
     const loX = ROOM_MIN_X + CAT_RADIUS;
     const hiX = ROOM_MAX_X - CAT_RADIUS;
     const loY = ROOM_MIN_Y + CAT_RADIUS;
     const hiY = ROOM_MAX_Y - CAT_RADIUS;
-    if (cat.state === 'RUN_AWAY') {
-      const dir = this.catPos.x < 0 ? -1 : 1;
-      return { x: dir * (DESIGN_W / 2 + 240), y: this.catPos.y };
-    }
     const i = cat.targetItem;
     if (i >= 0) {
       const spec = state.items[i];
@@ -654,74 +783,78 @@ export class GameView extends Component {
       return this.catAnchor;
     }
     // 扒拉中的 0.5 秒:停在刚才下手的地方
+    const v = this.catViews[clamp(Math.floor(cat.activeCat), 0, this.catViews.length - 1)];
     if (cat.state === 'MISCHIEF' && this.catAnchor) return this.catAnchor;
-    return CAT_HOME;
+    return v ? v.home : { x: 0, y: 0 };
   }
 
-  /** 状态 → 奶牛贴图。没有对应图就返回 null,由调用方退回手绘 */
-  private catFrameFor(state: string): SpriteFrame | null {
-    const map: { [k: string]: string } = {
-      IDLE: 'idle',
-      WALK: 'walk',
-      PREPARE_MISCHIEF: 'mischief',
-      MISCHIEF: 'mischief',
-      RUN_AWAY: 'runaway',
-    };
-    const name = map[state];
-    return name ? this.catFrames[name] || null : null;
+  /** 逻辑状态 → 动作名(对应素材文件的 pose 后缀) */
+  private poseOf(state: string): string {
+    if (state === 'WALK') return 'walk';
+    if (state === 'PREPARE_MISCHIEF' || state === 'MISCHIEF') return 'mischief';
+    if (state === 'RUN_AWAY') return 'runaway';
+    return 'idle';
   }
 
   /**
-   * 画奶牛。有美术图就按状态切图,没图退回手绘占位(圆脑袋 + 三角耳朵 + 眼睛 + 胡须)。
+   * 某只猫某个动作的贴图。
+   * 先找 `品种_动作`(cow_idle 这种);没有就退回老的单猫图(idle 这种),
+   * 再没有就返回 null 让调用方手绘 —— 换美术的过程中缺几张图也不会崩。
+   */
+  private catFrameFor(id: string, pose: string): SpriteFrame | null {
+    const f = this.catFrames[id + '_' + pose];
+    if (f) return f;
+    return this.catFrames[pose] || null;
+  }
+
+  /**
+   * 画一只猫。有美术图就按状态切图,没图退回手绘占位(圆脑袋 + 三角耳朵 + 眼睛 + 胡须)。
    * 三层各用一个 Graphics:预警圈 / 身体 / 五官,每帧只 clear 自己那一层。
    */
-  private paintCat() {
-    const cat = this.cat;
-    const alert = this.catAlertNode;
-    const body = this.catBodyNode;
-    const face = this.catFaceNode;
-    const spriteNode = this.catSpriteNode;
-    if (!cat || !alert || !body || !face) return;
+  private paintCatAt(v: CatView, pose: string, alertOn: boolean, preparing: boolean) {
     const r = CAT_RADIUS;
-    const preparing = cat.state === 'PREPARE_MISCHIEF';
-    const frame = this.catFrameFor(cat.state);
-    const useSprite = !!frame && !!spriteNode;
+    const frame = this.catFrameFor(v.id, pose);
+    const useSprite = !!frame;
+    // 打架时四只猫一起抖,看着才像在打
+    const jitter = this.fightPhase === 'fight'
+      ? Math.sin(this.catClock * 34 + v.bob) * 8
+      : preparing
+        ? Math.sin(this.catClock * 18 + v.bob) * 3
+        : 0;
+    v.body.angle = jitter * 0.6;
 
-    // 第一层:抬爪预警圈。玩家只有 1.6 秒能点它,所以做成会呼吸的双圈,尽量显眼
-    const ga = alert.getComponent(Graphics)!;
+    // 第一层:预警圈。抬爪只有 1.6 秒能点,打架预警 3 秒 —— 都要显眼
+    const ga = v.alert.getComponent(Graphics)!;
     ga.clear();
-    if (preparing) {
-      // 猫缩到 72 之后圈也要跟着收(半身 36):
+    if (alertOn) {
+      // 猫 72 之后圈也要跟着收(半身 36):
       //   内圈半径 36+15=51(线宽 10),外圈半径 36+26=62(线宽 5),脉动 ±5,最大触达 70px
-      // 内半径 51 > 奶牛半身 36,不会盖住猫自己;
-      // 外半径 62 小于相邻物品中心间距(约 108),不会把隔壁那件圈进去,玩家能看清被盯上的是哪件。
-      const pulse = Math.sin(this.catClock * 14) * 5;
+      // 内半径 51 > 猫半身 36,不会盖住猫自己;外半径 62 小于相邻物品中心间距(约 108)
+      const pulse = Math.sin(this.catClock * 14 + v.bob) * 5;
       ga.lineWidth = 10;
       ga.strokeColor = new Color(226, 120, 90, 235);
-      ga.circle(0, 0, CAT_DRAW_SIZE / 2 + 15 + pulse);
+      ga.circle(jitter * 0.5, 0, CAT_DRAW_SIZE / 2 + 15 + pulse);
       ga.stroke();
       ga.lineWidth = 5;
       ga.strokeColor = new Color(226, 120, 90, 120);
-      ga.circle(0, 0, CAT_DRAW_SIZE / 2 + 26 + pulse);
+      ga.circle(jitter * 0.5, 0, CAT_DRAW_SIZE / 2 + 26 + pulse);
       ga.stroke();
     }
 
     // 第二层:身体。有图用图,没图手绘
-    const gb = body.getComponent(Graphics)!;
+    const gb = v.body.getComponent(Graphics)!;
     gb.clear();
-    if (spriteNode) {
-      if (useSprite) {
-        const sp = spriteNode.getComponent(Sprite)!;
-        if (sp.spriteFrame !== frame) sp.spriteFrame = frame;
-        if (!spriteNode.active) spriteNode.active = true;
-        // 抬爪时略微放大,和预警圈一起提示"该点它了"
-        const k = preparing ? 1.12 : 1;
-        spriteNode.setScale(new Vec3(k, k, 1));
-      } else if (spriteNode.active) {
-        spriteNode.active = false;
-      }
+    if (useSprite) {
+      const sp = v.sprite.getComponent(Sprite)!;
+      if (sp.spriteFrame !== frame) sp.spriteFrame = frame;
+      if (!v.sprite.active) v.sprite.active = true;
+      // 抬爪时略微放大,和预警圈一起提示"该点它了"
+      const k = alertOn ? 1.12 : 1;
+      v.sprite.setScale(new Vec3(k, k, 1));
+    } else if (v.sprite.active) {
+      v.sprite.active = false;
     }
-    face.active = !useSprite;
+    v.face.active = !useSprite;
     if (useSprite) return; // 有图时不再画耳朵和五官
 
     gb.fillColor = rgb(COLOR.wood);
@@ -741,11 +874,11 @@ export class GameView extends Component {
     gb.stroke();
 
     // 第三层:眼睛(预警时瞪大,平时偶尔眨一下)+ 胡须
-    const gf = face.getComponent(Graphics)!;
+    const gf = v.face.getComponent(Graphics)!;
     gf.clear();
     gf.fillColor = rgb(COLOR.text);
     gf.strokeColor = rgb(COLOR.text);
-    const blinking = !preparing && Math.sin(this.catClock * 2.2) > 0.985;
+    const blinking = !alertOn && Math.sin(this.catClock * 2.2 + v.bob) > 0.985;
     if (blinking) {
       gf.lineWidth = 4;
       gf.moveTo(-r * 0.36, r * 0.12);
@@ -754,7 +887,7 @@ export class GameView extends Component {
       gf.lineTo(r * 0.36, r * 0.12);
       gf.stroke();
     } else {
-      const er = preparing ? 7 : 5;
+      const er = alertOn ? 7 : 5;
       gf.circle(-r * 0.26, r * 0.12, er);
       gf.fill();
       gf.circle(r * 0.26, r * 0.12, er);

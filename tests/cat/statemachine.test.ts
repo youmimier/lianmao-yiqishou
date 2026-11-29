@@ -234,3 +234,25 @@ test('maxMischief=0 时不捣乱', () => {
   assert.equal(cat.state, 'IDLE');
   assert.equal(cat.isGone, true);
 });
+
+test('progress:给界面做插值用,走到 1 时正好该抬爪', () => {
+  const { cat } = makeCatRig(simpleLevel(), { seed: 41 });
+  assert.equal(cat.progress, 0, '待机时是 0');
+
+  cat.update(20.05); // 判定 → WALK
+  assert.equal(cat.state, 'WALK');
+  assert.ok(cat.progress > 0 && cat.progress < 0.2, '刚起步进度很小:' + cat.progress);
+
+  cat.update(0.4); // 累计走 0.45s / 0.9s
+  assert.ok(Math.abs(cat.progress - 0.5) < 0.12, '走一半左右:' + cat.progress);
+
+  cat.update(0.45); // 走满 0.9s → 进入抬爪
+  assert.equal(cat.state, 'PREPARE_MISCHIEF');
+  assert.ok(cat.progress < 0.1, '抬爪刚从 0 开始:' + cat.progress);
+
+  cat.update(0.8); // 抬爪 0.8s / 1.6s
+  assert.ok(Math.abs(cat.progress - 0.5) < 0.12, '抬爪走到一半:' + cat.progress);
+
+  run(cat, 5); // 一路跑完
+  assert.equal(cat.progress, 0, '回到待机又是 0');
+});

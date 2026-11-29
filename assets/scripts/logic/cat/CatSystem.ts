@@ -116,6 +116,26 @@ export class CatSystem {
   }
 
   /**
+   * 当前动作播到第几成(0~1)。界面做插值用,避免自己在界面里另写一套"速度"。
+   *   WALK:0→1 表示从起点走到目标物品旁边,走到 1 时正好该抬爪;
+   *   PREPARE_MISCHIEF:0→1 是抬爪预警的进度(可以做光圈呼吸);
+   *   MISCHIEF / RUN_AWAY:动作进度;
+   *   IDLE:返回 0。
+   * 界面的正确用法:猫的位置 = 起点 + (终点 - 起点) * cat.progress,
+   * 这样"走多久"完全由逻辑层的 timing.walkSeconds 决定,界面的 px/秒 就不需要了。
+   */
+  get progress(): number {
+    let total = 0;
+    if (this.state === 'WALK') total = this.timing.walkSeconds;
+    else if (this.state === 'PREPARE_MISCHIEF') total = this.timing.prepareSeconds;
+    else if (this.state === 'MISCHIEF') total = this.timing.mischiefSeconds;
+    else if (this.state === 'RUN_AWAY') total = this.timing.runAwaySeconds;
+    if (!(total > 0)) return this.state === 'IDLE' ? 0 : 1;
+    const p = 1 - this.stateTimer / total;
+    return p < 0 ? 0 : p > 1 ? 1 : p;
+  }
+
+  /**
    * 推进时间。
    * 传 0、负数或 NaN 时什么都不做;传很大的 dt(比如切后台回来)会按状态顺序一路追平。
    */

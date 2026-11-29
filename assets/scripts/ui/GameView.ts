@@ -21,6 +21,12 @@ const BIN_Y = 455; // 分类箱一行的中心高度
 // 所以房间区不再横向铺满屏幕,而是按 ROOM_SCALE 缩小后摆在地毯上。
 // 【换算只写在这个文件顶部的 roomToDesign / designToRoom 两处,别处一律调用它们】
 const ROOM_SCALE = 0.828; // 530 / 640
+/**
+ * 物品在房间缩放之后再放大一点,否则 82.8px 在 720 宽屏幕上偏小、点着累。
+ * 取值算过:1.20 倍时最外圈物品刚好贴住地毯边界(余量 0px),留 2px 安全余量后最大只能到 1.15。
+ * 1.15 与 1.20 视觉上只差 4%,肉眼几乎看不出,但不至于因一个像素的舍入掉到地毯外。
+ */
+const ITEM_DRAW_SCALE = 1.15;
 const ROOM_LEFT = -250; // 房间左上角在设计坐标里的 x(对应屏幕 x = 110)
 const ROOM_TOP = 240; // 房间左上角在设计坐标里的 y(对应屏幕 y = 400)
 
@@ -52,9 +58,10 @@ const BIN_H = 130;
 const SLOT_SIZE = 110;
 
 // ===== 猫咪(纯表现,规则全在 logic/cat/ 里)=====
-const CAT_RADIUS = 32; // 手绘兜底时的半径(已按 ROOM_SCALE 缩小)
-const CAT_HIT = 150; // 点击热区(比画的大一圈,手指好点)
-const CAT_DRAW_SIZE = Math.round(118 * ROOM_SCALE); // 奶牛贴图显示边长,随房间缩放一起缩
+const CAT_RADIUS = 24; // 手绘兜底时的半径;同时决定猫能贴地毯边走多近,跟 CAT_DRAW_SIZE 一起收小
+const CAT_HIT = 110; // 点击热区:比 72px 的猫大一圈好点中,又不会大到盖住隔壁物品
+// 奶牛贴图显示边长。原来是 118*ROOM_SCALE≈98,比放大后的物品还大,用户反馈"猫太大",收到 72
+const CAT_DRAW_SIZE = 72;
 const PANEL_ALPHA = 210; // 顶部箱子区/底部暂存槽区半透明底板的透明度(0~255)
 /** 待机时猫待的位置(房间右下角附近,屏幕坐标) */
 const CAT_HOME = roomToDesign(ROOM_WIDTH - 90, ROOM_HEIGHT - 90);
@@ -330,7 +337,7 @@ export class GameView extends Component {
     const spec = this.state.items[i];
     // 起点要在改状态之前算:入箱后物品就不在场上,坐标也就没意义了
     const from = this.itemScreenPos(spec);
-    const size = itemW(spec) * ROOM_SCALE;
+    const size = itemW(spec) * ROOM_SCALE * ITEM_DRAW_SCALE;
     const r = this.state.tapItem(i);
     // 操作被拒绝时必须给玩家解释,否则就是"点了没反应",玩家会以为游戏坏了
     if (!r.ok && r.reason === 'slot-full') {
@@ -495,7 +502,7 @@ export class GameView extends Component {
       const sx = p.x;
       const sy = p.y;
       // 站在物品左下方,别把物品整个挡住
-      const off = (itemW(spec) * ROOM_SCALE) / 2 + CAT_RADIUS - 10;
+      const off = (itemW(spec) * ROOM_SCALE * ITEM_DRAW_SCALE) / 2 + CAT_RADIUS - 6;
       // 记住这个点:扒拉动作一开始,cat.targetItem 就会变回 -1,
       // 那时猫应该还站在原处做动作,而不是立刻掉头往家走
       this.catAnchor = { x: clamp(sx - off, loX, hiX), y: clamp(sy - off, loY, hiY) };
@@ -539,18 +546,18 @@ export class GameView extends Component {
     const ga = alert.getComponent(Graphics)!;
     ga.clear();
     if (preparing) {
-      // 数字按缩放后的 CAT_DRAW_SIZE(=97) 重算过:
-      //   内圈半径 48+26=74(线宽 12),外圈半径 48+52=100(线宽 6),脉动 ±10
-      //   最大触达 114px。房间 530 宽,圈直径 227 约占 43%。
-      // 圈是空心描边,压过隔壁物品也不会遮住它;内半径 74 远大于奶牛半身 48,不会盖住猫本身。
-      const pulse = Math.sin(this.catClock * 14) * 10;
-      ga.lineWidth = 12;
+      // 猫缩到 72 之后圈也要跟着收(半身 36):
+      //   内圈半径 36+15=51(线宽 10),外圈半径 36+26=62(线宽 5),脉动 ±5,最大触达 70px
+      // 内半径 51 > 奶牛半身 36,不会盖住猫自己;
+      // 外半径 62 小于相邻物品中心间距(约 108),不会把隔壁那件圈进去,玩家能看清被盯上的是哪件。
+      const pulse = Math.sin(this.catClock * 14) * 5;
+      ga.lineWidth = 10;
       ga.strokeColor = new Color(226, 120, 90, 235);
-      ga.circle(0, 0, CAT_DRAW_SIZE / 2 + 26 + pulse);
+      ga.circle(0, 0, CAT_DRAW_SIZE / 2 + 15 + pulse);
       ga.stroke();
-      ga.lineWidth = 6;
+      ga.lineWidth = 5;
       ga.strokeColor = new Color(226, 120, 90, 120);
-      ga.circle(0, 0, CAT_DRAW_SIZE / 2 + 52 + pulse);
+      ga.circle(0, 0, CAT_DRAW_SIZE / 2 + 26 + pulse);
       ga.stroke();
     }
 
@@ -970,9 +977,9 @@ export class GameView extends Component {
 
     for (const i of order) {
       const spec = state.items[i];
-      // 物品尺寸也要跟着房间一起缩放,否则会互相压到一起、看着像溢出地毯
-      const w = itemW(spec) * ROOM_SCALE;
-      const h = itemH(spec) * ROOM_SCALE;
+      // 物品尺寸 = 房间缩放 × 显示倍数。节点尺寸同时也是触摸命中框,所以这里改一次就够
+      const w = itemW(spec) * ROOM_SCALE * ITEM_DRAW_SCALE;
+      const h = itemH(spec) * ROOM_SCALE * ITEM_DRAW_SCALE;
       const p = roomToDesign(spec.x, spec.y);
       const sx = p.x;
       const sy = p.y;

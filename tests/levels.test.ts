@@ -100,6 +100,42 @@ test('猫咪可选节奏参数:合法值放行,非法值报错', () => {
   assert.ok(errorOf({ fallbackAttempts: -1 }).length > 0, 'fallbackAttempts 不能是负数');
 });
 
+test('多猫与打架字段:合法值放行,越界值报错', () => {
+  const items = [makeItem('1', 'a', 0)];
+  const errorOf = (patch: Partial<CatConfig>): string[] => {
+    const base = makeLevel({ items, bins: [{ category: 'a', capacity: 1 }] });
+    return validateLevel({ ...base, cat: { ...base.cat, ...patch } });
+  };
+  assert.deepEqual(
+    errorOf({
+      catCount: 4,
+      catIds: ['cow', 'tux', 'grey', 'silver'],
+      catfightEnabled: true,
+      catfightMaxPerLevel: 1,
+      catfightTriggerMin: 45,
+      catfightTriggerMax: 75,
+      catfightWarnSeconds: 3,
+      catfightSeconds: 0.8,
+      catfightItemsMin: 3,
+      catfightItemsMax: 4,
+      catfightAttemptsPerItem: 6,
+    }),
+    [],
+    '一整套合法配置不该报错',
+  );
+  assert.ok(errorOf({ catCount: 0 }).length > 0, 'catCount 至少 1');
+  assert.ok(errorOf({ catCount: 5 }).length > 0, 'catCount 最多 4');
+  assert.ok(errorOf({ catCount: 2.5 }).length > 0, 'catCount 必须是整数');
+  assert.ok(errorOf({ catIds: [] }).length > 0, 'catIds 不能是空数组');
+  assert.ok(errorOf({ catIds: ['cow', 'garfield'] }).length > 0, '不认识的猫 id 要报错');
+  assert.ok(errorOf({ catfightMaxPerLevel: -1 }).length > 0, '打架次数不能是负数');
+  assert.ok(errorOf({ catfightTriggerMin: -1 }).length > 0, '触发窗不能是负数');
+  assert.ok(errorOf({ catfightTriggerMin: 60, catfightTriggerMax: 50 }).length > 0, '触发窗 max 不能小于 min');
+  assert.ok(errorOf({ catfightItemsMin: 5, catfightItemsMax: 3 }).length > 0, '打乱件数 max 不能小于 min');
+  assert.ok(errorOf({ catfightItemsMin: 0 }).length > 0, '打乱件数至少 1');
+  assert.ok(errorOf({ catfightAttemptsPerItem: 0 }).length > 0, '落点尝试次数至少 1');
+});
+
 test('最大堆叠深度符合设计(第 8 关 2 层,第 9、10 关 3 层)', () => {
   for (const level of levels) {
     assert.equal(occlusionStats(level).maxDepth, MAX_DEPTH[level.id], '第 ' + level.id + ' 关最大堆叠深度不对');

@@ -359,7 +359,10 @@
     "intervalMin": 5,
     "intervalMax": 5,
     "maxMischief": 1,
-    "walkSeconds": 1.8
+    "walkSeconds": 1.8,
+    "catfightEnabled": true,
+    "catfightTriggerMin": 8,
+    "catfightTriggerMax": 12
   },
   "stars": {
     "two": {

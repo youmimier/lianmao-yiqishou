@@ -129,3 +129,10 @@
 - `CatSystem.nudge('happy' | 'curious')`:界面告诉猫"玩家刚收纳成功 / 刚卡住",猫做个轻反应。
 - 只产生 `nudge` 事件(走 `drainEvents()`),不改游戏状态、不动判定倒计时;捣乱进行中、机会用完、游戏结束时不响应。
 - 节流 1.5 秒(游戏内时间),连点不会抽筋。新增 9 项测试;四条必检全绿。
+
+## 多猫 + 猫打架的配置字段(窗口 A,应答窗口 B)
+- `CatConfig` 新增 11 个可选字段(catCount / catIds / catfight* 全组),不写走 logic/cat 的默认值,现有 10 关照常跑。
+- `LevelValidator` 加齐范围校验(catCount 1~4、catIds 白名单、触发窗与件数的 max>=min、整数与下界)。
+- 第 8 关临时配测试值:catfightEnabled = true、catfightTriggerMin/Max = 8/12(上线前改回 45/75,已登记临时清单)。
+- `tools/audit-levels.ts` 新增警告:触发窗 < 20 秒、打架最坏求解次数 > 12(只警告不判失败)。
+- 主测试 58 → 59;四条必检全过。

@@ -7,6 +7,7 @@
 | 位置 | 当前值 | 设计值 | 为什么临时改 | 提出人 / 日期 |
 |---|---|---|---|---|
 | `assets/resources/data/levels/level_08.json` → `cat.intervalMin` / `cat.intervalMax` | **5 / 5** | 20 / 30 | 真机上调试猫咪动作,临时缩短"多久判定一次捣乱"的间隔 | 主控 M,2026-11-29 |
+| `assets/resources/data/levels/level_08.json` → `cat.catfightTriggerMin` / `catfightTriggerMax` | **8 / 12** | 45 / 75 | 真机上调试猫打架,让用户开场 8~12 秒就能看到 | 主控 M,2026-11-29 |
 
 另有一项**试玩期调优**(是否保留由主控在试玩结束后定,不自动算进"必须改回"):
 
@@ -17,15 +18,28 @@
 防腐措施(缺一不可,已全部就位):
 
 - 本表就是清单,上线前逐条改回设计值。
-- `tools/audit-levels.ts` 会自动警告:**任何开了猫、且 `intervalMin < 10` 的关卡**,体检时会打印
-  「⚠ 猫咪间隔:临时调试值 … 上线前必须改回」,每次跑体检都看得到,不靠记性。
+- `tools/audit-levels.ts` 会自动警告,每次体检都看得到,不靠记性:
+  **开了猫且 `intervalMin < 10`** → 打「⚠ 猫咪间隔:临时调试值 … 上线前必须改回」;
+  **开了打架且 `catfightTriggerMin < 20`** → 打「⚠ 打架触发窗:临时调试值 … 上线前必须改回」。
 - 改回后再跑一次四条必检。
 
 ## 当前目标
 
 第 3~10 关设计与校验、规则测试,给后面的星级条件留下可用的数据。
 
-## 这次完成(10 关改名 + 新增副标题,用户定的名字)
+## 这次完成(多猫 + 猫打架的配置字段,应答窗口 B)
+
+- `CatConfig` 按 B 的字段表补 11 个可选字段:`catCount`、`catIds`、`catfightEnabled`、
+  `catfightMaxPerLevel`、`catfightTriggerMin/Max`、`catfightWarnSeconds`、`catfightSeconds`、
+  `catfightItemsMin/Max`、`catfightAttemptsPerItem`,全部可选、不写走 `logic/cat` 的默认值。
+- `LevelValidator` 加齐范围校验:`catCount` 1~4 整数、`catIds` 只能是 cow/tux/grey/silver、
+  触发窗 `max >= min`、打乱件数 `max >= min`、次数类字段的整数与下界。
+- 第 8 关配了打架测试值:`catfightEnabled: true`、`catfightTriggerMin/Max = 8 / 12`(上线前改回 45/75,已登记进上面的临时清单)。
+- `tools/audit-levels.ts` 增加两条警告:触发窗 < 20 秒打「临时调试值」;打架最坏求解次数
+  (`attemptsPerItem × itemsMax`)超过 12 时提示可能掉帧。
+- 新增 1 个测试(合法整套配置放行 + 11 种越界逐个报错),tests 58 → 59。
+
+## 之前完成(10 关改名 + 新增副标题,用户定的名字)
 
 - 10 个关卡 JSON 的 `name` 换成用户定的主标题(含全角标点,原样照抄)。
 - 用户随后改口"后半段字不用",所以 `desc` 已从 10 个关卡 JSON 里全部删除,选关页只显示一行主标题。
@@ -215,13 +229,13 @@
 
 ```
 ./tools/run.sh --test tests/*.test.ts
-ℹ tests 58
-ℹ pass 58
+ℹ tests 59
+ℹ pass 59
 ℹ fail 0
 
 ./tools/run.sh --test tests/cat/*.test.ts
-ℹ tests 42
-ℹ pass 42
+ℹ tests 51
+ℹ pass 51
 ℹ fail 0
 
 ./tools/run.sh tools/check-levels.ts

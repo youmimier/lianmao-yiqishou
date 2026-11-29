@@ -2,6 +2,9 @@ import type { LevelData } from './Types';
 import { itemW, itemH, ROOM_WIDTH, ROOM_HEIGHT } from './Types';
 import { isCovering } from './Occlusion';
 
+/** 允许出现的猫 id(必须和 docs/art/sprites/cat4/ 的素材前缀一致,英式 grey) */
+export const CAT_IDS = ['cow', 'tux', 'grey', 'silver'];
+
 /**
  * 检查关卡配置本身是否合法(不含"能否通关",那个由 Solver 判断)。
  * 返回错误列表,空数组表示合法。
@@ -71,6 +74,52 @@ export function validateLevel(level: LevelData): string[] {
   }
   if (level.cat.fallbackAttempts !== undefined && (!Number.isInteger(level.cat.fallbackAttempts) || level.cat.fallbackAttempts < 0)) {
     err('cat.fallbackAttempts 必须是 >= 0 的整数(每加 1 就多跑一次求解器,别调大)');
+  }
+
+  // 多猫 + 猫打架(规则见 docs/requests/B-to-A-猫打架与多猫配置字段.md)
+  if (level.cat.catCount !== undefined && (!Number.isInteger(level.cat.catCount) || level.cat.catCount < 1 || level.cat.catCount > 4)) {
+    err('cat.catCount 必须是 1~4 的整数');
+  }
+  if (level.cat.catIds !== undefined) {
+    if (!Array.isArray(level.cat.catIds) || level.cat.catIds.length === 0) {
+      err('cat.catIds 必须是非空数组');
+    } else {
+      for (const id of level.cat.catIds) {
+        if (CAT_IDS.indexOf(id) < 0) err('cat.catIds 里的 "' + id + '" 不认识,只能是 ' + CAT_IDS.join(' / '));
+      }
+    }
+  }
+  if (level.cat.catfightMaxPerLevel !== undefined && (!Number.isInteger(level.cat.catfightMaxPerLevel) || level.cat.catfightMaxPerLevel < 0)) {
+    err('cat.catfightMaxPerLevel 必须是 >= 0 的整数');
+  }
+  if (level.cat.catfightTriggerMin !== undefined && (!Number.isFinite(level.cat.catfightTriggerMin) || level.cat.catfightTriggerMin < 0)) {
+    err('cat.catfightTriggerMin 必须是 >= 0 的秒数');
+  }
+  if (level.cat.catfightTriggerMax !== undefined) {
+    if (!Number.isFinite(level.cat.catfightTriggerMax) || level.cat.catfightTriggerMax < 0) {
+      err('cat.catfightTriggerMax 必须是 >= 0 的秒数');
+    } else if (level.cat.catfightTriggerMin !== undefined && level.cat.catfightTriggerMax < level.cat.catfightTriggerMin) {
+      err('cat.catfightTriggerMax 不能小于 catfightTriggerMin');
+    }
+  }
+  if (level.cat.catfightWarnSeconds !== undefined && (!Number.isFinite(level.cat.catfightWarnSeconds) || level.cat.catfightWarnSeconds < 0)) {
+    err('cat.catfightWarnSeconds 必须是 >= 0 的秒数');
+  }
+  if (level.cat.catfightSeconds !== undefined && (!Number.isFinite(level.cat.catfightSeconds) || level.cat.catfightSeconds < 0)) {
+    err('cat.catfightSeconds 必须是 >= 0 的秒数');
+  }
+  if (level.cat.catfightItemsMin !== undefined && (!Number.isInteger(level.cat.catfightItemsMin) || level.cat.catfightItemsMin < 1)) {
+    err('cat.catfightItemsMin 必须是 >= 1 的整数');
+  }
+  if (level.cat.catfightItemsMax !== undefined) {
+    if (!Number.isInteger(level.cat.catfightItemsMax) || level.cat.catfightItemsMax < 1) {
+      err('cat.catfightItemsMax 必须是 >= 1 的整数');
+    } else if (level.cat.catfightItemsMin !== undefined && level.cat.catfightItemsMax < level.cat.catfightItemsMin) {
+      err('cat.catfightItemsMax 不能小于 catfightItemsMin');
+    }
+  }
+  if (level.cat.catfightAttemptsPerItem !== undefined && (!Number.isInteger(level.cat.catfightAttemptsPerItem) || level.cat.catfightAttemptsPerItem < 1)) {
+    err('cat.catfightAttemptsPerItem 必须是 >= 1 的整数');
   }
   return errors;
 }

@@ -140,6 +140,34 @@ function auditLevel(level: LevelData): CheckResult[] {
     });
   }
 
+  // 猫打架:触发窗被临时调小也提醒一次(同样只警告、不判失败)
+  const fightOn = level.cat.enabled && level.cat.catfightEnabled !== false;
+  const fightMin = level.cat.catfightTriggerMin === undefined ? 45 : level.cat.catfightTriggerMin;
+  if (fightOn && fightMin < 20) {
+    results.push({
+      name: '打架触发窗',
+      ok: true,
+      warn: true,
+      detail:
+        '临时调试值 catfightTriggerMin / Max = ' + level.cat.catfightTriggerMin + ' / ' + level.cat.catfightTriggerMax +
+        ',设计值是 45 / 75,上线前必须改回(见 docs/status/A.md 的「临时改动清单」)',
+    });
+  }
+
+  // 打架最坏要连续跑多少次求解器,超过 12 次提示可能掉帧(只警告)
+  if (fightOn && (level.cat.catfightAttemptsPerItem !== undefined || level.cat.catfightItemsMax !== undefined)) {
+    const attempts = level.cat.catfightAttemptsPerItem === undefined ? 6 : level.cat.catfightAttemptsPerItem;
+    const items = level.cat.catfightItemsMax === undefined ? 4 : level.cat.catfightItemsMax;
+    if (attempts * items > 12) {
+      results.push({
+        name: '打架预判开销',
+        ok: true,
+        warn: true,
+        detail: '最坏要连续跑 ' + attempts * items + ' 次求解器(' + attempts + ' × ' + items + ' 件),注意掉帧',
+      });
+    }
+  }
+
   const replay = replaySolution(level);
   push('可通关且路线可回放', replay === '', replay);
 

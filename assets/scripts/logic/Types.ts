@@ -71,6 +71,31 @@ export interface CatConfig {
   fallbackAttempts?: number;
   /** 落点离原位至少多远(px,默认 60,>= 0) */
   minMoveDistance?: number;
+
+  // ===== 多猫 + 猫打架(全部可选,不写就走 logic/cat 里的默认值)=====
+
+  /** 同时在场的猫数量(默认 4,1~4 的整数;1 就是原来的单猫) */
+  catCount?: number;
+  /** 用哪几只猫(默认 ['cow','tux','grey','silver'];必须和素材前缀一致,英式 grey) */
+  catIds?: string[];
+  /** 本关要不要打架(默认 true;仅当 enabled 为真时有效) */
+  catfightEnabled?: boolean;
+  /** 每关最多打几次架(默认 1,>= 0 的整数) */
+  catfightMaxPerLevel?: number;
+  /** 开场后最早什么时候可能开打(秒,默认 45,>= 0) */
+  catfightTriggerMin?: number;
+  /** 最晚什么时候开打(秒,默认 75,>= catfightTriggerMin) */
+  catfightTriggerMax?: number;
+  /** 聚集预警时长,这期间点任意一只猫可取消(秒,默认 3,>= 0) */
+  catfightWarnSeconds?: number;
+  /** 开打动作时长,之后猫散开(秒,默认 0.8,>= 0) */
+  catfightSeconds?: number;
+  /** 打架打乱的物品件数下限(默认 3,>= 1 的整数) */
+  catfightItemsMin?: number;
+  /** 上限(默认 4,>= catfightItemsMin 的整数;场上没那么多可挪物品时按实际数量,不报错) */
+  catfightItemsMax?: number;
+  /** 每件物品最多试几个落点,每个都要过安全检查(默认 6,>= 1 的整数) */
+  catfightAttemptsPerItem?: number;
 }
 
 /** 星级评价条件。三星要求同时满足,不满足三星再看两星,否则一星 */

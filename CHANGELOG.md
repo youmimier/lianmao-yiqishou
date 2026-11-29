@@ -145,3 +145,8 @@
 - 事件 `CATFIGHT_WARN / CATFIGHT_START / CATFIGHT_END`;`state` 事件带 `cat`;`CatTapResult` 带 `catfight`。
 - 性能:打架默认只用"不动遮挡"的空位(预算 0),避免 200~800ms 卡帧;三关实测各挪 4 件、仍可解。
 - 新增 `tests/cat/catfight.test.ts` 12 项;修掉"打架触发帧吞掉触发前时间"的 bug。
+
+## 安全预判测试不再卡墙钟时间(窗口 A,主控派)
+- `tests/simulation.test.ts`:去掉「95% 分位 ≤ 150ms」「最坏 ≤ 300ms」两条耗时断言(机器一忙就随机飘红),保留确定性的 `unknown ≤ 5%`。
+- 耗时改为只打印(平均 / 95% 分位 / 最坏),另留一条 `最坏 < 5000ms` 的粗闸只防死循环;测试名与注释写明「性能数据见 docs/status/A.md」。
+- 只动测试与文档,游戏逻辑零改动;四条必检全绿(59 / 63 / 10 关 / 10 关)。

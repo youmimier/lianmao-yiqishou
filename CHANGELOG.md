@@ -114,3 +114,8 @@
 - `LevelValidator` 增加范围校验(秒数 >= 0、prepareSeconds >= 0.5、planAttempts 是 >=1 整数、
   fallbackAttempts 是 >=0 整数),拼错或写错值现在会直接报错,不再被静默忽略。
 - 10 个关卡都没写这些字段,继续走默认节奏,手感不变。主测试 57 → 58。
+
+## 试玩期调优:猫走位时间(窗口 A,应答主控)
+- 第 8/9/10 关 `cat.walkSeconds` 设为 1.8(默认 0.9),给玩家更多时间点猫驱赶;其余 cat 字段未动。
+- 第 8 关 `intervalMin/intervalMax` 保持 5/5(主控要求,试玩结束后由它统一决定何时改回 20/30)。
+- 四条必检:主测试 58、猫测试 42、check-levels 10 关合格、audit-levels 通过。

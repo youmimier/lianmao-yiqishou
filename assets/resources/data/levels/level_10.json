@@ -487,7 +487,8 @@
     "enabled": true,
     "intervalMin": 20,
     "intervalMax": 30,
-    "maxMischief": 3
+    "maxMischief": 3,
+    "walkSeconds": 1.8
   },
   "stars": {
     "two": {

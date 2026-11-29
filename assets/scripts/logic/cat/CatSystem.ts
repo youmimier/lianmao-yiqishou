@@ -19,6 +19,7 @@ import type {
   CatCancelReason,
   CatEvent,
   CatHost,
+  CatNudgeKind,
   CatState,
   CatTapResult,
   CatTiming,
@@ -48,6 +49,9 @@ export interface CatSystemOptions {
 /** 一次更新里最多跨过多少个状态(防止配置异常导致死循环) */
 const MAX_STEPS_PER_UPDATE = 64;
 
+/** 玩家操作反馈的最小间隔(秒):连续 nudge 只响应一次,免得猫变成抽筋 */
+const NUDGE_COOLDOWN = 1.5;
+
 export class CatSystem {
   readonly host: CatHost;
   readonly config: CatConfig & CatTimingFields;
@@ -67,6 +71,8 @@ export class CatSystem {
   plan: MischiefPlan | null;
   /** 事件队列,界面用 drainEvents() 取走 */
   events: CatEvent[];
+  /** 上一次响应"玩家操作反馈"的游戏内时刻;-Infinity 表示还没响应过 */
+  lastNudgeAt: number;
   /**
    * 本关已经消耗掉的"机会"数:捣乱成功一次算一次,**被玩家驱赶一次也算一次**。
    * 这样玩家不能靠一直戳猫把捣乱全躲掉。上限是 config.maxMischief。
@@ -86,6 +92,7 @@ export class CatSystem {
     this.stateTimer = 0;
     this.plan = null;
     this.events = [];
+    this.lastNudgeAt = Number.NEGATIVE_INFINITY;
     // 已经成功捣乱过的次数记在 GameState 上,重建猫咪系统时接着算,不重复消耗机会
     this.spent = Math.max(0, Math.floor(this.host.mischiefCount));
     // 第一次判定也从"开局后 20~30 秒"开始算
@@ -183,6 +190,29 @@ export class CatSystem {
       this.stateTimer = 0;
       this.advance();
     }
+  }
+
+  /**
+   * 玩家操作反馈(界面调用):玩家刚收纳成功 → 'happy',刚卡住/操作无效 → 'curious'。
+   *
+   * 这个入口**只产生一个事件**,不动任何游戏状态、不动判定倒计时、不动捣乱时间线。
+   * 以下情况直接忽略(返回 false):
+   *   * 关卡没开猫 / 本关机会已经用完(isGone);
+   *   * 游戏已经结束;
+   *   * 猫正在做捣乱相关的动作(WALK / PREPARE_MISCHIEF / MISCHIEF / RUN_AWAY)——
+   *     正在捣乱的猫不该被玩家的一次收纳打断,也不该因此改变时间线;
+   *   * 距离上次反馈不足 1.5 秒(节流,时间是游戏内时间,只由 update(dt) 推进)。
+   * 返回 true 表示这次反馈被采纳(事件已经进队列)。
+   */
+  nudge(kind: CatNudgeKind): boolean {
+    if (kind !== 'happy' && kind !== 'curious') return false;
+    if (!this.isEnabled() || this.isGone) return false;
+    if (this.host.status !== 'playing') return false;
+    if (this.state !== 'IDLE') return false;
+    if (this.elapsed - this.lastNudgeAt < NUDGE_COOLDOWN) return false;
+    this.lastNudgeAt = this.elapsed;
+    this.emit({ type: 'nudge', kind, time: this.elapsed });
+    return true;
   }
 
   /**

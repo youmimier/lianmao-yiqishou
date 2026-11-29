@@ -180,6 +180,13 @@ export type CatCancelReason =
   /** 游戏已结束 */
   | 'game-over';
 
+/** 玩家操作反馈的种类 */
+export type CatNudgeKind =
+  /** 玩家刚收纳成功:猫做个轻反应(点头/眯眼) */
+  | 'happy'
+  /** 玩家刚卡住/操作无效:猫歪头看你 */
+  | 'curious';
+
 /**
  * 猫咪事件。界面读取它播放动画、弹提示;
  * 逻辑层只记录,由外部用 drainEvents() 取走。
@@ -187,7 +194,8 @@ export type CatCancelReason =
 export type CatEvent =
   | { type: 'state'; state: CatState; time: number }
   | { type: 'mischief'; itemIndex: number; from: Point; to: Point; time: number }
-  | { type: 'cancelled'; reason: CatCancelReason; itemIndex: number; time: number };
+  | { type: 'cancelled'; reason: CatCancelReason; itemIndex: number; time: number }
+  | { type: 'nudge'; kind: CatNudgeKind; time: number };
 
 /** 点猫的结果,界面据此决定是播放"逃跑"还是"没反应" */
 export interface CatTapResult {

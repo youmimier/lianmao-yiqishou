@@ -257,6 +257,32 @@ C 已接线(`GameView.ts` 里 `canStillWin: makeSafeSolvableCheck()`)。复测�
 **还差 A 补类型**:`Types.ts` 的 `CatConfig` 目前没有这些字段(我是在 `logic/cat/` 里结构化读取绕过去的),
 写错时编辑器不会提示、`LevelValidator` 也不会校验。请求已写在上面那个文件里,等 A 补。
 
+## 玩家操作反馈 `nudge()`(2025-11-27,主控 M 派,用户要"猫更活泼")
+
+界面可以告诉猫"玩家刚做了什么",猫做个轻反应:
+
+```ts
+cat.nudge('happy');    // 玩家刚收纳成功 → 猫点头/眯眼
+cat.nudge('curious');  // 玩家刚卡住、操作无效 → 猫歪头看你
+```
+
+- **只产生事件**(`{ type: 'nudge', kind, time }`,走 `drainEvents()`),不改任何游戏状态。
+- 以下情况返回 false、不响应:关卡没开猫、本关机会用完(`isGone`)、游戏已结束、猫正在做捣乱动作
+  (`WALK / PREPARE_MISCHIEF / MISCHIEF / RUN_AWAY`,正在捣乱不该被玩家的一次收纳打断)。
+- **节流 1.5 秒**,而且用的是游戏内时间(只由 `update(dt)` 推进)——不 update 就不会有第二次;
+  用户"戳猫刷倒计时"那条禁令同理,这个入口**不会重置判定倒计时**。
+- 测试 `tests/cat/nudge.test.ts` 9 项:事件种类、状态不变、倒计时不变、捣乱中不响应、机会用完不响应、
+  关卡没开猫不响应、结束后不响应、节流(含"不 update 不响应")、连点 20 次只响应 1 次、捣乱照常发生。
+
+四条必检(真实输出):
+
+```
+--test tests/*.test.ts        exit=0  58 项通过
+--test tests/cat/*.test.ts    exit=0  51 项通过
+tools/check-levels.ts         exit=0  全部 10 个关卡合格
+tools/audit-levels.ts         exit=0  体检通过:全部 10 关
+```
+
 ## 待确认的设计问题(需要你拍板)
 
 1. ~~驱赶可以 100% 躲掉捣乱~~ **已按你的决定改为"驱赶也消耗一次机会"**(2025-11-27)。

@@ -149,6 +149,19 @@ const PARTICLE_DUR = 0.4;
  */
 const PARTICLE_POOL_CAP = 20;
 
+/**
+ * ⚠️ **发布前必须改成 false** ⚠️
+ *
+ * 广告位(AD_CONFIG.rewardedVideoUnitId)还没填时,看广告的入口要不要直接发奖励。
+ * true  = 开发期:不发广告、直接把那一格给玩家,**只为了能验证链路**。
+ * false = 正式:提示「暂时没有广告,稍后再试」,不发奖。
+ *
+ * 为什么要有这个闸:如果只靠"adUnitId 是不是空的"来兜底,将来配置广告位的人
+ * 只要漏填一次,这条白送奖励的路径就会原样带到线上,而且它"工作正常",没人会发现。
+ * 所以用一个显式常量把它锁住,发布核对时逐项过。
+ */
+const DEV_GRANT_WITHOUT_AD = true;
+
 // ===== 猫咪的玩家操作反馈(B 的 nudge)=====
 /** happy(玩家收纳成功):轻轻胀一下再回来,0.3 秒 */
 const NUDGE_HAPPY_DUR = 0.3;
@@ -559,9 +572,13 @@ export class GameView extends Component {
         // 玩家自己看到一半关掉的,安静回到原画面,不要弹指责性提示
         if (reason === 'closed-early') return;
         if (reason === 'no-ad-unit') {
-          // 开发期还没配广告位:直接把这一格发了,并在控制台说清楚。
-          // 一旦 AD_CONFIG.rewardedVideoUnitId 填上,这条路径就永远不会走到。
-          console.log('[GameView] 广告位还没配置(开发期),本次直接发放奖励');
+          // 广告位还没配。**能不能白送由 DEV_GRANT_WITHOUT_AD 决定,不由"id 是不是空的"决定** ——
+          // 后者会在漏填配置时把免费奖励原样带到线上,而且看起来一切正常。
+          if (!DEV_GRANT_WITHOUT_AD) {
+            this.flashHint('暂时没有广告,稍后再试');
+            return;
+          }
+          console.log('[GameView] 广告位还没配置,DEV_GRANT_WITHOUT_AD=true,本次直接发放奖励(发布前必须改为 false)');
           this.grantBonusSlot(true);
           return;
         }

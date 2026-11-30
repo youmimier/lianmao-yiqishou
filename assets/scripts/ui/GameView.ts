@@ -536,24 +536,53 @@ export class GameView extends Component {
    * 没有 adUnitId 或没广告库存时,只提示"暂时没有广告",然后安静退回失败页,
    * 玩家仍然可以点「重玩本关」继续——绝不能卡在加载中。
    */
+  /**
+   * 看广告 → 本关临时暂存槽 +1。
+   * 两个入口共用:游戏进行中点「看广告 +1 格」,失败后点「看广告复活」。
+   * 奖励由 GameState.grantTemporarySlots(1) 发放 —— **广告层只负责"看完没有",绝不直接改游戏状态**。
+   * 加完格子后失败状态会自动重新判定(失败是算出来的,不是标记),所以复活=接着玩,不是重开。
+   */
   private onWatchAd() {
     if (this.adLoading) return;
+    const state = this.state;
+    if (!state || !state.canGrantTemporarySlots()) return;
     this.adLoading = true;
     this.refresh();
     AdManager.showRewardedVideo(
       () => {
-        // 奖励内容还没定(要不要给临时暂存槽 / 复活保留进度),首版按 D 的建议先做成"直接重开本关"
         this.adLoading = false;
-        this.startLevel(this.levelIndex);
+        this.grantBonusSlot();
       },
       (reason) => {
         this.adLoading = false;
         this.refresh();
-        // 玩家自己看到一半关掉的,安静回到失败页,不要弹指责性提示
+        // 玩家自己看到一半关掉的,安静回到原画面,不要弹指责性提示
         if (reason === 'closed-early') return;
+        if (reason === 'no-ad-unit') {
+          // 开发期还没配广告位:直接把这一格发了,并在控制台说清楚。
+          // 一旦 AD_CONFIG.rewardedVideoUnitId 填上,这条路径就永远不会走到。
+          console.log('[GameView] 广告位还没配置(开发期),本次直接发放奖励');
+          this.grantBonusSlot(true);
+          return;
+        }
         this.flashHint('暂时没有广告,稍后再试');
       },
     );
+  }
+
+  /** 真正发奖励:本关暂存槽 +1。加不了就说明白为什么,不让玩家白等 */
+  private grantBonusSlot(devFallback = false) {
+    const state = this.state;
+    if (!state) return;
+    const wasLost = state.status === 'lost';
+    if (state.grantTemporarySlots(1)) {
+      AudioManager.play('win');
+      this.flashHint((wasLost ? '复活了!多一格继续收' : '多了一格,继续收') + (devFallback ? '(开发期直接发放)' : ''));
+      this.refresh();
+      return;
+    }
+    this.refresh();
+    this.flashHint('这个局面加一格也解不开,试试重玩本关');
   }
 
   private onTapSlot(s: number) {
@@ -578,7 +607,7 @@ export class GameView extends Component {
     this.refresh();
     if (r.ok && r.target !== undefined) {
       const to = r.kind === 'bin' ? this.binScreenPos(r.target) : this.slotScreenPos(r.target);
-      this.flyItem(from, to, spec.type, SLOT_SIZE, r.kind === 'bin' ? r.target : -1);
+      this.flyItem(from, to, spec.type, this.slotLayout().size, r.kind === 'bin' ? r.target : -1);
     }
   }
 
@@ -1095,12 +1124,11 @@ export class GameView extends Component {
     return { x: -totalW / 2 + BIN_W / 2 + p * (BIN_W + gap), y: BIN_Y };
   }
 
-  /** 暂存槽第 s 格的中心(和 drawSlots 同一套算式) */
+  /** 暂存槽第 s 格的中心(和 drawSlots 共用 slotLayout()) */
   private slotScreenPos(s: number): { x: number; y: number } {
-    const cap = this.state!.slots.capacity;
-    const gap = 14;
-    const totalW = cap * SLOT_SIZE + (cap - 1) * gap;
-    return { x: -totalW / 2 + SLOT_SIZE / 2 + s * (SLOT_SIZE + gap), y: SLOT_Y };
+    const L = this.slotLayout();
+    const totalW = L.cap * L.size + (L.cap - 1) * L.gap;
+    return { x: -totalW / 2 + L.size / 2 + s * (L.size + L.gap), y: SLOT_Y };
   }
 
   /**
@@ -2010,29 +2038,56 @@ export class GameView extends Component {
   }
 
   /** 底部暂存槽 */
+  /**
+   * 暂存槽排布。**绘制、点击反算、飞行动画三处共用这一份**,改一处就全对。
+   *
+   * 为什么不能写死 110:容量 5 时 5×110 + 4×14 = 606,正好装进 648 宽的底部底板;
+   * 看广告加槽后变成 6 格(6×110+5×14 = 730)就会顶出底板和屏幕,
+   * 7 格更夸张。所以超过 5 格时按底板内宽 636 等比收小。
+   */
+  private slotLayout(): { size: number; gap: number; cap: number } {
+    const cap = this.state ? this.state.slots.capacity : 5;
+    if (cap <= 5) return { size: SLOT_SIZE, gap: 14, cap };
+    const gap = 12;
+    const size = Math.floor((636 - (cap - 1) * gap) / cap);
+    return { size, gap, cap };
+  }
+
   private drawSlots(root: Node, state: GameState) {
-    const cap = state.slots.capacity;
-    const gap = 14;
-    const totalW = cap * SLOT_SIZE + (cap - 1) * gap;
-    this.makeLabel(root, '暂存槽', 0, SLOT_Y + SLOT_SIZE / 2 + 34, 24, COLOR.brown);
+    const L = this.slotLayout();
+    const cap = L.cap;
+    const size = L.size;
+    const gap = L.gap;
+    const totalW = cap * size + (cap - 1) * gap;
+    const labelY = SLOT_Y + size / 2 + 34;
+    this.makeLabel(root, '暂存槽', 0, labelY, 24, COLOR.brown);
+
+    // 看广告加一格:只在"还能加"的时候出现,加过就消失(每关只有一次,失败后复活是另一次)
+    // 打架期间所有状态变更都锁住,这个入口同样藏起来(和物品/暂存槽点击一致的规矩)
+    const fightLocked = !!this.cat && this.cat.isInputLocked;
+    if (state.status === 'playing' && state.canGrantTemporarySlots() && !this.adLoading && !fightLocked) {
+      // x=235:按钮右缘 315,留在底部底板(±324)里面,不悬空
+      this.makeMiniButton(root, '看广告 +1 格', 235, labelY, 160, 40, () => this.onWatchAd());
+    }
+
     for (let s = 0; s < cap; s++) {
-      const cx = -totalW / 2 + SLOT_SIZE / 2 + s * (SLOT_SIZE + gap);
-      const n = this.makeNode('slot' + s, root, cx, SLOT_Y, SLOT_SIZE, SLOT_SIZE);
+      const cx = -totalW / 2 + size / 2 + s * (size + gap);
+      const n = this.makeNode('slot' + s, root, cx, SLOT_Y, size, size);
       const idx = state.slots.slots[s];
       if (idx < 0) {
         const g = n.addComponent(Graphics);
         g.fillColor = rgb(COLOR.wood, 70);
-        g.roundRect(-SLOT_SIZE / 2, -SLOT_SIZE / 2, SLOT_SIZE, SLOT_SIZE, 16);
+        g.roundRect(-size / 2, -size / 2, size, size, 16);
         g.fill();
         g.strokeColor = rgb(COLOR.wood);
         g.lineWidth = 3;
-        g.roundRect(-SLOT_SIZE / 2, -SLOT_SIZE / 2, SLOT_SIZE, SLOT_SIZE, 16);
+        g.roundRect(-size / 2, -size / 2, size, size, 16);
         g.stroke();
       } else {
         const spec = state.items[idx];
         // 此刻有对应箱子可收的暂存物品正常显示,否则稍暗,提示"还不能放"
         const canPlace = state.bins.canAccept(spec.category);
-        this.drawItemBody(n, spec.category, spec.type, SLOT_SIZE, SLOT_SIZE, !canPlace, spec.key === true);
+        this.drawItemBody(n, spec.category, spec.type, size, size, !canPlace, spec.key === true);
         n.on(Node.EventType.TOUCH_END, () => this.onTapSlot(s));
       }
     }
@@ -2094,9 +2149,14 @@ export class GameView extends Component {
       }
       // 主按钮:重玩本关。绿色实心、更大、更靠上,视觉上明显是"正常继续游戏"的入口
       this.makeButton(panel, '重玩本关', 0, -30, 300, 88, () => this.startLevel(this.levelIndex));
-      // 次按钮:看广告再来一次。只描边、更小、更靠下,和主按钮明确区分
-      // (微信规范:广告不能遮挡或伪装成"继续游戏"按钮)
-      this.makeAdButton(panel, '看广告再来一次', 0, -150, 260, 60, () => this.onWatchAd());
+      // 次按钮:看广告复活 = 本关暂存槽 +1 并**保留当前局面接着玩**(不是重开)。
+      // 只描边、更小、更靠下,和主按钮明确区分(微信规范:广告不能伪装成"继续游戏"按钮)。
+      // 复活入口每关只有一次,用掉之后这个按钮就不再出现,免得玩家白看广告。
+      if (state.canRevive()) {
+        this.makeAdButton(panel, '看广告 +1 格,接着玩', 0, -150, 300, 60, () => this.onWatchAd());
+      } else if (state.bonusSlots > 0) {
+        this.makeLabel(panel, '本关的看广告机会已经用过了', 0, -150, 20, COLOR.wood);
+      }
     }
   }
 

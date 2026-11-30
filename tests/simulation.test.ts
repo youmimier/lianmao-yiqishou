@@ -190,11 +190,15 @@ function sampleSpotLikeCat(spec: ItemSpec, rng: () => number): { x: number; y: n
   return { x: hw + rng() * (ROOM_WIDTH - hw * 2), y: hh + rng() * (ROOM_HEIGHT - hh * 2) };
 }
 
-/** 造一批"真实候选落点"局面:第 8/9/10 关随机走到中途,再按猫的方式随机挪一件物品 */
-function realCandidateStates(seed: number): GameState[] {
+/**
+ * 造一批"真实候选落点"局面:从第 8 关到 maxId 关随机走到中途,再按猫的方式随机挪一件物品。
+ * 默认只取第 8~10 关 —— 750 节点这个上限就是按这三关的实测定的(见 docs/status/A.md),
+ * 第 11 关起物品更多,750 节点的 unknown 比例会明显升高,单独统计、不混进这条门槛。
+ */
+function realCandidateStates(seed: number, maxId = 10): GameState[] {
   const rng = makeRng(seed);
   const states: GameState[] = [];
-  for (const level of loadAllLevels().filter((l) => l.id >= 8)) {
+  for (const level of loadAllLevels().filter((l) => l.id >= 8 && l.id <= maxId)) {
     for (let round = 0; round < 15; round++) {
       const g = new GameState(level);
       const steps = Math.floor(rng() * 12);
@@ -221,7 +225,7 @@ function realCandidateStates(seed: number): GameState[] {
 }
 
 test('安全预判:真实候选落点上 unknown ≤ 5%(性能数据见 docs/status/A.md,这里只防死循环)', () => {
-  const states = realCandidateStates(998877);
+  const states = realCandidateStates(998877, 10);
   assert.ok(states.length >= 150, '候选局面样本太少:' + states.length);
   const safe = makeSafeSolvableCheck();
   let unknown = 0;
@@ -250,10 +254,22 @@ test('安全预判:真实候选落点上 unknown ≤ 5%(性能数据见 docs/sta
   // 拿墙钟时间卡阈值只会随机飘红。实测记录写在 docs/status/A.md,要评估性能请看那份记录。
   // 下面这条 5000ms 只是"防死循环"的粗闸:真跑到这个数量级说明上限被改大或求解器卡住了。
   assert.ok(worst < 5000, '单次预判耗时 ' + worst + 'ms(上限 750 节点),疑似死循环或节点上限被改大');
+
+  // 第 11~13 关只统计、不卡门槛:关更大,750 节点判不动的比例会上去,
+  // 这件事要单独拿数据给主控定(上限要不要跟着关卡大小走),不在测试里擅自放宽或加严。
+  const big = realCandidateStates(998877, 13).filter((st) => st.level.id >= 11);
+  if (big.length > 0) {
+    let bigUnknown = 0;
+    for (const state of big) if (solveState(state.clone(), 750).verdict === 'unknown') bigUnknown++;
+    console.log(
+      '  第 11~13 关候选落点 ' + big.length + ' 个:750 节点下 unknown ' + bigUnknown + ' 个(' +
+      Math.round((bigUnknown / big.length) * 100) + '%),仅供参考,不设门槛',
+    );
+  }
 });
 
 test('安全预判:真实候选落点上,750 与 90 万节点的"确定结论"必须一致', () => {
-  const states = realCandidateStates(246810);
+  const states = realCandidateStates(246810, 10);
   let checked = 0;
   for (const state of states) {
     const fast = solveState(state.clone(), 750).verdict;

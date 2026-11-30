@@ -19,16 +19,19 @@ const LEVEL_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'assets', 
 /** 设计约定:每关的物品件数 */
 const ITEM_COUNT: { [id: number]: number } = {
   1: 8, 2: 12, 3: 16, 4: 20, 5: 20, 6: 24, 7: 24, 8: 30, 9: 36, 10: 42,
+  11: 48, 12: 54, 13: 60,
 };
 
 /** 设计约定:每关的最大堆叠深度(1 = 完全不叠) */
 const MAX_DEPTH: { [id: number]: number } = {
   1: 1, 2: 1, 3: 1, 4: 2, 5: 2, 6: 2, 7: 3, 8: 2, 9: 3, 10: 3,
+  11: 3, 12: 3, 13: 3,
 };
 
 /** 设计约定:第 8~10 关的猫咪捣乱次数上限;第 1~7 关还没开猫 */
 const CAT_MISCHIEF: { [id: number]: number } = {
   1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 1, 9: 2, 10: 3,
+  11: 3, 12: 4, 13: 4,
 };
 
 /**
@@ -38,6 +41,7 @@ const CAT_MISCHIEF: { [id: number]: number } = {
  */
 const MIN_SLOTS: { [id: number]: number } = {
   3: 0, 4: 1, 5: 2, 6: 3, 7: 3, 8: 3, 9: 4, 10: 4,
+  11: 4, 12: 4, 13: 4,
 };
 
 /** 分类只能用这 6 种(界面 Palette.ts 里有对应的名字和颜色) */
@@ -53,9 +57,9 @@ function loadLevels(): LevelData[] {
 
 const levels = loadLevels();
 
-test('关卡 1~10 齐全,文件名与 id 一致', () => {
-  assert.equal(levels.length, 10);
-  assert.deepEqual(levels.map((l) => l.id), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+test('关卡 1~13 齐全,文件名与 id 一致', () => {
+  assert.equal(levels.length, 13);
+  assert.deepEqual(levels.map((l) => l.id), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
 });
 
 test('每关配置合法', () => {

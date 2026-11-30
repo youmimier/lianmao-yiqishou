@@ -285,6 +285,70 @@
 - [ ] 构建面板「调试模式」取消勾选
 - [ ] 控制台输出里不出现路径 / 广告位 / 账号等内部信息
 
+## 构建产物核对清单(构建第一次跑通后立即执行,只读不改)
+> 这些数字一旦测出来,就把 `docs/wechat/09-Mac构建与真机.md` 里"推算部分"替换成真值。
+> **量体积一律用 `stat -f%z` 求和,不用 `du`** —— `du` 报的是磁盘占用(含 .meta、块对齐),
+> 和"打进包里多少字节"是两件事,在卡 4MB 硬上限时用错单位会误导决策。
+
+### 1. 主包实际字节数(Mac 终端,在工程根目录)
+```sh
+find build/wechatgame -type f | xargs stat -f%z | awk '{s+=$1} END {printf "%.2f MB (%d 字节, %d 个文件)\n", s/1048576, s, NR}'
+```
+- 期望:**≤ 4.00 MB**;按当前估算应是 2.6 ~ 3.6 MB。
+- 若明显大于 3.7MB:先看是不是引擎没裁剪(构建面板高级选项只留 2D/UI/Sprite/Graphics/Label/Audio)。
+- 若接近或超 4MB:启用后备手段(见 `09-构建` 文档:删旧猫图 149KB → 音效控量 → 不做 BGM → 降尺寸)。
+
+### 2. 分包体积(若做了 Asset Bundle)
+```sh
+find build/wechatgame -maxdepth 2 -type d -name 'assets' -exec du -sh {} \;
+```
+- 期望:主包内 `assets/` 只有首场景和首关资源;分包各自独立。
+- 核对 `build/wechatgame/game.json` 里的 `subpackages` 列表,名字和目录要一一对上。
+
+### 3. 竖屏方向
+```sh
+cat build/wechatgame/game.json
+```
+- 期望:`"deviceOrientation": "portrait"`。
+- 若是 `landscape` 或没有该字段:构建面板「设备方向」选错了,重构建。
+
+### 4. AppID
+```sh
+cat build/wechatgame/project.config.json | grep -i appid
+```
+- 期望:你自己的 AppID。
+- 若还是 `wx6ac3f5090a6b99c5`(Cocos 默认测试值):构建面板没填,真机会报无权限。
+
+### 5. 调试模式是否残留
+```sh
+find build/wechatgame -name '*.map' | head
+```
+- 期望:**空**(没有任何 source map)。有 `.map` 说明是调试构建,发布前要取消「调试模式」重构建。
+- 顺带看 `project.config.json` 里的 `setting.urlCheck`、`compileType` 是否符合预期。
+
+### 6. 有没有把不该进包的东西打进去
+```sh
+find build/wechatgame -name '*.meta' | head
+find build/wechatgame -path '*docs*' | head
+```
+- 期望两者都为空。`.meta` 只是编辑器用的编号卡;`docs/art` 是源图(3.2MB),都在包外。
+
+### 7. 有没有误提交构建产物
+```sh
+git ls-files build | head
+git check-ignore -v build/wechatgame
+```
+- 期望:第一条**空**;第二条打印出 `.gitignore:6:build/`(说明被正确忽略)。
+- 若第一条有输出:立刻 `git rm -r --cached build`(不要删磁盘文件),单独提一个清理提交。
+
+### 8. 微信开发者工具侧的对照
+- 工具里「详情 → 本地代码」显示的主包 / 分包体积,要和第 1、2 步的数字对得上(误差应在 1% 内)。
+- 真机预览(右上角「预览」→ 扫码):确认竖屏、点击位置、猫咪动画、音效(有文件时)都正常。
+
+### 9. 记录方式
+把测到的真值补进 `09-Mac构建与真机.md` 的「推算部分」,并在本文件这一节末尾追加一行结论,例如:
+`2026-XX-XX 首次真实构建:主包 X.XX MB / 引擎估算 Y MB / 分包 Z 个`。
+
 ## Mac 真机验证进度
 - [x] 第 1、2 关完整玩通(点击入箱、胜利弹窗、星星、下一关)
 - [x] 第 8 关看到猫出现

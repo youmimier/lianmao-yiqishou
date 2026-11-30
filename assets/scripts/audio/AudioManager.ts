@@ -33,6 +33,25 @@ const MAX_VOICES = 3;
 
 /** 音频资源目录(相对 assets/resources) */
 const CLIP_DIR = 'audio';
+
+/**
+ * 文件名 ↔ 触发点对照表。**这是唯一真相**:以后往里丢文件,名字对上这里就生效,不用改代码。
+ * 表里是"音效名 = 文件名",触发点只在这里的记录里、代码注释里各写一次。
+ *   tap  点物品 / 点暂存槽         onTapItem、onTapSlot
+ *   pick 物品放进暂存槽            onTapItem/onTapSlot 成功且 kind==='slot'
+ *   drop 物品收进分类箱            onTapItem/onTapSlot 成功且 kind==='bin'
+ *   win  通关                      onTapItem/onTapSlot 的 status==='won'
+ *   cat  点猫、猫扒东西、打架阶段   onTapCat、handleCatEvents 的 mischief/CATFIGHT_*
+ *   bgm  背景音乐(可选,循环)      start() 里的 playMusic()
+ */
+const SOUND_TRIGGERS: { [name: string]: string } = {
+  tap: '点物品 / 点暂存槽',
+  pick: '放进暂存槽',
+  drop: '收进分类箱',
+  win: '通关',
+  cat: '点猫 / 猫扒东西 / 打架',
+  bgm: '背景音乐(循环,可选)',
+};
 /** 背景音乐的文件名 */
 const MUSIC_NAME = 'bgm';
 
@@ -55,6 +74,8 @@ class AudioManagerImpl {
   private loading: { [name: string]: boolean } = {};
   /** 缺文件的日志只打一次,不然 5 个音效会刷 5 行 */
   private missingLogged = false;
+  /** 预加载还在等几个文件回来;归零时汇总报一次缺哪些 */
+  private preloadLeft = -1;
 
   /** 背景音乐播放源,第一次用到才建 */
   private music: AudioSource | null = null;
@@ -132,11 +153,35 @@ class AudioManagerImpl {
       if (err || !clip) {
         this.clips[name] = null;
         this.logMissingOnce();
-        return;
+      } else {
+        this.clips[name] = clip;
       }
-      this.clips[name] = clip;
+      this.preloadTick();
     });
     return null; // 第一次调用必然还没加载完,这一声就是没有,别等
+  }
+
+  /** 预加载的进度计数:全部回来后汇总报一次"哪些音效没有文件" */
+  private preloadTick() {
+    if (this.preloadLeft <= 0) return;
+    this.preloadLeft -= 1;
+    if (this.preloadLeft > 0) return;
+    this.preloadLeft = 0;
+    const missing = this.missingSounds();
+    if (missing.length === 0) {
+      console.log('[AudioManager] 音效文件齐全:' + SOUND_NAMES.join(' / '));
+    } else {
+      console.log(
+        '[AudioManager] 还没有音频文件: ' + missing.join(' / ') +
+        ' —— 放进 assets/resources/' + CLIP_DIR + '/ 同名 .mp3 或 .wav 即自动生效。对照表: ' +
+        Object.keys(SOUND_TRIGGERS).map((k) => k + '=' + SOUND_TRIGGERS[k]).join('; '),
+      );
+    }
+  }
+
+  /** 当前缺文件的音效名(设置面板或调试时可以直接用) */
+  missingSounds(): SoundName[] {
+    return SOUND_NAMES.filter((n) => this.clips[n] === null);
   }
 
   private logMissingOnce(): void {
@@ -147,6 +192,8 @@ class AudioManagerImpl {
 
   /** 预加载全部音效。开局调一次,免得第一次点击的那一声被漏掉 */
   preload(): void {
+    if (this.preloadLeft > 0) return; // 已经在预加载了,别重复
+    this.preloadLeft = SOUND_NAMES.length;
     for (const n of SOUND_NAMES) this.clipOf(n);
   }
 

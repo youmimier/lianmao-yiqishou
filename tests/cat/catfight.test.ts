@@ -182,9 +182,24 @@ test('打架期间普通捣乱的倒计时暂停,打完继续走(不重置)', ()
   assert.equal(cat.checkTimer, timerAtFight, '打架期间倒计时暂停');
 
   cat.update(0.2); // 预警结束,开打
-  cat.update(0.6); // 开打动作放完
+  cat.update(0.6); // 开打动作 0.5 秒放完,多出来的 0.25 秒要还给普通倒计时
   assert.equal(cat.catfightPhase, 'none');
-  assert.equal(cat.checkTimer, timerAtFight, '打架结束也不重置倒计时');
+  // 打架全程 2 + 0.5 = 2.5 秒;这几帧一共走了 0.05 + 1.9 + 0.2 + 0.6 = 2.75 秒,
+  // 多出来的 0.25 秒不能被吞掉 —— 倒计时既不重置,也不少走。
+  assert.ok(Math.abs(cat.checkTimer - (timerAtFight - 0.25)) < 1e-9, '打架结束后多出来的时间继续走,不吞不重置');
+});
+
+test('带打架的大 dt 也和多步推进一致:预警/开打/散开都不吞时间', () => {
+  // 3 秒预警 + 0.5 秒开打 = 3.5;6.3 秒这一帧里打架整场走完,还剩 2.8 秒给普通倒计时
+  const a = makeCatRig(fightLevel(), { seed: 73 });
+  const b = makeCatRig(fightLevel(), { seed: 73 });
+  a.cat.update(6.3);
+  for (let i = 0; i < 63; i++) b.cat.update(0.1);
+  assert.equal(a.cat.catfightPhase, b.cat.catfightPhase);
+  assert.equal(a.cat.catfightCount, b.cat.catfightCount);
+  // 63 次 0.1 相加和大 dt 一次性推进在浮点上不可能逐位相同,差 1e-9 以内算一致
+  assert.ok(Math.abs(a.cat.checkTimer - b.cat.checkTimer) < 1e-9, '两次推进剩下的倒计时:' + a.cat.checkTimer + ' vs ' + b.cat.checkTimer);
+  assert.deepEqual(positions(a.game), positions(b.game), '打乱结果也要一样');
 });
 
 test('某一件会导致死局时跳过它,其它照挪', () => {

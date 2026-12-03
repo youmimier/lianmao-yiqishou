@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { makeItem, makeLevel } from '../helpers';
 import { makeCatRig, run, simpleLevel, positions } from './catHelpers';
 
 // 说明:simpleLevel() 里猫的判定间隔固定为 20 秒,默认时长:
@@ -257,4 +258,71 @@ test('progress:给界面做插值用,走到 1 时正好该抬爪', () => {
 
   run(cat, 5); // 一路跑完
   assert.equal(cat.progress, 0, '回到待机又是 0');
+});
+
+/**
+ * 造一个"槽满且没有有效操作"的局面(和 GameState 的复活测试同一套路):
+ * a1 在最下面,上面压着 d2、d1,暂存槽只有 1 格 —— 把最上面的 d1 放进槽里就直接判负。
+ * 这里额外打开猫咪,用来验证"失败 → 看广告复活"之后猫还会不会继续。
+ */
+function trappedCatLevel() {
+  const items = [
+    makeItem('a1', 'a', 0, 0, 200, 200),
+    makeItem('d2', 'd', 1, 1, 210, 200),
+    makeItem('d1', 'd', 2, 2, 220, 200),
+  ];
+  const level = makeLevel({
+    items,
+    bins: [
+      { category: 'a', capacity: 1 },
+      { category: 'd', capacity: 2 },
+    ],
+    slotCapacity: 1,
+    visibleBins: 1,
+  });
+  level.cat = { enabled: true, intervalMin: 20, intervalMax: 20, maxMischief: 3, catfightEnabled: false };
+  return level;
+}
+
+test('失败后看广告复活:猫照常回来捣乱(不会被永久关掉)', () => {
+  const { cat, game } = makeCatRig(trappedCatLevel(), { seed: 91 });
+  cat.update(20.05); // 猫正走向目标的时候……
+  assert.equal(cat.state, 'WALK');
+  assert.equal(game.tapItem(2).ok, true); // ……玩家把 d1 塞进最后一格,直接判负
+  assert.equal(game.status, 'lost');
+  cat.update(0.1);
+  assert.equal(cat.state, 'IDLE', '本关结束时先把手上的动作收掉');
+  assert.ok(cat.checkTimer > 0 && cat.checkTimer <= 20, '下一次判定已经重新排上:' + cat.checkTimer);
+
+  assert.equal(game.grantTemporarySlots(1), true, '看广告复活:暂存槽 +1');
+  assert.equal(game.status, 'playing');
+  assert.ok(cat.checkTimer < Infinity, '复活后必须重新排上判定倒计时');
+
+  run(cat, 30);
+  assert.equal(game.mischiefCount, 1, '复活后猫要照常判定、照常捣乱');
+});
+
+test('打架预警时关卡失败:复活后这一架还会来(不因一次临时失败被永久取消)', () => {
+  const level = trappedCatLevel();
+  level.cat.maxMischief = 0; // 只看打架
+  level.cat.catfightEnabled = true;
+  level.cat.catfightTriggerMin = 3;
+  level.cat.catfightTriggerMax = 3;
+  level.cat.catfightWarnSeconds = 2;
+  const { cat, game } = makeCatRig(level, { seed: 92 });
+
+  cat.update(3.05);
+  assert.equal(cat.catfightPhase, 'warn');
+
+  assert.equal(game.tapItem(2).ok, true);
+  assert.equal(game.status, 'lost');
+  cat.update(0.1);
+  assert.equal(cat.catfightPhase, 'none', '关卡结束时先把预警收掉');
+  const end = cat.drainEvents().filter((e) => e.type === 'CATFIGHT_END');
+  assert.equal((end[0] as { cancelled: boolean }).cancelled, true);
+  assert.equal(cat.catfightCount, 0, '这一架还没打成');
+
+  assert.equal(game.grantTemporarySlots(1), true);
+  run(cat, 15);
+  assert.equal(cat.catfightCount, 1, '复活后这一架要重新排上、照常打');
 });

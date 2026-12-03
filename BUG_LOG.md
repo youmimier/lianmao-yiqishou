@@ -36,3 +36,19 @@
 - 建议:构造时复制一份物品对象。
 - 状态:已修复(窗口 A):构造函数改为 `level.items.map(it => ({...it}))` 复制一份;`clone()` 也复制"当前"物品(因为猫咪可能挪过位置,不能从关卡数据重拷)。测试同上。
 - 相关文件:assets/scripts/logic/GameState.ts
+
+## BUG-3 失败后看广告复活,猫咪被永久关掉
+
+- 发现日期:2025-11-29(窗口 B 自查:玩家失败 → 复活 的流程接上之后)
+- 现象:猫正在走过去/抬爪/逃跑时关卡判负,玩家看广告复活(`GameState.grantTemporarySlots(1)` 把状态改回 `playing`)后,
+  猫**再也不会判定**,本关剩下的机会全部作废;如果在猫咪打架的预警阶段判负,这一架也会被永久取消,复活后不再来。
+- 复现步骤:造一个"点一下最上面的物品就判负"的关卡(暂存槽 1 格 + 三件叠一起),`cat.update(20.05)` 进入 WALK 后点物品判负,
+  `grantTemporarySlots(1)` 复活,再推进 60 秒 → `mischiefCount` 一直是 0。
+- 原因:`CatSystem` 在关卡结束时把 `checkTimer` 设成 `Infinity`,打架收尾把 `catfightCancelled` 设成 true ——
+  这两处都是"本关不再行动"的语义,但失败是**可能被复活推翻的临时状态**。
+- 修复:关卡结束只"收起手上的动作"(取消进行中的捣乱/预警,发 `CATFIGHT_END(cancelled)`),
+  判定倒计时按 interval 重新排上;预警就被打断的架在复活后按同样的触发窗重新排期;真正开打过的架不重排(物品已经乱过了)。
+  收尾函数做成幂等 —— 关卡结束期间每帧都会调用它。
+- 验证:`tests/cat/statemachine.test.ts` 新增 2 项(复活后照常捣乱 / 复活后这一架还会来),猫测试 77 项全绿。
+- 状态:已修复、已验证(Node 测试;真机复活流程未重跑)
+- 相关文件:assets/scripts/logic/cat/CatSystem.ts、tests/cat/statemachine.test.ts

@@ -217,6 +217,27 @@ test('找不到空位时走兜底:用求解器预判,而且只试很少几次', 
   assert.equal(game2.items[1].x, 320, '什么都没动');
 });
 
+test('同一关的三次捣乱落在三件不同的物品上(不反复扒同一件)', () => {
+  const level = simpleLevel();
+  level.cat.catfightEnabled = false; // 只看普通捣乱,免得打架插进来打乱时间线
+  const { cat, game } = makeCatRig(level, { seed: 93 });
+  const events = run(cat, 100); // 20 / 40 / 60 秒各判定一次
+  const targets = events.filter((e) => e.type === 'mischief').map((e) => (e as { itemIndex: number }).itemIndex);
+  assert.equal(targets.length, 3, '三次机会都用上了');
+  assert.equal(new Set(targets).size, 3, '三件不同的物品:' + targets.join(','));
+  assert.equal(game.mischiefCount, 3);
+  assert.deepEqual([...cat.movedTargets].sort(), targets.slice().sort(), '挪过的物品都记下来了');
+});
+
+test('场上只剩扒过的那件可扒时,照样选它(只是排在队尾,不是禁止)', () => {
+  const items = [makeItem('low', 'x', 0, 0, 200, 200), makeItem('top', 'x', 1, 1, 210, 210)];
+  const game = makeHost(makeLevel({ items, bins: [{ category: 'x', capacity: 2 }] }));
+  const avoid = new Set([1]); // 唯一能扒的那件"已经扒过"
+  const plan = findMischiefPlan(game, makeRng(94), makeCatTiming(), solverCheck, avoid);
+  assert.ok(plan, '不能因为都扒过就放弃');
+  assert.equal(plan.itemIndex, 1);
+});
+
 test('随机关卡反复捣乱:每次之后都可解、物品守恒、没有死局', () => {
   const rng = makeRng(20240601);
   let levels = 0;

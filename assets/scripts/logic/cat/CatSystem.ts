@@ -103,6 +103,12 @@ export class CatSystem {
   events: CatEvent[];
   /** 上一次响应"玩家操作反馈"的游戏内时刻;-Infinity 表示还没响应过 */
   lastNudgeAt: number;
+  /**
+   * 本关已经被普通捣乱挪过的物品下标。
+   * 选目标时优先避开它们:三次机会落在三件不同的物品上,比猫反复扒拉同一件更像"猫在到处捣乱"。
+   * 只是"优先避开",不是禁止 —— 场上只剩它可扒时照扒不误。
+   */
+  readonly movedTargets: Set<number>;
 
   // ===== 多猫 =====
   /** 同时在场的猫(素材前缀,如 cow/tux/grey/silver) */
@@ -143,6 +149,7 @@ export class CatSystem {
     this.plan = null;
     this.events = [];
     this.lastNudgeAt = Number.NEGATIVE_INFINITY;
+    this.movedTargets = new Set<number>();
 
     // 多猫:catIds 决定用哪几张图,catCount 决定同时在场几只(1~4)
     const rawIds = Array.isArray(opts.config.catIds) ? opts.config.catIds.filter((x) => typeof x === 'string' && x.length > 0) : [];
@@ -162,15 +169,18 @@ export class CatSystem {
     const fightable = this.isEnabled() && this.catfight.enabled && this.catfight.maxPerLevel > 0;
     this.catfightDueAt = fightable ? this.pickCatfightDue() : Number.POSITIVE_INFINITY;
     // 已经成功捣乱过的次数记在 GameState 上,重建猫咪系统时接着算,不重复消耗机会
-    this.spent = Math.max(0, Math.floor(this.host.mischiefCount));
+    const already = Math.floor(Number(this.host.mischiefCount));
+    this.spent = Number.isFinite(already) && already > 0 ? already : 0;
     // 第一次判定也从"开局后 20~30 秒"开始算
     this.checkTimer = this.isEnabled() ? this.pickInterval() : Infinity;
   }
 
   /** 本关还剩几次机会(捣乱成功和被驱赶都会消耗) */
   get quotaLeft(): number {
-    const max = Math.max(0, Math.floor(this.config.maxMischief));
-    return Math.max(0, max - this.spent);
+    // maxMischief 写坏(缺字段 / NaN)时按 0 算:界面读 quotaLeft 也不会看到 NaN
+    const max = Math.floor(Number(this.config.maxMischief));
+    const cap = Number.isFinite(max) ? Math.max(0, max) : 0;
+    return Math.max(0, cap - this.spent);
   }
 
   /**
@@ -243,21 +253,21 @@ export class CatSystem {
     this.elapsed += dt;
     if (!this.isEnabled()) return;
     if (this.host.status !== 'playing') {
-      this.endCatfightForGameOver();
-      if (this.state !== 'IDLE') this.cancel('game-over');
+      this.endForGameOver();
       return;
     }
 
-    // 打架(含预警)期间:普通捣乱的倒计时暂停,这一帧的时间只给打架
-    if (this.catfightPhase !== 'none') {
-      this.advanceCatfight(dt);
-      return;
-    }
-
+    // 打架(含预警)期间:普通捣乱的倒计时暂停,这一帧的时间只给打架。
+    // 打架在这一帧里提前结束的话,多出来的时间照常还给普通捣乱,不会被吞掉。
     let left = dt;
+    if (this.catfightPhase !== 'none') {
+      left = this.advanceCatfight(left);
+      if (this.catfightPhase !== 'none' || left <= 0) return;
+    }
+
     for (let guard = 0; guard < MAX_STEPS_PER_UPDATE && left > 0; guard++) {
       if (this.host.status !== 'playing') {
-        if (this.state !== 'IDLE') this.cancel('game-over');
+        this.endForGameOver();
         return;
       }
 
@@ -272,8 +282,10 @@ export class CatSystem {
             if (this.checkTimer !== Infinity) this.checkTimer = Math.max(0, this.checkTimer - before);
             left -= before;
             this.startCatfightWarn();
-            if (left > 0) this.advanceCatfight(left);
-            return;
+            // 预警/开打在这一帧里就走完的话,剩下的时间继续给普通捣乱
+            left = this.advanceCatfight(left);
+            if (this.catfightPhase !== 'none' || left <= 0) return;
+            continue;
           }
         }
         // 待机:倒计时到 0 就开始下一次判定
@@ -370,19 +382,18 @@ export class CatSystem {
 
   // ---------- 猫打架 ----------
 
-  /** 预定开打时刻:在 [triggerMin, triggerMax] 之间随机 */
-  private pickCatfightDue(): number {
+  /** 从现在起,还要过多久才可能开打:在 [triggerMin, triggerMax] 之间随机 */
+  private pickCatfightDelay(): number {
     const min = Math.max(0, this.catfight.triggerMin);
     const max = Math.max(min, this.catfight.triggerMax);
     if (!Number.isFinite(min) || !Number.isFinite(max)) return Number.POSITIVE_INFINITY;
     return min + this.rng() * (max - min);
   }
 
-  /** 现在能不能开打:本关还没打过/没取消、时间到了、猫空闲 */
-  private canStartCatfight(): boolean {
-    if (!this.catfightPending) return false;
-    if (!(this.elapsed >= this.catfightDueAt)) return false;
-    return true;
+  /** 预定开打时刻(绝对时间):从现在起 [triggerMin, triggerMax] 秒之间 */
+  private pickCatfightDue(): number {
+    const delay = this.pickCatfightDelay();
+    return Number.isFinite(delay) ? this.elapsed + delay : Number.POSITIVE_INFINITY;
   }
 
   /** 进入聚集预警(这 3 秒里点任意一只猫可以取消整场) */
@@ -394,20 +405,32 @@ export class CatSystem {
     if (this.catfightTimer <= 0) this.fight();
   }
 
-  /** 推进打架阶段 */
-  private advanceCatfight(dt: number): void {
-    if (this.catfightPhase === 'none') return;
-    this.catfightTimer -= dt;
-    if (this.catfightTimer > 0) return;
-    if (this.catfightPhase === 'warn') {
-      this.fight();
-      return;
+  /**
+   * 推进打架阶段。返回值是"打架已经结束、这一帧还剩多少秒",交还给普通捣乱的倒计时。
+   * 预警→开打、开打→散开这两次切换都不吞时间:传进来的 dt 比剩余时长长时,
+   * 多出来的部分顺延到下一阶段(和普通状态机的处理一致)。
+   */
+  private advanceCatfight(dt: number): number {
+    let left = Math.max(0, dt);
+    for (let guard = 0; guard < MAX_STEPS_PER_UPDATE && left > 0; guard++) {
+      if (this.catfightPhase === 'none') return left;
+      if (this.catfightTimer > left) {
+        this.catfightTimer -= left;
+        return 0;
+      }
+      left -= Math.max(0, this.catfightTimer);
+      this.catfightTimer = 0;
+      if (this.catfightPhase === 'warn') {
+        this.fight();
+        continue;
+      }
+      // 开打动作放完 → 散开
+      this.catfightPhase = 'none';
+      this.catfightDueAt = Number.POSITIVE_INFINITY;
+      this.emit({ type: 'CATFIGHT_END', cats: this.cats.slice(), cancelled: false, time: this.elapsed });
+      return left;
     }
-    // 开打动作放完 → 散开
-    this.catfightPhase = 'none';
-    this.catfightTimer = 0;
-    this.catfightDueAt = Number.POSITIVE_INFINITY;
-    this.emit({ type: 'CATFIGHT_END', cats: this.cats.slice(), cancelled: false, time: this.elapsed });
+    return this.catfightPhase === 'none' ? left : 0;
   }
 
   /**
@@ -477,14 +500,31 @@ export class CatSystem {
     this.emit({ type: 'CATFIGHT_END', cats: this.cats.slice(), cancelled: true, time: this.elapsed });
   }
 
-  /** 关卡结束时把进行中的打架收掉(不计数) */
-  private endCatfightForGameOver(): void {
+  /**
+   * 关卡结束(胜利/失败)时的收尾。
+   * 关键:**不把猫永久关掉** —— 玩家看完广告复活后 GameState 会回到 playing,
+   * 猫必须照常继续(判定倒计时重新排上、没打成的架重新排期)。
+   * 这个方法每帧都会被调用,所以必须幂等:收过一次之后什么都不做。
+   */
+  private endForGameOver(): void {
+    if (this.state !== 'IDLE') {
+      const itemIndex = this.targetItem;
+      this.plan = null;
+      this.emit({ type: 'cancelled', reason: 'game-over', itemIndex, time: this.elapsed });
+      this.state = 'IDLE';
+      this.stateTimer = 0;
+      this.emit({ type: 'state', state: 'IDLE', cat: -1, time: this.elapsed });
+      // 复活后照常判定;机会真用完了才不再排
+      this.checkTimer = this.hasQuota() ? this.pickInterval() : Infinity;
+    }
     if (this.catfightPhase === 'none') return;
+    const wasWarn = this.catfightPhase === 'warn';
     this.catfightPhase = 'none';
     this.catfightTimer = 0;
-    this.catfightDueAt = Number.POSITIVE_INFINITY;
-    this.catfightCancelled = true;
     this.emit({ type: 'CATFIGHT_END', cats: this.cats.slice(), cancelled: true, time: this.elapsed });
+    // 预警就被打断的架:这一架根本没打成,复活后按同样的触发窗重新排一次。
+    // (开打中途被打断的,物品已经乱过了,catfightCount 也已经记上,不再重排)
+    this.catfightDueAt = wasWarn && this.catfightPending ? this.elapsed + this.pickCatfightDelay() : Number.POSITIVE_INFINITY;
   }
 
   // ---------- 内部 ----------
@@ -515,7 +555,8 @@ export class CatSystem {
     }
     // 由哪只猫执行这次捣乱:随机(四只猫共用同一套次数预算,所以只挑一只)
     this.activeCat = this.cats.length > 0 ? Math.floor(this.rng() * this.cats.length) : -1;
-    const plan = findMischiefPlan(this.host, this.rng, this.timing, this.canStillWin);
+    // 本关已经扒过的物品排在候选队尾:三次机会落在三件不同的东西上,更像"到处捣乱"
+    const plan = findMischiefPlan(this.host, this.rng, this.timing, this.canStillWin, this.movedTargets);
     if (!plan) {
       // 场上没有能安全扒拉的物品:这次不捣乱,排下一次
       this.emit({ type: 'cancelled', reason: 'no-candidate', itemIndex: -1, time: this.elapsed });
@@ -574,6 +615,7 @@ export class CatSystem {
     // 计一次捣乱(影响星级),并消耗一次机会。数量守恒由 CatSafety 保证
     this.host.mischiefCount += 1;
     this.spent += 1;
+    this.movedTargets.add(plan.itemIndex);
     this.emit({ type: 'mischief', itemIndex: plan.itemIndex, from, to: { x: plan.to.x, y: plan.to.y }, time: this.elapsed });
     this.enter('MISCHIEF', this.timing.mischiefSeconds);
   }
@@ -582,13 +624,6 @@ export class CatSystem {
   private cancel(reason: CatCancelReason, itemIndex = this.targetItem): void {
     this.plan = null;
     this.emit({ type: 'cancelled', reason, itemIndex, time: this.elapsed });
-    if (reason === 'game-over') {
-      this.state = 'IDLE';
-      this.stateTimer = 0;
-      this.checkTimer = Infinity;
-      this.emit({ type: 'state', state: 'IDLE', cat: -1, time: this.elapsed });
-      return;
-    }
     this.enter('RUN_AWAY', this.timing.runAwaySeconds);
   }
 

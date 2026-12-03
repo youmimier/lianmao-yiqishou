@@ -168,10 +168,26 @@ function searchPlan(
 }
 
 /**
+ * 把候选顺序排好:先随机打乱,再把"本关已经扒过的"挪到队尾。
+ * 这样只要场上还有没扒过的物品就优先用新的;实在只剩老目标,也不会因此不捣乱。
+ */
+function orderTargets(list: number[], rng: () => number, avoid?: ReadonlySet<number>): void {
+  shuffle(list, rng);
+  if (!avoid || avoid.size === 0) return;
+  const fresh: number[] = [];
+  const used: number[] = [];
+  for (const i of list) (avoid.has(i) ? used : fresh).push(i);
+  list.length = 0;
+  for (const i of fresh) list.push(i);
+  for (const i of used) list.push(i);
+}
+
+/**
  * 找一次捣乱:选出目标物品和安全落点。找不到返回 null,本次不捣乱。
  *
  * 顺序:先找空位(快路,纯几何、可证明安全,不跑求解器);找不到空位才退回到
  * "改变遮挡"的落点(慢路,跑求解器,次数很少)。
+ * avoid 里的物品排在候选队尾(本关已经扒过的那几件),不影响"仍可解"的判断。
  * 随机数由调用方注入,同一 seed 结果完全一致,便于复现和测试。
  */
 export function findMischiefPlan(
@@ -179,14 +195,17 @@ export function findMischiefPlan(
   rng: () => number,
   timing: CatTiming,
   canStillWin: SolvableCheck,
+  avoid?: ReadonlySet<number>,
 ): MischiefPlan | null {
   const targets = listTargets(host);
   if (targets.length === 0) return null;
-  shuffle(targets, rng);
+  orderTargets(targets, rng, avoid);
 
   // 快路:只找"一件遮挡关系都不改变"的落点。这种搬家可证明不会造成死局,不用跑求解器。
   // (密集关卡上求解一次要上百毫秒,放在这里会卡帧)
-  const free = searchPlan(host, targets, rng, timing, Math.max(1, Math.floor(timing.planAttempts)), true, canStillWin);
+  // 采样次数至少覆盖每个候选一次:60 件的关卡不该因为"只试了 40 次"就白白放弃这次捣乱。
+  const freeTries = Math.max(Math.max(1, Math.floor(timing.planAttempts)), targets.length);
+  const free = searchPlan(host, targets, rng, timing, freeTries, true, canStillWin);
   if (free) return free;
 
   // 慢路:要改变遮挡关系了,这时候每个候选落点都必须用求解器预判"搬完以后还能通关",

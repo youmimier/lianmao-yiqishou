@@ -287,3 +287,28 @@ function hardLevel(): LevelData {
     stars: { two: { maxMischief: 2, maxPeakSlots: 4 }, three: { maxMischief: 0, maxPeakSlots: 2 } },
   };
 }
+
+/**
+ * 第 11~13 关(48 / 54 / 60 件)在**生产接线**下的最慢一帧:只打印,不做时间断言。
+ * 这里用 C 在 GameView 里传的同一个 makeSafeSolvableCheck(),大暴走也走默认预算 ——
+ * 测的就是玩家实际会碰到的那条路径。数据同时记在 docs/status/B.md。
+ */
+test('第 11~13 关:生产接线下最慢一帧(只打印,数据见 docs/status/B.md)', () => {
+  for (const file of ['level_11.json', 'level_12.json', 'level_13.json']) {
+    const level = loadLevelFile(file);
+    const game = new GameState(level);
+    const cat = new CatSystem({ host: game, config: level.cat, rng: makeRng(5), canStillWin: makeSafeSolvableCheck() });
+    let worst = 0;
+    let over16 = 0;
+    for (let i = 0; i < 12000; i++) {
+      const t0 = performance.now();
+      cat.update(0.016); // 60 FPS,一共 192 秒(足够走完捣乱 + 打架大暴走)
+      const dt = performance.now() - t0;
+      if (dt > worst) worst = dt;
+      if (dt > 16) over16++;
+      cat.drainEvents();
+    }
+    console.log('  ' + file + ':' + game.items.length + ' 件,192 秒内最慢一帧 ' + worst.toFixed(1) + 'ms,超过 16ms 的帧 ' + over16 + ' 个');
+    assert.ok(worst < 5000, '最慢一帧至少不能卡死(粗闸,耗时受机器和 GC 影响)');
+  }
+});

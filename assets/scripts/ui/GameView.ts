@@ -109,6 +109,10 @@ const CARD_ART: { [name: string]: { kind: 'item' | 'bin' | 'cat'; key: string }[
   ],
 };
 
+/** 抬爪预警圈的两层颜色。提成常量:原来每帧每只猫都要 new 两个 Color */
+const ALERT_COLOR_IN = new Color(226, 120, 90, 235);
+const ALERT_COLOR_OUT = new Color(226, 120, 90, 120);
+
 /** 一只猫的画面数据。位置每帧由 drawCat 算,这里只存节点引用和各段动画的起点 */
 interface CatView {
   /** 猫的品种,和素材前缀一致:cow / tux / grey / silver */
@@ -128,6 +132,25 @@ interface CatView {
   from: { x: number; y: number };
   /** 待机浮动的相位差,四只错开才不会像复制粘贴 */
   bob: number;
+  /**
+   * 下面全是**性能缓存**。手机端每帧都做 getComponent / 字符串拼接 / new Vec3 会明显掉帧,
+   * 这些引用在 buildCatViews 里建节点时拿一次就够,运行期不再查。
+   */
+  alertG: Graphics;
+  bodyG: Graphics;
+  faceG: Graphics;
+  spriteC: Sprite | null;
+  uit: UITransform | null;
+  /** 当前贴图与它对应的动作名(动作没变就不重新查表和换图) */
+  framePose: string;
+  frame: SpriteFrame | null;
+  /** 上一帧已经画出来的状态,用来跳过没变化的层 */
+  drawnAlert: boolean;
+  drawnAngle: number;
+  drawnScale: number;
+  drawnFaceActive: boolean;
+  /** 手绘层当前有没有画东西(有贴图后要把这层清一次,之后就不再碰) */
+  drawnHandDrawn: boolean;
 }
 
 // ===== 手感特效(全部代码画,不依赖任何美术资源)=====
@@ -161,6 +184,13 @@ const PARTICLE_POOL_CAP = 20;
  * 所以用一个显式常量把它锁住,发布核对时逐项过。
  */
 const DEV_GRANT_WITHOUT_AD = true;
+
+/**
+ * ⚠️ **发布前改成 false** ⚠️
+ * 打开后会检测"整屏重画"的耗时,只在超过 16ms(掉一帧)时打一条日志,5 秒内最多一条。
+ * 用来判断"点一下卡一下"到底是重画太慢,还是别的原因。
+ */
+const DEV_PROFILE = true;
 
 // ===== 猫咪的玩家操作反馈(B 的 nudge)=====
 /** happy(玩家收纳成功):轻轻胀一下再回来,0.3 秒 */
@@ -242,6 +272,12 @@ export class GameView extends Component {
    * 落地 refresh 时清空。
    */
   private catfightFlying: number[] = [];
+  /** 上一次打"重画耗时"日志的时间,用来限流 */
+  private lastProfileAt = 0;
+  /** nudge 播放期间 body 的缩放不是 1,需要用这个标记在结束时复位一次 */
+  private nudgeRestScale = false;
+  /** 每帧都要改坐标/缩放,复用同一个 Vec3,避免每帧 new 出一堆小对象触发 GC 卡顿 */
+  private tmpVec = new Vec3();
   /** 当前帧的震动偏移,猫节点要跟着一起抖 */
   private shakeOffset = { x: 0, y: 0 };
   /** 屏幕震动的剩余时间/幅度(只震一次,幅度封顶 6px) */
@@ -656,12 +692,12 @@ export class GameView extends Component {
       const alert = this.makeNode('alert', node);
       const body = this.makeNode('body', node);
       const face = this.makeNode('face', body);
-      alert.addComponent(Graphics);
-      body.addComponent(Graphics);
-      face.addComponent(Graphics);
+      const alertG = alert.addComponent(Graphics);
+      const bodyG = body.addComponent(Graphics);
+      const faceG = face.addComponent(Graphics);
       // 贴图层:有图时显示它、隐藏手绘层;没图就反过来
       const sprite = this.makeNode('catSprite', body, 0, 0, CAT_DRAW_SIZE, CAT_DRAW_SIZE);
-      sprite.addComponent(Sprite);
+      const spriteC = sprite.addComponent(Sprite);
       sprite.active = false;
       node.active = false;
       node.on(Node.EventType.TOUCH_END, this.onCatTouch, this);
@@ -671,6 +707,15 @@ export class GameView extends Component {
         home,
         from: { x: home.x, y: home.y },
         bob: i * 1.7,
+        alertG, bodyG, faceG, spriteC,
+        uit: node.getComponent(UITransform),
+        framePose: '',
+        frame: null,
+        drawnAlert: false,
+        drawnAngle: 0,
+        drawnScale: 1,
+        drawnFaceActive: face.active,
+        drawnHandDrawn: false,
       });
     }
     // 猫是新加的子节点,会把星星粒子压到下面 —— 把特效层提回最上层
@@ -794,8 +839,8 @@ export class GameView extends Component {
     const a = done ? 0 : this.shakeAmp * (1 - this.shakeT / this.shakeDur);
     const ox = done ? 0 : Math.sin(this.shakeT * 92) * a;
     const oy = done ? 0 : Math.cos(this.shakeT * 67) * a * 0.6;
-    if (this.content && this.content.isValid) this.content.setPosition(new Vec3(ox, oy, 0));
-    if (this.fxLayer && this.fxLayer.isValid) this.fxLayer.setPosition(new Vec3(ox, oy, 0));
+    if (this.content && this.content.isValid) this.content.setPosition(this.tmpVec.set(ox, oy, 0));
+    if (this.fxLayer && this.fxLayer.isValid) this.fxLayer.setPosition(this.tmpVec.set(ox, oy, 0));
     this.shakeOffset = { x: ox, y: oy };
     if (done) this.shakeDur = 0;
   }
@@ -830,8 +875,11 @@ export class GameView extends Component {
    */
   private applyNudgePose(body: Node) {
     if (!this.nudgeKind) {
-      body.angle = 0;
-      body.setScale(new Vec3(1, 1, 1));
+      if (body.angle !== 0) body.angle = 0;
+      if (this.nudgeRestScale) {
+        this.nudgeRestScale = false;
+        body.setScale(this.tmpVec.set(1, 1, 1));
+      }
       return;
     }
     const dur = this.nudgeKind === 'happy' ? NUDGE_HAPPY_DUR : NUDGE_TILT_DUR;
@@ -840,13 +888,17 @@ export class GameView extends Component {
       // 点头:轻轻胀一下再回来,顺势前倾 4 度
       const e = Math.sin(Math.PI * u);
       const s = 1 + 0.12 * e;
-      body.setScale(new Vec3(s, s, 1));
+      this.nudgeRestScale = true;
+      body.setScale(this.tmpVec.set(s, s, 1));
       body.angle = -4 * e;
     } else {
       // 歪头:先歪过去、停住、再回正。用梯形而不是三角形,才有"歪着头看你"的感觉
       const ramp = Math.min(1, Math.min(u, 1 - u) / 0.25);
       body.angle = NUDGE_TILT_DEG * this.nudgeDir * ramp;
-      body.setScale(new Vec3(1, 1, 1));
+      if (this.nudgeRestScale) {
+        this.nudgeRestScale = false;
+        body.setScale(this.tmpVec.set(1, 1, 1));
+      }
     }
   }
 
@@ -951,13 +1003,14 @@ export class GameView extends Component {
         }
       }
 
-      v.pos = { x: px, y: py };
+      v.pos.x = px;
+      v.pos.y = py;
       // 待机时轻微上下浮动,幅度很小,不能像抽搐;四只错开相位
       let yy = py;
       if (cat.state === 'IDLE' && this.fightPhase === 'none') {
         yy += Math.sin(this.catClock * 2.2 + v.bob) * 4;
       }
-      v.node.setPosition(new Vec3(px + this.shakeOffset.x, yy + this.shakeOffset.y, 0));
+      v.node.setPosition(this.tmpVec.set(px + this.shakeOffset.x, yy + this.shakeOffset.y, 0));
 
       const preparing = isActive && cat.state === 'PREPARE_MISCHIEF';
       const alertOn = preparing || this.fightPhase === 'warn';
@@ -971,7 +1024,7 @@ export class GameView extends Component {
       // 只有"现在点它有用"的时候才把热区放到 CAT_HIT,平时缩到猫本身那么大,
       // 否则四只猫会在地毯上挖出四块点不到物品的死区
       const tappable = preparing || (isActive && cat.state === 'WALK') || this.fightPhase === 'warn';
-      const ut = v.node.getComponent(UITransform);
+      const ut = v.uit;
       if (ut) {
         const sz = tappable ? CAT_HIT : CAT_DRAW_SIZE;
         if (ut.width !== sz) ut.setContentSize(sz, sz);
@@ -1034,50 +1087,84 @@ export class GameView extends Component {
    */
   private paintCatAt(v: CatView, pose: string, alertOn: boolean, preparing: boolean) {
     const r = CAT_RADIUS;
-    const frame = this.catFrameFor(v.id, pose);
+    // 贴图只在"动作变了"时查一次。catFrameFor 里要做 `id + '_' + pose` 字符串拼接,
+    // 每帧都拼等于每帧分配内存,四只猫 60 帧就是 240 次/秒 —— 手机上会顶出 GC 抖动。
+    if (v.framePose !== pose) {
+      v.framePose = pose;
+      v.frame = this.catFrameFor(v.id, pose);
+    }
+    const frame = v.frame;
     const useSprite = !!frame;
-    // 打架时四只猫一起抖,看着才像在打
+
+    // 打架时四只猫一起抖,看着才像在打;角度没变就不写
     const jitter = this.fightPhase === 'fight'
       ? Math.sin(this.catClock * 34 + v.bob) * 8
       : preparing
         ? Math.sin(this.catClock * 18 + v.bob) * 3
         : 0;
-    v.body.angle = jitter * 0.6;
+    const angle = jitter * 0.6;
+    if (v.drawnAngle !== angle) {
+      v.drawnAngle = angle;
+      v.body.angle = angle;
+    }
 
-    // 第一层:预警圈。抬爪只有 1.6 秒能点,打架预警 3 秒 —— 都要显眼
-    const ga = v.alert.getComponent(Graphics)!;
-    ga.clear();
+    // ---- 第一层:预警圈 ----
+    // 只有真在预警时才每帧重画(它本身要脉动);不预警时最多清一次,之后完全不碰。
+    const ga = v.alertG;
     if (alertOn) {
+      ga.clear();
       // 猫 72 之后圈也要跟着收(半身 36):
       //   内圈半径 36+15=51(线宽 10),外圈半径 36+26=62(线宽 5),脉动 ±5,最大触达 70px
       // 内半径 51 > 猫半身 36,不会盖住猫自己;外半径 62 小于相邻物品中心间距(约 108)
       const pulse = Math.sin(this.catClock * 14 + v.bob) * 5;
       ga.lineWidth = 10;
-      ga.strokeColor = new Color(226, 120, 90, 235);
+      ga.strokeColor = ALERT_COLOR_IN;
       ga.circle(jitter * 0.5, 0, CAT_DRAW_SIZE / 2 + 15 + pulse);
       ga.stroke();
       ga.lineWidth = 5;
-      ga.strokeColor = new Color(226, 120, 90, 120);
+      ga.strokeColor = ALERT_COLOR_OUT;
       ga.circle(jitter * 0.5, 0, CAT_DRAW_SIZE / 2 + 26 + pulse);
       ga.stroke();
+      v.drawnAlert = true;
+    } else if (v.drawnAlert) {
+      ga.clear();
+      v.drawnAlert = false;
     }
 
-    // 第二层:身体。有图用图,没图手绘
-    const gb = v.body.getComponent(Graphics)!;
-    gb.clear();
+    // ---- 第二层:身体 ----
     if (useSprite) {
-      const sp = v.sprite.getComponent(Sprite)!;
-      if (sp.spriteFrame !== frame) sp.spriteFrame = frame;
-      if (!v.sprite.active) v.sprite.active = true;
-      // 抬爪时略微放大,和预警圈一起提示"该点它了"
-      const k = alertOn ? 1.12 : 1;
-      v.sprite.setScale(new Vec3(k, k, 1));
-    } else if (v.sprite.active) {
-      v.sprite.active = false;
+      const sp = v.spriteC;
+      if (sp) {
+        if (sp.spriteFrame !== frame) sp.spriteFrame = frame;
+        if (!v.sprite.active) v.sprite.active = true;
+        // 抬爪时略微放大,和预警圈一起提示"该点它了";倍数没变就不写缩放
+        const k = alertOn ? 1.12 : 1;
+        if (v.drawnScale !== k) {
+          v.drawnScale = k;
+          v.sprite.setScale(this.tmpVec.set(k, k, 1));
+        }
+      }
+      if (v.drawnFaceActive) {
+        v.face.active = false;
+        v.drawnFaceActive = false;
+      }
+      // 从"手绘"切到"贴图"时,把手绘层清一次;之后这个 Graphics 再也不碰
+      if (v.drawnHandDrawn) {
+        v.bodyG.clear();
+        v.drawnHandDrawn = false;
+      }
+      return; // 有图时耳朵和五官都不用画
     }
-    v.face.active = !useSprite;
-    if (useSprite) return; // 有图时不再画耳朵和五官
 
+    // ---- 没有美术图时的兜底手绘(冷路径:有图时上面已经 return) ----
+    if (v.sprite.active) v.sprite.active = false;
+    if (!v.drawnFaceActive) {
+      v.face.active = true;
+      v.drawnFaceActive = true;
+    }
+    const gb = v.bodyG;
+    gb.clear();
+    v.drawnHandDrawn = true;
     gb.fillColor = rgb(COLOR.wood);
     gb.moveTo(-r * 0.78, r * 0.42);
     gb.lineTo(-r * 0.30, r * 1.30);
@@ -1095,7 +1182,7 @@ export class GameView extends Component {
     gb.stroke();
 
     // 第三层:眼睛(预警时瞪大,平时偶尔眨一下)+ 胡须
-    const gf = v.face.getComponent(Graphics)!;
+    const gf = v.faceG;
     gf.clear();
     gf.fillColor = rgb(COLOR.text);
     gf.strokeColor = rgb(COLOR.text);
@@ -1217,7 +1304,7 @@ export class GameView extends Component {
       const grow = 1 + (FX_POP_SCALE - 1) * Math.sin(Math.PI * Math.min(1, f.t / FX_POP_DUR));
 
       if (f.kind === 'pop') {
-        f.node.setScale(new Vec3(grow, grow, 1));
+        f.node.setScale(this.tmpVec.set(grow, grow, 1));
         if (p >= 1) {
           this.dropFxNode(f.node);
           this.fxs.splice(k, 1);
@@ -1226,13 +1313,13 @@ export class GameView extends Component {
       }
 
       const e = p * p; // 缓入:先慢后快,像被箱子"吸"进去
-      f.node.setPosition(new Vec3(
+      f.node.setPosition(this.tmpVec.set(
         f.from.x + (f.to.x - f.from.x) * e,
         f.from.y + (f.to.y - f.from.y) * e,
         0,
       ));
       const s = grow * (1 - 0.72 * e);
-      f.node.setScale(new Vec3(s, s, 1));
+      f.node.setScale(this.tmpVec.set(s, s, 1));
       if (p >= 1) {
         this.dropFxNode(f.node);
         this.fxs.splice(k, 1);
@@ -1276,9 +1363,9 @@ export class GameView extends Component {
       const p = Math.min(1, s.t / s.dur);
       // 衰减的正弦:左右各 3px 抖两个来回,到 0.15 秒刚好停在 0
       const dx = SHAKE_AMP * (1 - p) * Math.sin(p * Math.PI * 4);
-      s.node.setPosition(new Vec3(s.baseX + dx, s.baseY, 0));
+      s.node.setPosition(this.tmpVec.set(s.baseX + dx, s.baseY, 0));
       if (p >= 1) {
-        s.node.setPosition(new Vec3(s.baseX, s.baseY, 0));
+        s.node.setPosition(this.tmpVec.set(s.baseX, s.baseY, 0));
         this.shakes.splice(k, 1);
       }
     }
@@ -1354,9 +1441,9 @@ export class GameView extends Component {
       p.vy -= 900 * dt; // 上抛后自由落体
       p.x += p.vx * dt;
       p.y += p.vy * dt;
-      p.node.setPosition(new Vec3(p.x, p.y, 0));
+      p.node.setPosition(this.tmpVec.set(p.x, p.y, 0));
       const sc = p.scale * (1 - 0.35 * u);
-      p.node.setScale(new Vec3(sc, sc, 1));
+      p.node.setScale(this.tmpVec.set(sc, sc, 1));
       p.op.opacity = Math.round(255 * (1 - u * u));
       if (u >= 1) {
         this.releaseParticle(p.node);
@@ -1383,6 +1470,7 @@ export class GameView extends Component {
   /** 根据当前状态整屏重画(原型阶段物品最多 30 件,重画开销可忽略) */
   private refresh() {
     if (!this.content) return;
+    const t0 = DEV_PROFILE ? performance.now() : 0;
     this.clearContent();
     const root = this.content;
 
@@ -1413,6 +1501,21 @@ export class GameView extends Component {
 
     // 设置面板永远画在最上层,压在结算弹窗之上
     if (this.showSettings) this.drawSettings(root);
+    if (DEV_PROFILE) this.reportRefreshCost(t0);
+  }
+
+  /**
+   * 重画耗时自检。整屏重画是每次点击都做的事,一次超过 16ms 就会掉一帧,
+   * 手机上表现为"点一下卡一下"。只在超阈值时打日志,且 5 秒内最多一条,不刷屏。
+   * 发布前把 DEV_PROFILE 改成 false。
+   */
+  private reportRefreshCost(t0: number) {
+    const ms = performance.now() - t0;
+    if (ms < 16) return;
+    const now = performance.now();
+    if (now - this.lastProfileAt < 5000) return;
+    this.lastProfileAt = now;
+    console.warn('[GameView] 重画耗时 ' + ms.toFixed(1) + 'ms(超过 16ms 会掉一帧),节点数约 ' + this.content!.children.length);
   }
 
   /**
@@ -1462,8 +1565,8 @@ export class GameView extends Component {
    * 顺序有讲究:先把实心星的路径攒完 fill 一次,再攒空心的路径 stroke 一次。
    * 反过来的话,后一次 fill 会把空心的那颗也涂实。
    */
-  private drawStarRow(parent: Node, cx: number, cy: number, r: number, got: number, total: number): Node {
-    const gap = r * 2.5;
+  private drawStarRow(parent: Node, cx: number, cy: number, r: number, got: number, total: number, gapFactor = 2.5): Node {
+    const gap = r * gapFactor;
     // 节点放在中心点、星星以 0 为中心排开:整排缩放时才是"从中间弹",不会往一边跑
     const n = this.makeNode('stars', parent, cx, cy, gap * total + r * 2, r * 2.6);
     const g = n.addComponent(Graphics);
@@ -1489,17 +1592,23 @@ export class GameView extends Component {
    *
    * 第 10 关有四张猫头,2×2 排、每个 24×24(整体 52×52),用同一块区域。
    */
-  private drawCardArt(card: Node, name: string): boolean {
+  private drawCardArt(card: Node, name: string, cardW = 300, cardH = 168): boolean {
     // 关卡名末尾的标点不参与查表。
     // 【踩过的坑】原来只去掉了「!」「！」,漏掉「?」「？」——第 5 关「谁把家弄乱了？」
     // 因此查表失败、插画不显示。教训:做字符串规范化,要么覆盖全部同类字符,要么根本别做。
     const list = CARD_ART[name.replace(/[!！?？。.，,、\s]+$/, '')];
     if (!list || list.length === 0) return false;
     const single = list.length === 1;
-    const size = single ? 48 : 24;
+    // 位置跟着卡片尺寸走:右下角,离右缘 8、离底 14(300×168 时正好是 (118,-46),和之前一致)
+    const kk = Math.min(1, cardH / 168, cardW / 300);
+    const size = Math.round((single ? 48 : 24) * kk);
+    const cx = cardW / 2 - 8 - size / 2;
+    const cy = -cardH / 2 + 14 + size / 2;
+    const half = Math.round(size * 0.55);
     const spots = single
-      ? [{ x: 118, y: -46 }]
-      : [{ x: 106, y: -34 }, { x: 130, y: -34 }, { x: 106, y: -58 }, { x: 130, y: -58 }];
+      ? [{ x: cx, y: cy }]
+      : [{ x: cx - half, y: cy + half }, { x: cx + half, y: cy + half },
+         { x: cx - half, y: cy - half }, { x: cx + half, y: cy - half }];
     let drew = false;
     for (let i = 0; i < list.length && i < spots.length; i++) {
       const sf = this.frameForArt(list[i]);
@@ -1592,9 +1701,9 @@ export class GameView extends Component {
       p.t += dt;
       const u = Math.min(1, p.t / p.dur);
       const s = 1 + 0.35 * Math.sin(Math.PI * u);
-      p.node.setScale(new Vec3(s, s, 1));
+      p.node.setScale(this.tmpVec.set(s, s, 1));
       if (u >= 1) {
-        p.node.setScale(new Vec3(1, 1, 1));
+        p.node.setScale(this.tmpVec.set(1, 1, 1));
         this.starPops.splice(k, 1);
       }
     }
@@ -1616,12 +1725,38 @@ export class GameView extends Component {
     // 尺寸按 10 关 / 2 列 / 5 行排满算过:
     // 网格宽 300*2+24 = 624(屏幕 720,两侧余 48);
     // 网格高 168*5+22*4 = 928,顶边 460、底边 -468,上下都留出约 170 的空白,不会头重脚轻
-    const cols = 2;
-    const CARD_W = 300;
-    const CARD_H = 168;
-    const GAP_X = 24;
-    const GAP_Y = 22;
+    // 网格参数**按关卡数算**,不再写死 2 列 × 5 行。
+    // 关卡从 10 增到 13 时,原来那套固定网格会拉到 y=-848(屏幕只有 -640),
+    // 直接掉出屏幕还压住「继续」按钮。规则:
+    //   ≤10 关:2 列(卡片 300 宽,最宽裕)
+    //   >10 关:3 列,行数自然减少
+    //   卡片高度按"可用高度 ÷ 行数"算,上限 168;可用高度 = 顶 460 到 底部 -470(给继续按钮留位)
+    const n = this.levels.length;
+    const cols = n <= 10 ? 2 : 3;
+    const rows = Math.ceil(n / cols);
+    const GAP_X = cols === 2 ? 24 : 16;
+    const GAP_Y = cols === 2 ? 22 : 18;
     const topY = 460; // 卡片区顶部
+    const AVAIL_H = 930; // 460 → -470
+    const CARD_H = Math.min(168, Math.floor((AVAIL_H - (rows - 1) * GAP_Y) / rows));
+    const CARD_W = cols === 2
+      ? 300
+      : Math.floor((686 - (cols - 1) * GAP_X) / cols);
+    // 卡片变小,里面的字号/徽章/星星/插画跟着按比例收,免得撑破
+    const k = Math.min(1, CARD_H / 168);
+    // 字号先看卡片宽度(名字是横向占位的),再看高度
+    const nameSize = CARD_W >= 280 ? 22 : CARD_W >= 200 ? 16 : 14;
+    const badgeR = Math.round(Math.min(34, CARD_H * 0.2));
+    const starR = CARD_W >= 280 ? 15 : Math.max(7, Math.round(12 * k));
+    const starGap = CARD_W >= 280 ? 2.5 : 2.2;
+    const badgeCX = -CARD_W / 2 + 8 + badgeR;
+    const nameX = Math.round((badgeCX + badgeR + (CARD_W / 2 - 8)) / 2);
+    // 插画占位:尺寸随卡片等比缩,右下角留 8px 边。
+    // 窄卡片(3 列)时星级要避开它 —— 两者都在卡片下半部分,横向一重叠就会糊成一团
+    const artK = Math.min(1, CARD_H / 168, CARD_W / 300);
+    const artSize = Math.max(18, Math.round(48 * artK));
+    const artLeft = CARD_W / 2 - 8 - artSize;
+    const starCX = CARD_W >= 280 ? nameX : Math.round((badgeCX + badgeR + artLeft) / 2);
     // 自检用:哪几关没画出插画(名字对不上表 / 图没加载到),只在控制台说一次,不打扰玩家
     const noArt: string[] = [];
 
@@ -1652,29 +1787,29 @@ export class GameView extends Component {
 
       // 左边圆形关卡号徽章:深木色圆底 + 奶油色数字。有了它"第几关"一眼能扫,
       // 右边就只放关卡名,主次分明(原来两行字挤在中间,分不出哪个是重点)
-      const badge = this.makeNode('badge', card, -110, 8, 68, 68);
+      const badge = this.makeNode('badge', card, badgeCX, CARD_H * 0.05, badgeR * 2, badgeR * 2);
       const bg = badge.addComponent(Graphics);
       // 徽章**不跟着降饱和**:关卡号是导航信息,不是进度信息,任何时候都要一眼能扫到
       bg.fillColor = rgb(COLOR.brown);
-      bg.circle(0, 0, 34);
+      bg.circle(0, 0, badgeR);
       bg.fill();
       bg.strokeColor = rgb(COLOR.cream, 200);
       bg.lineWidth = 3;
-      bg.circle(0, 0, 29);
+      bg.circle(0, 0, badgeR - 5);
       bg.stroke();
-      this.makeLabel(badge, String(lv.id), 0, 0, 28, COLOR.cream);
+      this.makeLabel(badge, String(lv.id), 0, 0, Math.round(badgeR * 0.82), COLOR.cream);
 
-      this.makeLabel(card, lv.name, 30, 26, 22, stars > 0 ? COLOR.text : [110, 100, 88]);
+      this.makeLabel(card, lv.name, nameX, CARD_H * 0.15, nameSize, stars > 0 ? COLOR.text : [110, 100, 88]);
 
       let starRow: Node | null = null;
       if (stars > 0) {
         // 星级用 Graphics 画,不再用 ★/☆ 字符:微信小游戏默认字体可能缺这两个字形
-        starRow = this.drawStarRow(card, 30, -30, 15, stars, 3);
+        starRow = this.drawStarRow(card, starCX, -CARD_H * 0.18, starR, stars, 3, starGap);
       } else {
-        this.makeLabel(card, '还没通关', 30, -30, 16, [168, 156, 140]);
+        this.makeLabel(card, '还没通关', starCX, -CARD_H * 0.18, Math.max(12, Math.round(16 * k)), [168, 156, 140]);
       }
       // 右下角小插画(素材来自已有图集,按关卡名绑定)
-      if (!this.drawCardArt(card, lv.name)) noArt.push(lv.name);
+      if (!this.drawCardArt(card, lv.name, CARD_W, CARD_H)) noArt.push(lv.name);
       // 成绩变好才弹一下(见 popStarsIfNew),否则每次重画都弹就成了噪音
       if (starRow) this.popStarsIfNew(lv.id, stars, starRow);
 

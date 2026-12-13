@@ -39,6 +39,8 @@ export interface SaveData {
   musicOn: boolean;
   /** 音量 0~1,音效和音乐共用 */
   volume: number;
+  /** 轻震动反馈开关（移动端提升手感） */
+  hapticOn: boolean;
 }
 
 /** 一份全新的存档 */
@@ -50,6 +52,7 @@ function defaultData(): SaveData {
     soundOn: true,
     musicOn: true,
     volume: 0.7,
+    hapticOn: true,
   };
 }
 
@@ -108,6 +111,7 @@ function sanitize(raw: unknown): SaveData {
 
   if (typeof r.soundOn === 'boolean') out.soundOn = r.soundOn;
   if (typeof r.musicOn === 'boolean') out.musicOn = r.musicOn;
+  if (typeof r.hapticOn === 'boolean') out.hapticOn = r.hapticOn;
   if (typeof r.volume === 'number' && isFinite(r.volume)) {
     // 老存档没有这个字段时保留默认 0.7;有但越界(被改过)就夹回 0~1
     out.volume = Math.max(0, Math.min(1, r.volume));
@@ -196,6 +200,19 @@ class SaveManagerImpl {
     this.flush();
   }
 
+  /** 某一关是否已解锁(第 1 关默认解锁,通关第 N 关解锁 N+1) */
+  isLevelUnlocked(levelId: number): boolean {
+    return levelId <= this.get().unlockedLevel;
+  }
+
+  /** 全部已获总星数 */
+  getTotalStars(): number {
+    const levels = this.get().levels;
+    let sum = 0;
+    for (const k of Object.keys(levels)) sum += levels[k].stars || 0;
+    return sum;
+  }
+
   setSoundOn(on: boolean): void {
     this.get().soundOn = !!on;
     this.flush();
@@ -203,6 +220,11 @@ class SaveManagerImpl {
 
   setMusicOn(on: boolean): void {
     this.get().musicOn = !!on;
+    this.flush();
+  }
+
+  setHapticOn(on: boolean): void {
+    this.get().hapticOn = !!on;
     this.flush();
   }
 

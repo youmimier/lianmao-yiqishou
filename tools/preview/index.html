@@ -1,0 +1,1554 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>连猫一起收 · 微信小游戏实时试玩预览</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: linear-gradient(155deg, #2b241d 0%, #3d3228 50%, #261f19 100%);
+      color: #f6efe2;
+      font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 14px 12px 24px;
+      gap: 12px;
+    }
+    .toolbar {
+      width: 100%;
+      max-width: 980px;
+      background: rgba(255, 248, 236, 0.08);
+      border: 1px solid rgba(255, 240, 215, 0.16);
+      border-radius: 16px;
+      padding: 10px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      backdrop-filter: blur(8px);
+    }
+    .toolbar-title {
+      font-weight: 700;
+      font-size: 14px;
+      color: #f7ce5c;
+      margin-right: 6px;
+    }
+    .tb-btn, .tb-select {
+      background: rgba(251, 246, 234, 0.14);
+      color: #fbf6ea;
+      border: 1px solid rgba(251, 246, 234, 0.25);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .tb-btn:hover, .tb-select:hover { background: rgba(251, 246, 234, 0.24); }
+    .tb-btn.active { background: #8eb088; color: #2a2118; border-color: #b7d6b1; font-weight: 700; }
+    .tb-select option { color: #2b241d; background: #fbf6ea; }
+    .stage-wrap {
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 20px;
+      width: 100%;
+      max-width: 980px;
+    }
+    .phone-shell {
+      position: relative;
+      padding: 12px;
+      border-radius: 36px;
+      background: #171310;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.55), inset 0 0 0 2px rgba(255,245,230,0.14);
+    }
+    .phone-screen {
+      position: relative;
+      overflow: hidden;
+      border-radius: 26px;
+      background: #fbf6ea;
+      width: 390px;
+      height: 693px;
+      transition: height 0.22s ease;
+    }
+    .phone-screen.tall {
+      height: 810px;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    /* 模拟微信右上角胶囊，方便直观检查按钮是否避让 */
+    .wx-capsule {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      height: 30px;
+      padding: 0 10px;
+      border-radius: 15px;
+      background: rgba(255, 255, 255, 0.72);
+      border: 1px solid rgba(0, 0, 0, 0.12);
+      color: #222;
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+      backdrop-filter: blur(4px);
+    }
+    .wx-capsule .sep { width: 1px; height: 14px; background: rgba(0,0,0,0.18); }
+    .side-notes {
+      max-width: 310px;
+      background: rgba(255, 248, 236, 0.07);
+      border: 1px solid rgba(255, 240, 215, 0.14);
+      border-radius: 18px;
+      padding: 16px;
+      font-size: 13px;
+      line-height: 1.65;
+      color: #e7dfd0;
+    }
+    .side-notes h3 { margin: 0 0 10px; font-size: 15px; color: #f7ce5c; }
+    .side-notes ul { margin: 0; padding-left: 18px; }
+    .side-notes li { margin-bottom: 6px; }
+    .badge {
+      display: inline-block;
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      background: rgba(156, 175, 154, 0.25);
+      color: #c9e2c6;
+      margin-right: 4px;
+    }
+    @media (max-width: 820px) {
+      .side-notes { display: none; }
+      .phone-shell { padding: 8px; border-radius: 24px; }
+      .phone-screen { width: min(94vw, 390px); height: calc(min(94vw, 390px) * 1.777); }
+      .phone-screen.tall { height: calc(min(94vw, 390px) * 2.08); }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <span class="toolbar-title">🐾 验收工具栏</span>
+    <button class="tb-btn active" id="btnRatio169">16:9 常规屏</button>
+    <button class="tb-btn" id="btnRatioTall">19.5:9 全面屏</button>
+    <select class="tb-select" id="selLevel"></select>
+    <button class="tb-btn" id="btnTriggerMischief">立即触发猫捣乱</button>
+    <button class="tb-btn" id="btnTriggerFight">立即触发四猫大暴走</button>
+    <button class="tb-btn" id="btnToggleAd">测试广告入口: 开</button>
+    <button class="tb-btn" id="btnShowSplash">回看合规启动页</button>
+  </div>
+
+  <div class="stage-wrap">
+    <div class="phone-shell">
+      <div class="phone-screen" id="phoneScreen">
+        <canvas id="gameCanvas"></canvas>
+        <div class="wx-capsule" title="模拟微信右上角胶囊按钮位置">
+          <span>···</span><span class="sep"></span><span>◎</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="side-notes">
+      <h3>本版优化重点（真实逻辑运行）</h3>
+      <ul>
+        <li><span class="badge">合规</span>冷启动《健康游戏忠告》+ 信息标识；设置页含隐私指引与邮箱复制</li>
+        <li><span class="badge">避让</span>顶栏按钮移至左上安全区，避开右上角微信胶囊；全面屏无黑边</li>
+        <li><span class="badge">手绘</span>2.5D 分层地面投影 + 被压暗遮罩 + 关键物品圆点 + 可直收绿边</li>
+        <li><span class="badge">策略</span>新增 <b>撤回 (2次)</b> 与 <b>求解器智能提示 (3次)</b> 金色脉冲光环</li>
+        <li><span class="badge">猫咪</span>4只猫情绪气泡（! / !! / ?）、倒计时预警弧、目标脉冲环、四猫大暴走</li>
+        <li><span class="badge">爽感</span>7个原创温暖音效、满箱金星与飘字、连收连击、箱子换新弹入、宽敞分页选关</li>
+      </ul>
+      <p style="margin:10px 0 0;font-size:12px;color:#bfb39f;">
+        提示：预览器直接调用 <code>assets/scripts/logic/</code> 真实 TS 规则与 13 关 JSON；上方工具栏可随时跳关（如第 8~13 关）或一键触发猫咪事件体验。
+      </p>
+    </div>
+  </div>
+
+  <script type="module">
+    import { GameState } from '/scripts/logic/GameState.ts';
+    import { itemW, itemH, ROOM_WIDTH, ROOM_HEIGHT } from '/scripts/logic/Types.ts';
+    import { getSmartHint, makeSafeSolvableCheck } from '/scripts/logic/Solver.ts';
+    import { CatSystem } from '/scripts/logic/cat/CatSystem.ts';
+    import { COLOR, ITEM_NAME, CATEGORY_STYLE, styleOf } from '/scripts/ui/Palette.ts';
+    import { GAME_CONFIG } from '/scripts/config/GameConfig.ts';
+
+    // ===== 布局常量（与 GameView.ts 保持 1:1 一致） =====
+    const DESIGN_W = 720;
+    const DESIGN_H = 1280;
+    const BIN_Y = 448;
+    const ROOM_SCALE = 0.828;
+    const ITEM_DRAW_SCALE = 1.15;
+    const ROOM_LEFT = -250;
+    const ROOM_TOP = 236;
+    const ROOM_MIN_X = ROOM_LEFT;
+    const ROOM_MAX_X = ROOM_LEFT + ROOM_WIDTH * ROOM_SCALE;
+    const ROOM_MIN_Y = ROOM_TOP - ROOM_HEIGHT * ROOM_SCALE;
+    const ROOM_MAX_Y = ROOM_TOP;
+    const SLOT_Y = -454;
+    const ASSIST_Y = -548;
+    const BIN_W = 200;
+    const BIN_H = 130;
+    const SLOT_SIZE = 104;
+    const CAT_RADIUS = 24;
+    const CAT_DRAW_SIZE = 72;
+    const LEVELS_PER_PAGE = 8;
+    const MAX_HINTS = 3;
+
+    const LEVEL_TIPS = {
+      1: '点击地毯上的物品，会自动收进对应的分类箱',
+      2: '没有对应箱子时，物品会先放进底部暂存槽',
+      3: '箱子装满会自动换新箱，留意上方“接下来”预告',
+      4: '变暗的物品被压住了，先收走压在上面的物品！',
+      8: '小心猫咪！它们走近或抬爪时，快点猫把它们赶走！',
+    };
+
+    const CARD_ART = {
+      '猫猫只是路过': [{ kind: 'item', key: 'ball' }],
+      '先放这里吧': [{ kind: 'bin', key: 'stationery' }],
+      '箱子不够用了': [{ kind: 'bin', key: 'toy' }],
+      '书山要塌啦': [{ kind: 'item', key: 'novel' }],
+      '谁把家弄乱了': [{ kind: 'item', key: 'block' }],
+      '越挖越不对劲': [{ kind: 'item', key: 'spoon' }],
+      '六箱大作战': [{ kind: 'bin', key: 'book' }],
+      '客厅沦陷了': [{ kind: 'bin', key: 'cloth' }],
+      '谁又闯祸了': [{ kind: 'cat', key: 'cow_face' }],
+      '连猫一起收': [
+        { kind: 'cat', key: 'cow_face' },
+        { kind: 'cat', key: 'tux_face' },
+        { kind: 'cat', key: 'grey_face' },
+        { kind: 'cat', key: 'silver_face' },
+      ],
+      '床底下的秘密': [{ kind: 'item', key: 'sock' }],
+      '大扫除日': [{ kind: 'item', key: 'hammer' }],
+      '最后一间屋子': [{ kind: 'cat', key: 'silver_face' }],
+    };
+
+    // ===== 本地存档（浏览器 localStorage） =====
+    const SAVE_KEY = 'lianmao_preview_save_v2';
+    const save = (() => {
+      try {
+        const raw = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+        if (raw && typeof raw === 'object') return raw;
+      } catch {}
+      return { unlockedLevel: 1, levels: {}, soundOn: true, musicOn: true, hapticOn: true, volume: 0.7 };
+    })();
+    function flushSave() {
+      try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {}
+    }
+    function getBestStars(id) { return (save.levels[String(id)] && save.levels[String(id)].stars) || 0; }
+    function getTotalStars() { return Object.values(save.levels).reduce((s, r) => s + (r.stars || 0), 0); }
+    function recordWin(id, stars, moves) {
+      const k = String(id);
+      const old = save.levels[k];
+      if (!old || stars > old.stars || (stars === old.stars && (!old.moves || moves < old.moves))) {
+        save.levels[k] = { stars, moves };
+      }
+      if (id + 1 > save.unlockedLevel) save.unlockedLevel = id + 1;
+      flushSave();
+    }
+
+    // ===== 音效播放器（使用仓库真实 7 个 WAV） =====
+    const sfxBuffers = {};
+    let audioCtx = null;
+    async function loadAudio() {
+      const names = ['tap', 'pick', 'drop', 'binfull', 'win', 'fail', 'cat'];
+      for (const nm of names) {
+        try {
+          const res = await fetch('/assets/audio/' + nm + '.wav');
+          if (res.ok) sfxBuffers[nm] = await res.arrayBuffer();
+        } catch {}
+      }
+    }
+    const decodedSfx = {};
+    async function playSfx(name) {
+      if (!save.soundOn || save.volume <= 0) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') await audioCtx.resume();
+        if (!decodedSfx[name] && sfxBuffers[name]) {
+          decodedSfx[name] = await audioCtx.decodeAudioData(sfxBuffers[name].slice(0));
+        }
+        const buf = decodedSfx[name];
+        if (!buf) return;
+        const src = audioCtx.createBufferSource();
+        const gain = audioCtx.createGain();
+        gain.gain.value = save.volume;
+        src.buffer = buf;
+        src.connect(gain);
+        gain.connect(audioCtx.destination);
+        src.start(0);
+      } catch {}
+    }
+
+    // ===== 图片资源加载 =====
+    const imgs = { items: {}, bins: {}, cat: {}, bg: null };
+    function loadImg(url) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = url;
+      });
+    }
+    async function loadAllAssets() {
+      const jobs = [];
+      for (const k of Object.keys(ITEM_NAME)) {
+        jobs.push(loadImg('/assets/images/items/' + k + '.png').then((im) => { if (im) imgs.items[k] = im; }));
+      }
+      for (const k of Object.keys(CATEGORY_STYLE)) {
+        jobs.push(loadImg('/assets/images/bins/' + k + '.png').then((im) => { if (im) imgs.bins[k] = im; }));
+      }
+      const poses = ['idle', 'walk', 'mischief', 'runaway', 'face'];
+      const ids = ['cow', 'tux', 'grey', 'silver'];
+      for (const p of poses) {
+        jobs.push(loadImg('/assets/images/cat/' + p + '.png').then((im) => { if (im) imgs.cat[p] = im; }));
+        for (const id of ids) {
+          const nm = id + '_' + p;
+          jobs.push(loadImg('/assets/images/cat/' + nm + '.png').then((im) => { if (im) imgs.cat[nm] = im; }));
+        }
+      }
+      jobs.push(loadImg('/assets/images/bg/room.jpg').then((im) => { imgs.bg = im; }));
+      jobs.push(loadAudio());
+      await Promise.all(jobs);
+    }
+
+    // ===== 坐标换算（设计坐标中心原点 y 向上 <-> Canvas 左上原点 y 向下） =====
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const phoneScreen = document.getElementById('phoneScreen');
+
+    let tallMode = false;
+    let visW = 720;
+    let visH = 1280;
+    let previewShowAd = true;
+
+    function resizeCanvas() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = phoneScreen.getBoundingClientRect();
+      visW = DESIGN_W;
+      visH = Math.max(DESIGN_H, Math.round(DESIGN_W * (rect.height / rect.width)));
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    function toCanvas(dx, dy) {
+      return { x: visW / 2 + dx, y: visH / 2 - dy };
+    }
+    function fromClient(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      const cx = ((clientX - rect.left) / rect.width) * visW;
+      const cy = ((clientY - rect.top) / rect.height) * visH;
+      return { x: cx - visW / 2, y: visH / 2 - cy };
+    }
+    function roomToDesign(rx, ry) {
+      return { x: ROOM_LEFT + rx * ROOM_SCALE, y: ROOM_TOP - ry * ROOM_SCALE };
+    }
+    function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
+    function smoothStep(t) { const x = clamp(t, 0, 1); return x * x * (3 - 2 * x); }
+    function rgba(c, a = 1) { return `rgba(${c[0]},${c[1]},${c[2]},${a})`; }
+
+    // ===== 游戏状态 =====
+    let levels = [];
+    let screen = 'splash';
+    let assetsReady = false;
+    let splashElapsed = 0;
+    let selectPage = 0;
+    let levelIndex = 0;
+    let state = null;
+    let cat = null;
+    let catViews = [];
+    let lastCatState = 'IDLE';
+    let catClock = 0;
+    let catAnchor = null;
+    let fightPhase = 'none';
+    let fightT = 0;
+    let catfightFlying = [];
+    let catfightFlyTimer = 0;
+    let nudgeKind = '';
+    let nudgeT = 0;
+    let nudgeDir = 1;
+    let nudgeCatIdx = 0;
+    let streak = 0;
+    let hintsLeft = MAX_HINTS;
+    let hintMove = null;
+    let hintBeaconTimer = 0;
+    let hintText = '';
+    let hintTimer = 0;
+    let showSettings = false;
+    let confirmReset = false;
+    let shakeT = 0, shakeDur = 0, shakeAmp = 0;
+    let shakeOffset = { x: 0, y: 0 };
+    let lastBinEntries = [];
+    const binPopT = {};
+    const binShakeT = {};
+    const fxs = [];
+    const floatTexts = [];
+    const particles = [];
+    let hitBoxes = []; // 每帧收集可点热区（后画的在上层）
+
+    function flashHint(txt, sec = 2.2) {
+      hintText = txt;
+      hintTimer = sec;
+    }
+
+    function catHomeAt(i, n) {
+      const k = Math.max(1, n);
+      const w = ROOM_MAX_X - ROOM_MIN_X;
+      const x = ROOM_MIN_X + (w * (i + 0.5)) / k;
+      return { x: clamp(x, ROOM_MIN_X + CAT_RADIUS, ROOM_MAX_X - CAT_RADIUS), y: ROOM_MIN_Y + CAT_RADIUS + 8 };
+    }
+
+    function slotLayout() {
+      const cap = state ? state.slots.capacity : 5;
+      if (cap <= 5) return { size: SLOT_SIZE, gap: 14, cap };
+      const gap = 12;
+      return { size: Math.floor((636 - (cap - 1) * gap) / cap), gap, cap };
+    }
+    function binScreenPos(p) {
+      const q = state.bins;
+      const gap = 20;
+      const totalW = q.visible * BIN_W + (q.visible - 1) * gap;
+      return { x: -totalW / 2 + BIN_W / 2 + p * (BIN_W + gap), y: BIN_Y };
+    }
+    function slotScreenPos(s) {
+      const L = slotLayout();
+      const totalW = L.cap * L.size + (L.cap - 1) * L.gap;
+      return { x: -totalW / 2 + L.size / 2 + s * (L.size + L.gap), y: SLOT_Y };
+    }
+
+    function spawnFloat(x, y, text, color) {
+      floatTexts.push({ x, y, text, color, t: 0, dur: 0.78 });
+    }
+    function burstStars(at, count = 5) {
+      for (let i = 0; i < count; i++) {
+        particles.push({
+          x: at.x + (Math.random() - 0.5) * 90,
+          y: at.y + (Math.random() - 0.5) * 24,
+          vx: (Math.random() - 0.5) * 260,
+          vy: 150 + Math.random() * 140,
+          t: 0, dur: 0.48, scale: 0.6 + Math.random() * 0.45,
+        });
+      }
+    }
+    function celebrateWin() {
+      for (let i = 0; i < 3; i++) burstStars({ x: -180 + i * 180, y: 260 }, 7);
+    }
+
+    function showLevelSelect() {
+      screen = 'select';
+      showSettings = false;
+      confirmReset = false;
+      hintText = '';
+      hintTimer = 0;
+      hintMove = null;
+      fxs.length = 0;
+      const unlocked = Math.min(Math.max(1, save.unlockedLevel), Math.max(1, levels.length));
+      selectPage = Math.floor((unlocked - 1) / LEVELS_PER_PAGE);
+    }
+
+    function startLevel(idx) {
+      if (idx < 0 || idx >= levels.length) return;
+      screen = 'play';
+      levelIndex = idx;
+      state = new GameState(levels[idx]);
+      streak = 0;
+      hintsLeft = MAX_HINTS;
+      hintMove = null;
+      hintBeaconTimer = 0;
+      lastBinEntries = state.bins.positions.slice();
+      fxs.length = 0;
+      floatTexts.length = 0;
+      particles.length = 0;
+      showSettings = false;
+      confirmReset = false;
+      catClock = 0;
+      lastCatState = 'IDLE';
+      catAnchor = null;
+      fightPhase = 'none';
+      fightT = 0;
+      catfightFlying = [];
+      catfightFlyTimer = 0;
+      nudgeKind = '';
+      nudgeT = 0;
+
+      cat = state.level.cat && state.level.cat.enabled
+        ? new CatSystem({
+            host: state,
+            config: state.level.cat,
+            rng: () => Math.random(),
+            canStillWin: makeSafeSolvableCheck(),
+          })
+        : null;
+
+      catViews = [];
+      if (cat) {
+        const ids = cat.cats && cat.cats.length ? cat.cats : ['cow'];
+        for (let i = 0; i < ids.length; i++) {
+          const home = catHomeAt(i, ids.length);
+          catViews.push({ id: ids[i], pos: { ...home }, home, from: { ...home }, bob: i * 1.7 });
+        }
+      }
+      document.getElementById('selLevel').value = String(idx);
+      const tip = LEVEL_TIPS[state.level.id];
+      if (tip) flashHint(tip, 3.6);
+      else hintText = '';
+    }
+
+    function detectBinSwaps() {
+      const cur = state.bins.positions;
+      for (let p = 0; p < cur.length; p++) {
+        if (cur[p] !== lastBinEntries[p] && cur[p] >= 0) binPopT[p] = 0.26;
+      }
+      lastBinEntries = cur.slice();
+    }
+
+    function onTapItem(i) {
+      if (showSettings || !state || state.status !== 'playing') return;
+      if (cat && cat.isInputLocked) return;
+      const spec = state.items[i];
+      const from = roomToDesign(spec.x, spec.y);
+      const size = itemW(spec) * ROOM_SCALE * ITEM_DRAW_SCALE;
+      const r = state.tapItem(i);
+      if (!r.ok) {
+        playSfx('tap');
+        if (r.reason === 'blocked') {
+          flashHint('被压住了，先收走压在上面的物品');
+          fxs.push({ kind: 'pop', type: spec.type, size, from, to: from, t: 0, dur: 0.15, binIndex: -1, binCompleted: false });
+        } else if (r.reason === 'slot-full') {
+          flashHint('「' + (ITEM_NAME[spec.type] || '这件') + '」没对应箱子，且暂存槽已满');
+          fxs.push({ kind: 'pop', type: spec.type, size, from, to: from, t: 0, dur: 0.15, binIndex: -1, binCompleted: false });
+        }
+        if (cat) cat.nudge('curious');
+        return;
+      }
+      hintMove = null;
+      streak = r.kind === 'bin' ? streak + 1 : 0;
+      if (cat) cat.nudge('happy');
+      if (r.status === 'won') {
+        recordWin(state.level.id, state.stars(), state.moveCount);
+        playSfx('win');
+        celebrateWin();
+      } else if (r.status === 'lost') {
+        playSfx('fail');
+      } else if (r.binCompleted) {
+        playSfx('binfull');
+      } else {
+        playSfx(r.kind === 'bin' ? 'drop' : 'pick');
+      }
+      detectBinSwaps();
+      const to = r.kind === 'bin' ? binScreenPos(r.target) : slotScreenPos(r.target);
+      fxs.push({ kind: 'fly', type: spec.type, size, from, to, t: 0, dur: 0.25, binIndex: r.kind === 'bin' ? r.target : -1, binCompleted: !!r.binCompleted });
+      if (r.kind === 'bin' && streak >= 3) spawnFloat(to.x, to.y + 42, '连收 ×' + streak + '!', [210, 118, 52]);
+      if (r.unlocked && r.unlocked.length && state.status === 'playing') {
+        for (const u of r.unlocked) {
+          const us = state.items[u];
+          const up = roomToDesign(us.x, us.y);
+          fxs.push({ kind: 'pop', type: us.type, size: itemW(us) * ROOM_SCALE * ITEM_DRAW_SCALE, from: up, to: up, t: 0, dur: 0.15, binIndex: -1, binCompleted: false });
+        }
+      }
+    }
+
+    function onTapSlot(s) {
+      if (showSettings || !state || state.status !== 'playing') return;
+      if (cat && cat.isInputLocked) return;
+      const idx = state.slots.slots[s];
+      if (idx < 0) return;
+      const spec = state.items[idx];
+      const from = slotScreenPos(s);
+      const size = slotLayout().size;
+      const r = state.tapSlot(s);
+      if (!r.ok) {
+        playSfx('tap');
+        if (r.reason === 'no-bin') flashHint('需要等「' + styleOf(spec.category).name + '」出现才能收进去');
+        fxs.push({ kind: 'pop', type: spec.type, size, from, to: from, t: 0, dur: 0.15, binIndex: -1, binCompleted: false });
+        if (cat) cat.nudge('curious');
+        return;
+      }
+      hintMove = null;
+      streak += 1;
+      if (cat) cat.nudge('happy');
+      if (r.status === 'won') {
+        recordWin(state.level.id, state.stars(), state.moveCount);
+        playSfx('win');
+        celebrateWin();
+      } else if (r.binCompleted) {
+        playSfx('binfull');
+      } else {
+        playSfx('drop');
+      }
+      detectBinSwaps();
+      const to = binScreenPos(r.target);
+      fxs.push({ kind: 'fly', type: spec.type, size, from, to, t: 0, dur: 0.25, binIndex: r.target, binCompleted: !!r.binCompleted });
+      if (streak >= 3) spawnFloat(to.x, to.y + 42, '连收 ×' + streak + '!', [210, 118, 52]);
+    }
+
+    function onTapUndo() {
+      if (!state || !state.canUndo()) {
+        playSfx('tap');
+        flashHint(state && state.undosLeft <= 0 ? '本关撤回次数已用完' : '当前没有可撤回的步骤');
+        return;
+      }
+      hintMove = null;
+      const restored = state.undo();
+      if (restored < 0) return;
+      streak = 0;
+      lastBinEntries = state.bins.positions.slice();
+      playSfx('pick');
+      const spec = state.items[restored];
+      if (spec && state.itemStatus[restored] === 'board') {
+        const p = roomToDesign(spec.x, spec.y);
+        fxs.push({ kind: 'pop', type: spec.type, size: itemW(spec) * ROOM_SCALE * ITEM_DRAW_SCALE, from: p, to: p, t: 0, dur: 0.16, binIndex: -1, binCompleted: false });
+        spawnFloat(p.x, p.y + 42, '已撤回', COLOR.brown);
+      }
+      flashHint('已撤回上一步（剩余 ' + state.undosLeft + ' 次）');
+    }
+
+    function onTapSmartHint() {
+      if (!state || state.status !== 'playing') return;
+      if (hintsLeft <= 0) {
+        playSfx('tap');
+        flashHint('本关提示次数已用完');
+        return;
+      }
+      const m = getSmartHint(state);
+      if (!m) { flashHint('暂时没有推荐操作'); return; }
+      hintsLeft -= 1;
+      hintMove = m;
+      hintBeaconTimer = 3.2;
+      playSfx('drop');
+      if (m.type === 'slot') {
+        const idx = state.slots.slots[m.index];
+        flashHint('提示：把暂存槽里的「' + (ITEM_NAME[state.items[idx].type] || '暂存物品') + '」收进箱子！', 2.8);
+      } else {
+        const spec = state.items[m.index];
+        const toBin = state.bins.canAccept(spec.category);
+        flashHint('提示：先点金圈里的「' + (ITEM_NAME[spec.type] || '物品') + '」' + (toBin ? '直接入箱！' : '腾出下层空间！'), 2.8);
+      }
+    }
+
+    function onWatchAdDemo() {
+      if (!state || !state.canGrantTemporarySlots()) return;
+      const wasLost = state.status === 'lost';
+      if (state.grantTemporarySlots(1)) {
+        playSfx('win');
+        flashHint((wasLost ? '复活成功！多一格继续整理' : '获得临时暂存槽 +1') + '（网页预览模拟）');
+        spawnFloat(0, SLOT_Y + 70, '+1 暂存槽!', [104, 146, 98]);
+      } else {
+        flashHint('当前局面加一格也解不开，建议重玩本关');
+      }
+    }
+
+    function onTapCat() {
+      if (!cat) return false;
+      const r = cat.tap();
+      if (r.cancelled) {
+        playSfx('cat');
+        const active = catViews[clamp(Math.floor(cat.activeCat), 0, Math.max(0, catViews.length - 1))];
+        if (active) spawnFloat(active.pos.x, active.pos.y + 46, '赶走啦!', [226, 120, 90]);
+        flashHint(r.catfight ? '拦住猫咪打架啦！' : '成功赶走猫咪！本关还剩 ' + cat.quotaLeft + ' 次捣乱机会');
+        return true;
+      }
+      if (r.reason === 'too-late') {
+        playSfx('cat');
+        flashHint('已经来不及拦住啦');
+        return true;
+      }
+      return false;
+    }
+
+    // ===== 猫咪更新 =====
+    function fightRingPos(i, n) {
+      const ang = (Math.PI * 2 * i) / Math.max(1, n) - Math.PI / 2;
+      return { x: Math.cos(ang) * 62, y: ROOM_MIN_Y + 90 + Math.sin(ang) * 42 };
+    }
+    function fightChaosPos(i) {
+      const w = ROOM_MAX_X - ROOM_MIN_X, h = ROOM_MAX_Y - ROOM_MIN_Y;
+      const fx = [0.12, 0.88, 0.22, 0.78], fy = [0.18, 0.28, 0.82, 0.72];
+      return { x: ROOM_MIN_X + w * fx[i % 4], y: ROOM_MIN_Y + h * fy[i % 4] };
+    }
+    function catTarget() {
+      const loX = ROOM_MIN_X + CAT_RADIUS, hiX = ROOM_MAX_X - CAT_RADIUS;
+      const loY = ROOM_MIN_Y + CAT_RADIUS, hiY = ROOM_MAX_Y - CAT_RADIUS;
+      const i = cat.targetItem;
+      if (i >= 0 && state.items[i]) {
+        const spec = state.items[i];
+        const p = roomToDesign(spec.x, spec.y);
+        const off = (itemW(spec) * ROOM_SCALE * ITEM_DRAW_SCALE) / 2 + CAT_RADIUS - 6;
+        catAnchor = { x: clamp(p.x - off, loX, hiX), y: clamp(p.y - off, loY, hiY) };
+        return catAnchor;
+      }
+      const v = catViews[clamp(Math.floor(cat.activeCat), 0, Math.max(0, catViews.length - 1))];
+      if (cat.state === 'MISCHIEF' && catAnchor) return catAnchor;
+      return v ? v.home : { x: 0, y: 0 };
+    }
+
+    function updateCat(dt) {
+      if (!cat || !state || state.status !== 'playing' || showSettings) return;
+      cat.update(dt);
+      for (const e of cat.drainEvents()) {
+        if (e.type === 'mischief') {
+          playSfx('cat');
+          hintMove = null;
+          flashHint('哎呀！猫咪把一件物品扒拉走了');
+        } else if (e.type === 'nudge') {
+          nudgeKind = e.kind;
+          nudgeT = 0;
+          if (e.kind === 'curious') nudgeDir = -nudgeDir;
+          nudgeCatIdx = Math.floor(Math.random() * Math.max(1, catViews.length));
+        } else if (e.type === 'CATFIGHT_WARN') {
+          fightPhase = 'warn';
+          fightT = 0;
+          playSfx('cat');
+          flashHint('猫咪要打架了！快点任意一只猫拦下来！', 3.0);
+        } else if (e.type === 'CATFIGHT_FALLBACK') {
+          flashHint('猫咪只弄乱了一点点', 2.0);
+        } else if (e.type === 'CATFIGHT_START') {
+          fightPhase = 'fight';
+          fightT = 0;
+          hintMove = null;
+          playSfx('cat');
+          shakeAmp = 6; shakeDur = 0.35; shakeT = 0;
+          catfightFlying = [];
+          for (const m of e.items) {
+            const spec = state.items[m.itemIndex];
+            if (!spec) continue;
+            fxs.push({
+              kind: 'fly', type: spec.type,
+              size: itemW(spec) * ROOM_SCALE * ITEM_DRAW_SCALE,
+              from: roomToDesign(m.from.x, m.from.y),
+              to: roomToDesign(m.to.x, m.to.y),
+              t: 0, dur: 0.25, binIndex: -1, binCompleted: false,
+            });
+            catfightFlying.push(m.itemIndex);
+          }
+          catfightFlyTimer = 0.28;
+        } else if (e.type === 'CATFIGHT_END') {
+          fightPhase = 'return';
+          fightT = 0;
+          for (const v of catViews) v.from = { ...v.pos };
+          catfightFlying = [];
+          catfightFlyTimer = 0;
+          flashHint(e.cancelled ? '拦住啦，猫咪散开了' : '猫咪打了一架，物品位置变乱了！');
+        }
+      }
+
+      if (cat.isGone) return;
+      catClock += dt;
+      if (fightPhase !== 'none') fightT += dt;
+      if (nudgeKind) {
+        nudgeT += dt;
+        const dur = nudgeKind === 'happy' ? 0.3 : 0.4;
+        if (nudgeT >= dur) { nudgeKind = ''; nudgeT = 0; }
+      }
+      const hasActive = cat.activeCat >= 0 && cat.state !== 'IDLE';
+      const activeIdx = hasActive ? clamp(Math.floor(cat.activeCat), 0, catViews.length - 1) : -1;
+      if (cat.state !== lastCatState) {
+        if (activeIdx >= 0 && (cat.state === 'WALK' || cat.state === 'RUN_AWAY')) {
+          catViews[activeIdx].from = { ...catViews[activeIdx].pos };
+        }
+        if (cat.state === 'WALK') flashHint('猫咪盯上东西了！快点它赶走！', 2.2);
+        if (cat.state === 'IDLE') catAnchor = null;
+        lastCatState = cat.state;
+      }
+      const target = catTarget();
+      for (let i = 0; i < catViews.length; i++) {
+        const v = catViews[i];
+        const isActive = i === activeIdx;
+        let px = v.home.x, py = v.home.y;
+        if (fightPhase === 'warn') {
+          const ring = fightRingPos(i, catViews.length);
+          const k = smoothStep(Math.min(1, fightT / 0.45));
+          px = v.home.x + (ring.x - v.home.x) * k;
+          py = v.home.y + (ring.y - v.home.y) * k;
+        } else if (fightPhase === 'fight') {
+          const ring = fightRingPos(i, catViews.length);
+          const ch = fightChaosPos(i);
+          const e = smoothStep(Math.min(1, fightT / 0.35));
+          px = ring.x + (ch.x - ring.x) * e;
+          py = ring.y + (ch.y - ring.y) * e;
+          const tail = fightT - 0.35;
+          if (tail > 0) {
+            const ramp = Math.min(1, tail / 0.12);
+            px += Math.sin(tail * 42 + v.bob) * 5 * ramp;
+            py += Math.cos(tail * 37 + v.bob) * 4 * ramp;
+          }
+        } else if (fightPhase === 'return') {
+          const k = smoothStep(Math.min(1, fightT / 0.45));
+          px = v.from.x + (v.home.x - v.from.x) * k;
+          py = v.from.y + (v.home.y - v.from.y) * k;
+          if (fightT >= 0.45) fightPhase = 'none';
+        } else if (isActive) {
+          if (cat.state === 'WALK') {
+            px = v.from.x + (target.x - v.from.x) * cat.progress;
+            py = v.from.y + (target.y - v.from.y) * cat.progress;
+          } else if (cat.state === 'RUN_AWAY') {
+            px = v.from.x + (v.home.x - v.from.x) * cat.progress;
+            py = v.from.y + (v.home.y - v.from.y) * cat.progress;
+          } else if (cat.state !== 'IDLE') {
+            px = target.x; py = target.y;
+          }
+        }
+        v.pos.x = px; v.pos.y = py;
+      }
+    }
+
+    // ===== 绘图辅助 =====
+    function roundRectPath(x, y, w, h, r) {
+      const rr = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + rr, y);
+      ctx.arcTo(x + w, y, x + w, y + h, rr);
+      ctx.arcTo(x + w, y + h, x, y + h, rr);
+      ctx.arcTo(x, y + h, x, y, rr);
+      ctx.arcTo(x, y, x + w, y, rr);
+      ctx.closePath();
+    }
+    function drawRoundRect(dx, dy, w, h, r, fill, stroke, lw = 2) {
+      const p = toCanvas(dx, dy);
+      roundRectPath(p.x - w / 2, p.y - h / 2, w, h, r);
+      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+    }
+    function drawText(text, dx, dy, size, color, weight = '600', align = 'center', lh = size + 8) {
+      const p = toCanvas(dx, dy);
+      ctx.fillStyle = Array.isArray(color) ? rgba(color) : color;
+      ctx.font = `${weight} ${size}px "PingFang SC","Microsoft YaHei",sans-serif`;
+      ctx.textAlign = align;
+      ctx.textBaseline = 'middle';
+      const lines = String(text).split('\n');
+      const startY = p.y - ((lines.length - 1) * lh) / 2;
+      lines.forEach((line, idx) => ctx.fillText(line, p.x, startY + idx * lh));
+    }
+    function drawStar(cx, cy, r, fill, stroke) {
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = -Math.PI / 2 + (i * Math.PI) / 5;
+        const rr = i % 2 === 0 ? r : r * 0.45;
+        const x = cx + Math.cos(a) * rr, y = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 2.5; ctx.stroke(); }
+    }
+    function drawStarRow(dx, dy, r, got, total = 3, gapFactor = 2.4) {
+      const p = toCanvas(dx, dy);
+      const gap = r * gapFactor;
+      for (let i = 0; i < total; i++) {
+        const x = p.x + (i - (total - 1) / 2) * gap;
+        drawStar(x, p.y, r, i < got ? '#f7ce5c' : null, rgba(COLOR.brown));
+      }
+    }
+    function addHit(dx, dy, w, h, onClick) {
+      hitBoxes.push({ x1: dx - w / 2, y1: dy - h / 2, x2: dx + w / 2, y2: dy + h / 2, onClick });
+    }
+    function drawMiniBtn(text, dx, dy, w, h, onClick, fill = rgba(COLOR.wood, 0.34), textColor = COLOR.brown) {
+      drawRoundRect(dx, dy, w, h, h / 2, fill, rgba(COLOR.wood, 0.8), 2);
+      drawText(text, dx, dy, 18, textColor, '700');
+      addHit(dx, dy, w, h, onClick);
+    }
+    function drawBigBtn(text, dx, dy, w, h, onClick, bg = rgba(COLOR.sage), textColor = COLOR.text) {
+      drawRoundRect(dx, dy - 4, w, h, 20, rgba(COLOR.brown, 0.2), null);
+      drawRoundRect(dx, dy, w, h, 20, bg, rgba(COLOR.brown), 4);
+      drawText(text, dx, dy, 30, textColor, '700');
+      addHit(dx, dy, w, h, onClick);
+    }
+    function drawAdBtn(text, dx, dy, w, h, onClick) {
+      drawRoundRect(dx, dy, w, h, 18, rgba(COLOR.cream, 0.92), rgba(COLOR.brown), 3);
+      drawText(text, dx, dy, 23, COLOR.brown, '700');
+      addHit(dx, dy, w, h, onClick);
+    }
+
+    function drawBg(kind) {
+      ctx.fillStyle = rgba(COLOR.cream);
+      ctx.fillRect(0, 0, visW, visH);
+      if (imgs.bg) {
+        const s = Math.max(visW / DESIGN_W, visH / DESIGN_H);
+        const bw = DESIGN_W * s, bh = DESIGN_H * s;
+        ctx.drawImage(imgs.bg, (visW - bw) / 2, (visH - bh) / 2, bw, bh);
+      }
+      if (kind === 'select') {
+        ctx.fillStyle = rgba(COLOR.cream, 0.84);
+        ctx.fillRect(0, 0, visW, visH);
+      } else if (kind === 'play') {
+        drawRoundRect(0, 481, 688, 302, 26, rgba(COLOR.cream, 0.87), null);
+        drawRoundRect(0, -464, 668, 228, 26, rgba(COLOR.cream, 0.87), null);
+      }
+    }
+
+    function drawItem(dx, dy, w, h, spec, blocked, locked, readyHighlight, withShadow, matchable) {
+      const p = toCanvas(dx, dy);
+      if (withShadow) {
+        const sdy = 3 + Math.min(3, spec.layer) * 2;
+        roundRectPath(p.x - w / 2 + 2, p.y - h / 2 + sdy, w, h, 18);
+        ctx.fillStyle = blocked ? 'rgba(82,58,36,0.16)' : 'rgba(82,58,36,0.28)';
+        ctx.fill();
+      }
+      const im = imgs.items[spec.type];
+      if (im) {
+        ctx.drawImage(im, p.x - w / 2, p.y - h / 2, w, h);
+        roundRectPath(p.x - w / 2, p.y - h / 2, w, h, 16);
+        if (readyHighlight) { ctx.strokeStyle = 'rgba(96,168,92,0.96)'; ctx.lineWidth = 5; ctx.stroke(); }
+        else if (matchable) { ctx.strokeStyle = 'rgba(118,174,108,0.75)'; ctx.lineWidth = 3; ctx.stroke(); }
+        else { ctx.strokeStyle = rgba(COLOR.brown, 0.45); ctx.lineWidth = 2; ctx.stroke(); }
+      } else {
+        const st = styleOf(spec.category);
+        drawRoundRect(dx, dy, w, h, 20, rgba(st.color), rgba(COLOR.brown), 3);
+        drawText(ITEM_NAME[spec.type] || spec.type, dx, dy, 24, COLOR.text);
+      }
+      if (blocked) {
+        roundRectPath(p.x - w / 2, p.y - h / 2, w, h, 16);
+        ctx.fillStyle = 'rgba(56,40,26,0.52)';
+        ctx.fill();
+      }
+      if (locked) {
+        roundRectPath(p.x - w / 2, p.y - h / 2, w, h, 16);
+        ctx.fillStyle = 'rgba(120,112,104,0.4)';
+        ctx.fill();
+      }
+      if (spec.key) {
+        ctx.beginPath();
+        ctx.arc(p.x + w / 2 - 15, p.y - h / 2 + 15, 8.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#e88e44';
+        ctx.fill();
+        ctx.strokeStyle = rgba(COLOR.cream);
+        ctx.lineWidth = 2.8;
+        ctx.stroke();
+      }
+    }
+
+    // ===== 各屏渲染 =====
+    function renderSplash() {
+      ctx.fillStyle = rgba(COLOR.cream);
+      ctx.fillRect(0, 0, visW, visH);
+      drawText(GAME_CONFIG.gameName, 0, 380, 54, COLOR.text, '800');
+      drawText('温馨手绘收纳 · 适龄提示 ' + GAME_CONFIG.ageRating, 0, 316, 22, COLOR.brown);
+
+      drawRoundRect(0, 120, 620, 260, 24, '#f7eeda', rgba(COLOR.wood), 4);
+      drawText('健康游戏忠告', 0, 206, 28, COLOR.text, '700');
+      drawText(GAME_CONFIG.healthNotice, 0, 96, 23, COLOR.brown, '500', 'center', 36);
+
+      drawRoundRect(0, -145, 620, 200, 20, '#faf3e4', rgba(COLOR.wood, 0.6), 3);
+      drawText('著作权人：' + GAME_CONFIG.copyrightHolder, 0, -89, 20, COLOR.brown, '500');
+      drawText('备案信息：' + GAME_CONFIG.filingNumber, 0, -129, 20, COLOR.brown, '500');
+      drawText('游戏类型：' + GAME_CONFIG.publishInfo, 0, -169, 20, COLOR.brown, '500');
+      drawText('版本号：v' + GAME_CONFIG.version + '  |  适龄提示：' + GAME_CONFIG.ageRating, 0, -209, 19, COLOR.wood, '500');
+
+      if (assetsReady) {
+        drawBigBtn('开始整理', 0, -350, 320, 82, () => { playSfx('tap'); showLevelSelect(); });
+      } else {
+        drawText('正在整理房间，请稍候…', 0, -350, 24, COLOR.brown);
+      }
+    }
+
+    function renderSelect() {
+      drawBg('select');
+      const totalStars = getTotalStars();
+      const maxStars = levels.length * 3;
+      const unlockedLevel = save.unlockedLevel;
+
+      drawText(GAME_CONFIG.gameName, 0, 598, 46, COLOR.text, '800');
+      drawText('已收集星级  ' + totalStars + ' / ' + maxStars, 0, 546, 22, COLOR.brown);
+
+      // 四只探头猫
+      const ids = ['cow', 'tux', 'grey', 'silver'];
+      const offs = [-5, 3, 5, -3];
+      ids.forEach((id, i) => {
+        const im = imgs.cat[id + '_face'];
+        const p = toCanvas(-108 + i * 72, 492 + offs[i]);
+        if (im) ctx.drawImage(im, p.x - 24, p.y - 24, 48, 48);
+      });
+
+      const topSafeY = Math.min(600, visH / 2 - (tallMode ? 120 : 62));
+      drawMiniBtn('设置', -290, topSafeY, 104, 38, () => { playSfx('tap'); showSettings = true; confirmReset = false; });
+
+      // 宽敞 2 列分页卡片
+      const totalPages = Math.max(1, Math.ceil(levels.length / LEVELS_PER_PAGE));
+      selectPage = clamp(selectPage, 0, totalPages - 1);
+      const start = selectPage * LEVELS_PER_PAGE;
+      const end = Math.min(levels.length, start + LEVELS_PER_PAGE);
+      const CARD_W = 304, CARD_H = 176, GAP_X = 24, GAP_Y = 24, topY = 446;
+
+      for (let i = start; i < end; i++) {
+        const lv = levels[i];
+        const local = i - start;
+        const r = Math.floor(local / 2), c = local % 2;
+        const cx = -(2 * CARD_W + GAP_X) / 2 + CARD_W / 2 + c * (CARD_W + GAP_X);
+        const cy = topY - CARD_H / 2 - r * (CARD_H + GAP_Y);
+        const stars = getBestStars(lv.id);
+        const unlocked = lv.id <= unlockedLevel;
+        const isCurrent = lv.id === Math.min(unlockedLevel, levels.length) && stars === 0;
+
+        drawRoundRect(cx, cy - 5, CARD_W, CARD_H, 22, rgba(COLOR.brown, unlocked ? 0.2 : 0.1), null);
+        const fill = stars > 0 ? '#f8e9c7' : isCurrent ? '#f3f7e7' : unlocked ? '#ebe3d4' : '#dad4ca';
+        const stroke = isCurrent ? '#709a6c' : stars > 0 ? rgba(COLOR.brown) : '#baae9e';
+        drawRoundRect(cx, cy, CARD_W, CARD_H, 20, fill, stroke, isCurrent ? 5 : 4);
+
+        const badgeCX = cx - CARD_W / 2 + 46;
+        const bp = toCanvas(badgeCX, cy + 6);
+        ctx.beginPath();
+        ctx.arc(bp.x, bp.y, 34, 0, Math.PI * 2);
+        ctx.fillStyle = unlocked ? (isCurrent ? '#709a6c' : rgba(COLOR.brown)) : '#a89e92';
+        ctx.fill();
+        ctx.strokeStyle = rgba(COLOR.cream, 0.8);
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        drawText(String(lv.id), badgeCX, cy + 6, 28, COLOR.cream, '800');
+
+        drawText(lv.name, cx + 32, cy + 28, 22, unlocked ? COLOR.text : '#847a6e', '700');
+        if (lv.cat && lv.cat.enabled) drawText('有猫捣乱', badgeCX, cy - 46, 15, [202, 104, 72], '700');
+
+        if (stars > 0) drawStarRow(cx + 12, cy - 30, 14, stars, 3, 2.4);
+        else if (isCurrent) drawText('当前挑战', cx + 12, cy - 30, 18, [96, 144, 92], '700');
+        else if (unlocked) drawText('待挑战', cx + 12, cy - 30, 18, '#9c8e7e');
+        else drawText('未解锁', cx + 12, cy - 30, 17, '#9e948a');
+
+        // 卡片右下角插画
+        const artList = CARD_ART[lv.name.replace(/[!！?？。.，,、\s]+$/, '')];
+        if (artList) {
+          const single = artList.length === 1;
+          const sz = single ? 50 : 24;
+          const acx = cx + CARD_W / 2 - 10 - sz / 2;
+          const acy = cy - CARD_H / 2 + 16 + sz / 2;
+          const half = Math.round(sz * 0.55);
+          const spots = single ? [{ x: acx, y: acy }] : [
+            { x: acx - half, y: acy + half }, { x: acx + half, y: acy + half },
+            { x: acx - half, y: acy - half }, { x: acx + half, y: acy - half },
+          ];
+          artList.forEach((a, idx) => {
+            const im = a.kind === 'item' ? imgs.items[a.key] : a.kind === 'bin' ? imgs.bins[a.key] : imgs.cat[a.key];
+            if (im && spots[idx]) {
+              const sp = toCanvas(spots[idx].x, spots[idx].y);
+              ctx.drawImage(im, sp.x - sz / 2, sp.y - sz / 2, sz, sz);
+            }
+          });
+        }
+
+        addHit(cx, cy, CARD_W, CARD_H, () => {
+          playSfx('tap');
+          if (!unlocked) { flashHint('先通关第 ' + (lv.id - 1) + ' 关即可解锁（或点顶部工具栏直接跳关）'); return; }
+          startLevel(i);
+        });
+      }
+
+      if (totalPages > 1) {
+        const pageY = -436;
+        if (selectPage > 0) drawMiniBtn('< 上一页', -170, pageY, 136, 42, () => { playSfx('tap'); selectPage -= 1; });
+        drawText(`第 ${selectPage + 1} / ${totalPages} 页`, 0, pageY, 21, COLOR.brown, '700');
+        if (selectPage + 1 < totalPages) drawMiniBtn('下一页 >', 170, pageY, 136, 42, () => { playSfx('tap'); selectPage += 1; });
+      }
+
+      const targetLv = Math.min(Math.max(1, unlockedLevel), levels.length);
+      const btnText = unlockedLevel > levels.length ? '重温第 ' + levels.length + ' 关' : unlockedLevel === 1 ? '开始第 1 关' : '继续第 ' + targetLv + ' 关';
+      drawBigBtn(btnText, 0, -526, 340, 74, () => { playSfx('tap'); startLevel(targetLv - 1); });
+    }
+
+    function renderPlay() {
+      drawBg('play');
+      ctx.save();
+      ctx.translate(shakeOffset.x, -shakeOffset.y);
+
+      const level = state.level;
+      const topSafeY = Math.min(606, visH / 2 - (tallMode ? 120 : 62));
+
+      // 顶栏按钮(左上安全区)
+      drawMiniBtn('暂停', -296, topSafeY, 96, 38, () => { playSfx('tap'); showSettings = true; confirmReset = false; });
+      drawMiniBtn('重玩', -192, topSafeY, 96, 38, () => { playSfx('tap'); startLevel(levelIndex); });
+      drawText(`第 ${level.id} 关  ${level.name}`, 78, topSafeY, 29, COLOR.text, '800');
+
+      // 进度条 + 剩余件数 + 猫次数
+      const total = state.items.length, done = total - state.remaining;
+      const pct = total > 0 ? done / total : 0;
+      const barY = topSafeY - 46, barX = -86, barW = 240, barH = 12;
+      drawRoundRect(barX, barY, barW, barH, 6, rgba(COLOR.wood, 0.4), null);
+      if (pct > 0) {
+        const fw = Math.max(12, barW * pct);
+        drawRoundRect(barX - barW / 2 + fw / 2, barY, fw, barH, 6, '#80a67a', null);
+      }
+      drawText('剩余 ' + state.remaining + ' 件', barX + barW / 2 + 78, barY, 22, COLOR.brown, '700');
+      if (cat && level.cat.enabled) {
+        drawText(cat.isGone ? '猫咪已乖巧' : '猫捣乱 剩' + cat.quotaLeft + '次', 246, barY, 19, cat.isGone ? [118, 152, 114] : [198, 102, 72], '700');
+      } else {
+        const best = getBestStars(level.id);
+        if (best > 0) { drawText('最好', 214, barY, 19, COLOR.wood); drawStarRow(268, barY + 1, 8, best, 3); }
+      }
+
+      // 分类箱
+      const q = state.bins;
+      for (let p = 0; p < q.visible; p++) {
+        const pos = binScreenPos(p);
+        const e = q.positions[p];
+        const shT = binShakeT[p] || 0;
+        const shDx = shT > 0 ? Math.sin((1 - shT / 0.15) * Math.PI * 4) * 3 * (shT / 0.15) : 0;
+        const popT = binPopT[p] || 0;
+        const uPop = 1 - popT / 0.26;
+        const popScale = popT > 0 ? (uPop < 0.65 ? 0.72 + 0.35 * (uPop / 0.65) : 1.07 - 0.07 * ((uPop - 0.65) / 0.35)) : 1;
+
+        const cp = toCanvas(pos.x + shDx, pos.y);
+        ctx.save();
+        ctx.translate(cp.x, cp.y);
+        ctx.scale(popScale, popScale);
+        ctx.translate(-cp.x, -cp.y);
+        if (e < 0) {
+          drawRoundRect(pos.x + shDx, pos.y, BIN_W, BIN_H, 18, null, rgba(COLOR.wood, 0.5), 4);
+        } else {
+          const spec = q.specs[e];
+          const im = imgs.bins[spec.category];
+          if (im) {
+            ctx.drawImage(im, cp.x - (BIN_H - 6) / 2, cp.y - (BIN_H - 6) / 2 - 6, BIN_H - 6, BIN_H - 6);
+            drawRoundRect(pos.x + shDx, pos.y - BIN_H / 2 + 16, 118, 30, 15, rgba(COLOR.cream, 0.95), rgba(COLOR.brown, 0.5), 2);
+            const ratio = spec.capacity > 0 ? clamp(q.fills[e] / spec.capacity, 0, 1) : 0;
+            if (ratio > 0) {
+              const fw = Math.max(18, 110 * ratio);
+              drawRoundRect(pos.x + shDx - 55 + fw / 2, pos.y - BIN_H / 2 + 16, fw, 22, 11, 'rgba(138,180,130,0.68)', null);
+            }
+            drawText(`${q.fills[e]} / ${spec.capacity}`, pos.x + shDx, pos.y - BIN_H / 2 + 16, 19, COLOR.text, '700');
+          }
+        }
+        ctx.restore();
+      }
+
+      // 接下来箱子预告
+      const queued = [];
+      for (let e = 0; e < q.specs.length; e++) {
+        if (q.positions.includes(e) || q.fills[e] >= q.specs[e].capacity) continue;
+        if (queued.length < 3) queued.push(e);
+      }
+      if (queued.length > 0) {
+        const PILL_W = 180, PILL_H = 34, GAP = 14, CAP_W = 58, CAP_GAP = 10, rowY = BIN_Y - BIN_H / 2 - 28;
+        const pillsW = queued.length * PILL_W + (queued.length - 1) * GAP;
+        const startX = -(CAP_W + CAP_GAP + pillsW) / 2;
+        drawText('接下来', startX + CAP_W / 2, rowY, 18, COLOR.brown, '700');
+        queued.forEach((e, k) => {
+          const spec = q.specs[e];
+          const cx = startX + CAP_W + CAP_GAP + PILL_W / 2 + k * (PILL_W + GAP);
+          drawRoundRect(cx, rowY, PILL_W, PILL_H, 17, rgba(COLOR.wood, 0.22), rgba(COLOR.wood, 0.65), 2);
+          drawText(styleOf(spec.category).name.replace('箱', '') + ' ' + q.fills[e] + '/' + spec.capacity, cx, rowY, 20, COLOR.text, '600');
+        });
+      }
+
+      // 棋盘物品（按层从低到高）
+      const locked = !!(cat && cat.isInputLocked);
+      const order = [];
+      for (let i = 0; i < state.items.length; i++) {
+        if (state.itemStatus[i] === 'board' && !catfightFlying.includes(i)) order.push(i);
+      }
+      order.sort((a, b) => state.items[a].layer - state.items[b].layer || a - b);
+      for (const i of order) {
+        const spec = state.items[i];
+        const w = itemW(spec) * ROOM_SCALE * ITEM_DRAW_SCALE;
+        const h = itemH(spec) * ROOM_SCALE * ITEM_DRAW_SCALE;
+        const p = roomToDesign(spec.x, spec.y);
+        const blocked = state.isBlocked(i);
+        const matchable = !blocked && !locked && state.bins.canAccept(spec.category);
+        drawItem(p.x, p.y, w, h, spec, blocked, locked, false, true, matchable);
+        addHit(p.x, p.y, w, h, () => onTapItem(i));
+      }
+
+      // 猫瞄准目标脉冲环
+      if (cat && !cat.isGone && state.status === 'playing' && cat.targetItem >= 0 && (cat.state === 'WALK' || cat.state === 'PREPARE_MISCHIEF') && fightPhase === 'none') {
+        const spec = state.items[cat.targetItem];
+        if (spec && state.itemStatus[cat.targetItem] === 'board') {
+          const p = toCanvas(roomToDesign(spec.x, spec.y).x, roomToDesign(spec.x, spec.y).y);
+          const r = (itemW(spec) * ROOM_SCALE * ITEM_DRAW_SCALE) / 2 + 6 + Math.sin(catClock * 12) * 3;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(236,112,76,0.88)';
+          ctx.lineWidth = 4;
+          ctx.stroke();
+        }
+      }
+
+      // 暂存槽
+      const L = slotLayout();
+      const labelY = SLOT_Y + L.size / 2 + 28;
+      const used = state.slots.used;
+      const lblCol = used >= L.cap ? [196, 76, 62] : used >= L.cap - 1 ? [206, 124, 52] : COLOR.brown;
+      drawText(`暂存槽  ${used} / ${L.cap}`, 0, labelY, 22, lblCol, '700');
+
+      for (let s = 0; s < L.cap; s++) {
+        const pos = slotScreenPos(s);
+        const idx = state.slots.slots[s];
+        if (idx < 0) {
+          drawRoundRect(pos.x, pos.y, L.size, L.size, 16, rgba(COLOR.wood, 0.28), rgba(COLOR.wood), 3);
+        } else {
+          const spec = state.items[idx];
+          const canPlace = state.bins.canAccept(spec.category);
+          drawItem(pos.x, pos.y, L.size, L.size, spec, !canPlace, locked, canPlace && !locked, false, false);
+          if (canPlace && !locked) {
+            drawRoundRect(pos.x, pos.y - L.size / 2 + 12, 52, 20, 10, 'rgba(96,168,92,0.95)', null);
+            drawText('可收', pos.x, pos.y - L.size / 2 + 12, 14, COLOR.cream, '700');
+          }
+          addHit(pos.x, pos.y, L.size, L.size, () => onTapSlot(s));
+        }
+      }
+
+      // 策略工具栏：撤回 / 智能提示 / 广告加槽
+      if (state.status === 'playing' && !locked) {
+        const showAd = previewShowAd && state.canGrantTemporarySlots();
+        const uTxt = `撤回 (${state.undosLeft})`;
+        const hTxt = `提示 (${hintsLeft})`;
+        if (showAd) {
+          drawMiniBtn(uTxt, -206, ASSIST_Y, 176, 40, onTapUndo);
+          drawMiniBtn(hTxt, 0, ASSIST_Y, 176, 40, onTapSmartHint);
+          drawMiniBtn('看广告 +1 格', 206, ASSIST_Y, 176, 40, onWatchAdDemo, 'rgba(247,206,92,0.45)');
+        } else {
+          drawMiniBtn(uTxt, -120, ASSIST_Y, 204, 40, onTapUndo);
+          drawMiniBtn(hTxt, 120, ASSIST_Y, 204, 40, onTapSmartHint);
+        }
+      }
+
+      // 智能提示金色脉冲光环
+      if (hintMove && hintBeaconTimer > 0 && state.status === 'playing') {
+        let hp, hr = 56;
+        if (hintMove.type === 'item' && state.itemStatus[hintMove.index] === 'board') {
+          const spec = state.items[hintMove.index];
+          hp = roomToDesign(spec.x, spec.y);
+          hr = (itemW(spec) * ROOM_SCALE * ITEM_DRAW_SCALE) / 2 + 8;
+        } else if (hintMove.type === 'slot') {
+          hp = slotScreenPos(hintMove.index);
+          hr = slotLayout().size / 2 + 8;
+        }
+        if (hp) {
+          const cp = toCanvas(hp.x, hp.y);
+          const pulse = Math.sin(hintBeaconTimer * 10) * 5;
+          ctx.beginPath();
+          ctx.arc(cp.x, cp.y, hr + pulse, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(242,182,52,0.96)';
+          ctx.lineWidth = 6;
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(cp.x, cp.y, hr + 10 + pulse, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(255,240,170,0.7)';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+        }
+      }
+
+      // 猫咪渲染
+      if (cat && !cat.isGone && state.status === 'playing') {
+        const hasActive = cat.activeCat >= 0 && cat.state !== 'IDLE';
+        const activeIdx = hasActive ? clamp(Math.floor(cat.activeCat), 0, catViews.length - 1) : -1;
+        catViews.forEach((v, i) => {
+          const isActive = i === activeIdx;
+          const preparing = isActive && cat.state === 'PREPARE_MISCHIEF';
+          const alertOn = preparing || fightPhase === 'warn';
+          const pose = fightPhase === 'fight' ? 'mischief' : fightPhase === 'return' ? 'runaway' : isActive ? (cat.state === 'WALK' ? 'walk' : (cat.state === 'PREPARE_MISCHIEF' || cat.state === 'MISCHIEF') ? 'mischief' : cat.state === 'RUN_AWAY' ? 'runaway' : 'idle') : 'idle';
+          let yy = v.pos.y;
+          if (cat.state === 'IDLE' && fightPhase === 'none') yy += Math.sin(catClock * 2.2 + v.bob) * 4;
+          const cp = toCanvas(v.pos.x, yy);
+
+          if (alertOn) {
+            const pulse = Math.sin(catClock * 14 + v.bob) * 4;
+            const rad = CAT_DRAW_SIZE / 2 + 15 + pulse;
+            ctx.beginPath();
+            ctx.arc(cp.x, cp.y, rad, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(226,120,90,0.45)';
+            ctx.lineWidth = 8;
+            ctx.stroke();
+            const ratio = preparing ? clamp(1 - cat.progress, 0, 1) : 1;
+            ctx.beginPath();
+            ctx.arc(cp.x, cp.y, rad, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
+            ctx.strokeStyle = 'rgba(226,120,90,0.95)';
+            ctx.lineWidth = 9;
+            ctx.stroke();
+          }
+
+          const im = imgs.cat[v.id + '_' + pose] || imgs.cat[pose];
+          const sc = (alertOn ? 1.12 : 1) * (cat.state === 'IDLE' && fightPhase === 'none' && i === nudgeCatIdx && nudgeKind === 'happy' ? 1 + 0.12 * Math.sin(Math.PI * nudgeT / 0.3) : 1);
+          const jitter = fightPhase === 'fight' ? Math.sin(catClock * 34 + v.bob) * 8 : preparing ? Math.sin(catClock * 18 + v.bob) * 3 : 0;
+          ctx.save();
+          ctx.translate(cp.x, cp.y);
+          ctx.rotate((jitter * 0.6 * Math.PI) / 180);
+          ctx.scale(sc, sc);
+          if (im) ctx.drawImage(im, -CAT_DRAW_SIZE / 2, -CAT_DRAW_SIZE / 2, CAT_DRAW_SIZE, CAT_DRAW_SIZE);
+          ctx.restore();
+
+          // 情绪气泡
+          let bTxt = '';
+          if (fightPhase === 'warn' || fightPhase === 'fight') bTxt = '!!';
+          else if (isActive && (cat.state === 'WALK' || cat.state === 'PREPARE_MISCHIEF')) bTxt = '!';
+          else if (cat.state === 'IDLE' && fightPhase === 'none' && i === nudgeCatIdx && nudgeKind === 'curious') bTxt = '?';
+          if (bTxt) {
+            drawRoundRect(v.pos.x + 28, yy + 42, 34, 30, 12, rgba(COLOR.cream, 0.96), rgba(COLOR.brown, 0.8), 2);
+            drawText(bTxt, v.pos.x + 28, yy + 42, 18, [216, 86, 62], '800');
+          }
+
+          const tappable = (isActive && (cat.state === 'WALK' || cat.state === 'PREPARE_MISCHIEF' || cat.state === 'MISCHIEF')) || fightPhase === 'warn' || fightPhase === 'fight';
+          if (tappable) addHit(v.pos.x, yy, 104, 104, () => onTapCat());
+        });
+      }
+
+      ctx.restore();
+
+      // 飞行特效 / 粒子 / 飘字
+      for (const f of fxs) {
+        const p = Math.min(1, f.t / f.dur);
+        const grow = 1 + 0.08 * Math.sin(Math.PI * Math.min(1, f.t / 0.15));
+        let x = f.from.x, y = f.from.y, sc = grow;
+        if (f.kind === 'fly') {
+          const e = p * p;
+          x = f.from.x + (f.to.x - f.from.x) * e;
+          y = f.from.y + (f.to.y - f.from.y) * e + Math.sin(Math.PI * p) * 28;
+          sc = grow * (1 - 0.72 * e);
+        }
+        const im = imgs.items[f.type];
+        const cp = toCanvas(x, y);
+        const sz = f.size * sc;
+        if (im) ctx.drawImage(im, cp.x - sz / 2, cp.y - sz / 2, sz, sz);
+      }
+      for (const pt of particles) {
+        const u = Math.min(1, pt.t / pt.dur);
+        const cp = toCanvas(pt.x, pt.y);
+        ctx.save();
+        ctx.globalAlpha = 1 - u * u;
+        drawStar(cp.x, cp.y, 16 * pt.scale * (1 - 0.35 * u), '#f7ce5c', rgba(COLOR.brown, 0.75));
+        ctx.restore();
+      }
+      for (const ft of floatTexts) {
+        const u = Math.min(1, ft.t / ft.dur);
+        ctx.save();
+        ctx.globalAlpha = 1 - u * u;
+        drawText(ft.text, ft.x, ft.y + u * 48, 26, ft.color, '800');
+        ctx.restore();
+      }
+
+      // 结算弹窗
+      if (state.status === 'won' || state.status === 'lost') {
+        ctx.fillStyle = 'rgba(40,30,20,0.6)';
+        ctx.fillRect(0, 0, visW, visH);
+        addHit(0, 0, visW, visH, () => {});
+        drawRoundRect(0, 30, 580, 510, 28, rgba(COLOR.cream), rgba(COLOR.wood), 6);
+        if (state.status === 'won') {
+          const stars = state.stars();
+          drawText('整理完成！', 0, 210, 48, COLOR.text, '800');
+          drawStarRow(0, 132, 26, stars, 3);
+          drawText(`操作 ${state.moveCount} 次 · 暂存槽峰值 ${state.peakSlots} 格`, 0, 64, 23, COLOR.brown);
+          const three = state.level.stars.three;
+          let tip = '完美三星，房间一尘不染！';
+          if (stars < 3) {
+            const rs = [];
+            if (state.peakSlots > three.maxPeakSlots) rs.push('暂存槽峰值 ≤ ' + three.maxPeakSlots + ' 格');
+            if (state.mischiefCount > three.maxMischief) rs.push('不被猫捣乱');
+            tip = '三星条件：' + (rs.length ? rs.join(' 且 ') : '更少占用暂存槽');
+          }
+          drawText(tip, 0, 16, 20, stars === 3 ? [102, 146, 98] : COLOR.wood, '600');
+          if (levelIndex + 1 < levels.length) {
+            drawBigBtn('下一关', -132, -78, 224, 78, () => { playSfx('tap'); startLevel(levelIndex + 1); });
+            drawBigBtn('重玩', 132, -78, 224, 78, () => { playSfx('tap'); startLevel(levelIndex); });
+          } else {
+            drawText('已通关全部关卡！', 0, -26, 26, [102, 146, 98], '700');
+            drawBigBtn('重玩本关', -132, -94, 224, 76, () => { playSfx('tap'); startLevel(levelIndex); });
+            drawBigBtn('回到第 1 关', 132, -94, 224, 76, () => { playSfx('tap'); startLevel(0); });
+          }
+          drawMiniBtn('返回选关', 0, -170, 180, 44, () => { playSfx('tap'); showLevelSelect(); });
+        } else {
+          drawText('没有地方放了', 0, 196, 48, COLOR.text, '800');
+          drawText('暂存槽已满，且暂时没有可入箱的物品', 0, 122, 23, COLOR.brown);
+          drawBigBtn('重玩本关', 0, 24, 300, 84, () => { playSfx('tap'); startLevel(levelIndex); });
+          if (state.canRevive() && previewShowAd) {
+            drawAdBtn('看广告 +1 格，接着玩', 0, -82, 300, 58, onWatchAdDemo);
+          }
+          drawMiniBtn('返回选关', 0, -166, 180, 44, () => { playSfx('tap'); showLevelSelect(); });
+        }
+      }
+    }
+
+    function renderSettings() {
+      if (!showSettings) return;
+      ctx.fillStyle = 'rgba(0,0,0,0.52)';
+      ctx.fillRect(0, 0, visW, visH);
+      addHit(0, 0, visW, visH, () => { showSettings = false; confirmReset = false; });
+
+      const inPlay = screen === 'play';
+      const cardH = inPlay ? 770 : 680;
+      drawRoundRect(0, 10, 580, cardH, 28, rgba(COLOR.cream), rgba(COLOR.brown), 4);
+      addHit(0, 10, 580, cardH, () => {});
+
+      let y = 10 + cardH / 2 - 52;
+      drawText(inPlay ? '暂停与设置' : '设置', 0, y, 34, COLOR.text, '800');
+      if (inPlay) {
+        y -= 66;
+        drawMiniBtn('继续游戏', -168, y, 152, 50, () => { playSfx('tap'); showSettings = false; });
+        drawMiniBtn('重玩本关', 0, y, 152, 50, () => { playSfx('tap'); startLevel(levelIndex); });
+        drawMiniBtn('返回选关', 168, y, 152, 50, () => { playSfx('tap'); showLevelSelect(); });
+        y -= 66;
+      } else y -= 72;
+
+      const row = (label, on, fn) => {
+        drawText(label, -170, y, 24, COLOR.brown, '700');
+        drawMiniBtn(on ? '开' : '关', 190, y, 96, 46, fn);
+        y -= 66;
+      };
+      row('音效', save.soundOn, () => { save.soundOn = !save.soundOn; flushSave(); playSfx('tap'); });
+      row('音乐', save.musicOn, () => { save.musicOn = !save.musicOn; flushSave(); playSfx('tap'); });
+      row('震动反馈', save.hapticOn, () => { save.hapticOn = !save.hapticOn; flushSave(); playSfx('tap'); });
+
+      drawText('音量', -170, y, 24, COLOR.brown, '700');
+      drawMiniBtn('-', 20, y, 68, 48, () => { save.volume = clamp(Math.round((save.volume - 0.1) * 10) / 10, 0, 1); flushSave(); playSfx('tap'); });
+      drawText(Math.round(save.volume * 100) + '%', 110, y, 24, COLOR.text, '700');
+      drawMiniBtn('+', 200, y, 68, 48, () => { save.volume = clamp(Math.round((save.volume + 0.1) * 10) / 10, 0, 1); flushSave(); playSfx('tap'); });
+
+      y -= 72;
+      drawMiniBtn('用户隐私保护指引', -126, y, 232, 46, () => { playSfx('tap'); flashHint('微信小游戏真机环境中调用 wx.openPrivacyContract 打开官方隐私指引'); });
+      drawMiniBtn('复制联系邮箱', 126, y, 232, 46, () => {
+        playSfx('tap');
+        navigator.clipboard?.writeText(GAME_CONFIG.contactEmail).catch(() => {});
+        flashHint('联系邮箱：' + GAME_CONFIG.contactEmail, 2.8);
+      });
+      y -= 48;
+      drawText('联系邮箱：' + GAME_CONFIG.contactEmail, 0, y, 18, COLOR.wood);
+      y -= 50;
+      drawMiniBtn(confirmReset ? '再次点击确认清空全部进度' : '重置游戏进度', 0, y, 290, 44, () => {
+        playSfx('tap');
+        if (!confirmReset) { confirmReset = true; return; }
+        save.unlockedLevel = 1; save.levels = {}; flushSave();
+        confirmReset = false; showSettings = false;
+        flashHint('游戏进度已重置');
+        showLevelSelect();
+      });
+      y -= 46;
+      drawText(`版本 v${GAME_CONFIG.version} · 适龄提示 ${GAME_CONFIG.ageRating}`, 0, y, 17, COLOR.wood);
+      drawBigBtn('关闭', 0, 10 - cardH / 2 + 56, 280, 70, () => { playSfx('tap'); showSettings = false; confirmReset = false; });
+    }
+
+    function renderHintBar() {
+      if (!hintText) return;
+      const y = Math.max(-610, -visH / 2 + 34);
+      drawRoundRect(0, y, 648, 44, 22, 'rgba(68,52,38,0.92)', rgba(COLOR.cream, 0.35), 2);
+      drawText(hintText, 0, y, 20, COLOR.cream, '600');
+    }
+
+    // ===== 主循环 =====
+    let lastTs = performance.now();
+    function tick(ts) {
+      const dt = clamp((ts - lastTs) / 1000, 0, 0.1);
+      lastTs = ts;
+
+      if (screen === 'splash') {
+        splashElapsed += dt;
+        if (assetsReady && splashElapsed >= GAME_CONFIG.splashAutoSeconds) showLevelSelect();
+      } else {
+        if (hintTimer > 0) { hintTimer -= dt; if (hintTimer <= 0) hintText = ''; }
+        if (hintBeaconTimer > 0) { hintBeaconTimer -= dt; if (hintBeaconTimer <= 0) hintMove = null; }
+        if (catfightFlyTimer > 0) { catfightFlyTimer -= dt; if (catfightFlyTimer <= 0) catfightFlying = []; }
+        if (shakeDur > 0) {
+          shakeT += dt;
+          const done = shakeT >= shakeDur;
+          const a = done ? 0 : shakeAmp * (1 - shakeT / shakeDur);
+          shakeOffset = done ? { x: 0, y: 0 } : { x: Math.sin(shakeT * 92) * a, y: Math.cos(shakeT * 67) * a * 0.6 };
+          if (done) shakeDur = 0;
+        }
+        for (const k of Object.keys(binPopT)) { binPopT[k] = Math.max(0, binPopT[k] - dt); }
+        for (const k of Object.keys(binShakeT)) { binShakeT[k] = Math.max(0, binShakeT[k] - dt); }
+        for (let k = fxs.length - 1; k >= 0; k--) {
+          const f = fxs[k];
+          f.t += dt;
+          if (f.t >= f.dur) {
+            fxs.splice(k, 1);
+            if (f.binIndex >= 0) {
+              binShakeT[f.binIndex] = 0.15;
+              burstStars(f.to, f.binCompleted ? 8 : 4);
+              if (f.binCompleted) spawnFloat(f.to.x, f.to.y + 18, '满箱!', [104, 146, 98]);
+            }
+          }
+        }
+        for (let k = particles.length - 1; k >= 0; k--) {
+          const pt = particles[k];
+          pt.t += dt; pt.vy -= 900 * dt; pt.x += pt.vx * dt; pt.y += pt.vy * dt;
+          if (pt.t >= pt.dur) particles.splice(k, 1);
+        }
+        for (let k = floatTexts.length - 1; k >= 0; k--) {
+          floatTexts[k].t += dt;
+          if (floatTexts[k].t >= floatTexts[k].dur) floatTexts.splice(k, 1);
+        }
+        if (screen === 'play') updateCat(dt);
+      }
+
+      // 渲染
+      ctx.save();
+      ctx.scale(canvas.width / visW, canvas.height / visH);
+      hitBoxes = [];
+      if (screen === 'splash') renderSplash();
+      else if (screen === 'select') renderSelect();
+      else if (screen === 'play') renderPlay();
+      renderSettings();
+      renderHintBar();
+      ctx.restore();
+
+      requestAnimationFrame(tick);
+    }
+
+    canvas.addEventListener('pointerdown', (ev) => {
+      const pt = fromClient(ev.clientX, ev.clientY);
+      for (let i = hitBoxes.length - 1; i >= 0; i--) {
+        const b = hitBoxes[i];
+        if (pt.x >= b.x1 && pt.x <= b.x2 && pt.y >= b.y1 && pt.y <= b.y2) {
+          b.onClick();
+          break;
+        }
+      }
+    });
+
+    // ===== 顶部验收工具栏绑定 =====
+    document.getElementById('btnRatio169').onclick = () => {
+      tallMode = false;
+      phoneScreen.classList.remove('tall');
+      document.getElementById('btnRatio169').classList.add('active');
+      document.getElementById('btnRatioTall').classList.remove('active');
+      setTimeout(resizeCanvas, 230);
+    };
+    document.getElementById('btnRatioTall').onclick = () => {
+      tallMode = true;
+      phoneScreen.classList.add('tall');
+      document.getElementById('btnRatioTall').classList.add('active');
+      document.getElementById('btnRatio169').classList.remove('active');
+      setTimeout(resizeCanvas, 230);
+    };
+    document.getElementById('selLevel').onchange = (e) => {
+      const idx = Number(e.target.value);
+      if (Number.isInteger(idx) && idx >= 0) startLevel(idx);
+    };
+    document.getElementById('btnTriggerMischief').onclick = () => {
+      if (screen !== 'play' || !cat) { flashHint('请先进入第 8~13 关（有猫的关卡）再测试猫咪捣乱'); return; }
+      cat.checkTimer = 0.05;
+      flashHint('已快进猫咪捣乱倒计时！');
+    };
+    document.getElementById('btnTriggerFight').onclick = () => {
+      if (screen !== 'play' || !cat) { flashHint('请先进入第 8~13 关（有猫的关卡）再测试四猫大暴走'); return; }
+      cat.catfightDueAt = cat.elapsed + 0.1;
+      flashHint('已快进四猫大暴走倒计时！');
+    };
+    document.getElementById('btnToggleAd').onclick = (e) => {
+      previewShowAd = !previewShowAd;
+      e.target.textContent = '测试广告入口: ' + (previewShowAd ? '开' : '关');
+    };
+    document.getElementById('btnShowSplash').onclick = () => {
+      screen = 'splash';
+      splashElapsed = 0;
+    };
+
+    // ===== 启动 =====
+    resizeCanvas();
+    (async () => {
+      const [lvRes] = await Promise.all([fetch('/api/levels').then((r) => r.json()), loadAllAssets()]);
+      levels = lvRes;
+      const sel = document.getElementById('selLevel');
+      sel.innerHTML = '<option value="-1">跳关测试…</option>' +
+        levels.map((lv, i) => `<option value="${i}">第 ${lv.id} 关 · ${lv.name}${lv.cat.enabled ? ' 🐾' : ''}</option>`).join('');
+      assetsReady = true;
+    })();
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>

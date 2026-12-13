@@ -8,6 +8,18 @@ import { computeBlockers } from './Occlusion';
 export const MAX_BONUS_SLOTS = 2;
 /** 每次"看广告"给的格数(两个入口都是 +1) */
 export const SLOTS_PER_GRANT = 1;
+/** 每关免费撤回次数上限(防止手机误触直接功亏一篑,又不至于让解谜失去策略性) */
+export const MAX_UNDOS_PER_LEVEL = 2;
+
+/** 单步撤回快照(只记录玩家一步操作前的轻量状态,clone() 时不复制以保证求解器零开销) */
+interface UndoSnapshot {
+  itemStatus: ItemStatus[];
+  bins: BinQueue;
+  slots: SlotBuffer;
+  moveCount: number;
+  peakSlots: number;
+  lastItemIndex: number;
+}
 
 /** 一步操作:点场上的物品,或点暂存槽里的物品 */
 export interface Move {
@@ -75,6 +87,10 @@ export class GameState {
   /** 两个入口各自是否已经用过:游戏中主动加槽 / 失败后复活 */
   private usedInGameGrant: boolean;
   private usedReviveGrant: boolean;
+  /** 撤回历史栈(仅记录真实对局步骤,clone() 时清空,绝不拖慢求解器) */
+  private undoStack: UndoSnapshot[];
+  /** 本关已使用的撤回次数 */
+  private undoUsed: number;
 
   constructor(level: LevelData, shared?: { blockers: number[][] }) {
     this.level = level;
@@ -89,6 +105,8 @@ export class GameState {
     this.mischiefCount = 0;
     this.usedInGameGrant = false;
     this.usedReviveGrant = false;
+    this.undoStack = [];
+    this.undoUsed = 0;
   }
 
   /** 复制一份状态(求解器和"预判"使用)。关卡数据与遮挡关系共享,不复制 */
@@ -138,16 +156,18 @@ export class GameState {
 
     const spec = this.items[i];
     const binPos = this.bins.findPosition(spec.category);
+    if (binPos < 0 && !this.slots.hasSpace) {
+      return { ok: false, reason: 'slot-full' };
+    }
+    this.pushUndoSnapshot(i);
     let result: TapResult;
     if (binPos >= 0) {
       result = this.putIntoBin(i, binPos);
-    } else if (this.slots.hasSpace) {
+    } else {
       const slotIndex = this.slots.add(i);
       this.itemStatus[i] = 'slot';
       if (this.slots.used > this.peakSlots) this.peakSlots = this.slots.used;
       result = { ok: true, kind: 'slot', itemIndex: i, target: slotIndex };
-    } else {
-      return { ok: false, reason: 'slot-full' };
     }
     return this.finishMove(i, result);
   }
@@ -160,9 +180,55 @@ export class GameState {
 
     const binPos = this.bins.findPosition(this.items[i].category);
     if (binPos < 0) return { ok: false, reason: 'no-bin' };
+    this.pushUndoSnapshot(i);
     this.slots.take(slotIndex);
     const result = this.putIntoBin(i, binPos);
     return this.finishMove(i, result);
+  }
+
+  /** 记录撤回快照(只在正常对局保留最近若干步,防止长局内存增长) */
+  private pushUndoSnapshot(itemIndex: number): void {
+    this.undoStack.push({
+      itemStatus: this.itemStatus.slice(),
+      bins: this.bins.clone(),
+      slots: this.slots.clone(),
+      moveCount: this.moveCount,
+      peakSlots: this.peakSlots,
+      lastItemIndex: itemIndex,
+    });
+    if (this.undoStack.length > 10) this.undoStack.shift();
+  }
+
+  /** 本关剩余可用撤回次数 */
+  get undosLeft(): number {
+    return Math.max(0, MAX_UNDOS_PER_LEVEL - this.undoUsed);
+  }
+
+  /** 当前是否允许撤回上一步(进行中 + 有历史步 + 有剩余次数) */
+  canUndo(): boolean {
+    return this.status === 'playing' && this.undoStack.length > 0 && this.undosLeft > 0;
+  }
+
+  /**
+   * 撤回最近一步玩家操作。
+   * 只恢复物品去向、箱子进度、暂存槽占用、步数与峰值;
+   * 不重置猫咪捣乱次数、不收回已获得的临时暂存槽(扩容格子保留为空),保证规则公平且物品守恒。
+   * 返回被撤回的物品下标,失败返回 -1。
+   */
+  undo(): number {
+    if (!this.canUndo()) return -1;
+    const snap = this.undoStack.pop()!;
+    this.itemStatus = snap.itemStatus;
+    this.bins = snap.bins;
+    // 若快照之后玩家通过看广告增加了临时槽,撤回时保留新增出来的空格,避免吞掉广告奖励
+    const extraCaps = this.slots.capacity - snap.slots.capacity;
+    this.slots = snap.slots;
+    for (let k = 0; k < extraCaps; k++) this.slots.addSlot();
+    this.moveCount = snap.moveCount;
+    this.peakSlots = snap.peakSlots;
+    this.undoUsed += 1;
+    this.updateStatus();
+    return snap.lastItemIndex;
   }
 
   /**

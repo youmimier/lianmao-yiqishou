@@ -37,31 +37,46 @@ export type AdFailReason =
   | 'closed-early';
 
 /** 微信侧用到的最小接口,避免为了几个函数引入微信类型定义 */
-interface WxRewardedVideoAd {
+export interface WxRewardedVideoAd {
   show(): Promise<void> | void;
   load(): Promise<void> | void;
-  onClose(cb: (res?: { isEnded?: boolean }) => void): void;
+  onClose(cb: (res?: { isEnded?: boolean } | boolean) => void): void;
   onError(cb: (err: unknown) => void): void;
 }
 
-interface WxLike {
+export interface WxAdEnv {
   createRewardedVideoAd?: (opts: { adUnitId: string; disableFallbackSharePage?: boolean }) => WxRewardedVideoAd;
 }
 
 /** 判断是否在微信小游戏环境:只看有没有这个函数,不猜 UA */
-function wxApi(): WxLike | null {
-  const g = globalThis as unknown as { wx?: WxLike };
+function wxApi(): WxAdEnv | null {
+  const g = globalThis as unknown as { wx?: WxAdEnv };
   const wx = g.wx;
   return wx && typeof wx.createRewardedVideoAd === 'function' ? wx : null;
 }
 
-class AdManagerImpl {
+export class AdManagerImpl {
   /** 全局单例:官方文档说明 createRewardedVideoAd 是全局单例,只创建一次 */
   private ad: WxRewardedVideoAd | null = null;
+  /** 创建该实例时对应的 adUnitId,若配置变更则重新创建 */
+  private adUnitIdUsed = '';
   /** 监听器只绑一次,避免多次调用后 onClose 被重复触发导致重复发奖 */
   private listenersBound = false;
   private rewardCb: (() => void) | null = null;
   private failCb: ((reason: AdFailReason) => void) | null = null;
+  /** 是否正处于 show → load → show 的重试链路中:此期间 onError 不得提前清空回调 */
+  private attempting = false;
+  /** 是否有一次未结算的广告请求,防止连点重复发起覆盖回调 */
+  private busy = false;
+  /** 可选钩子:广告播前暂停游戏音乐,播完恢复 */
+  private onAdStartHook: (() => void) | null = null;
+  private onAdEndHook: (() => void) | null = null;
+
+  /** 注册播放前后的音频暂停/恢复钩子 */
+  setLifecycleHooks(onStart: () => void, onEnd: () => void): void {
+    this.onAdStartHook = onStart;
+    this.onAdEndHook = onEnd;
+  }
 
   /** 界面用它决定要不要显示广告按钮。注意:true 只代表"配置了且环境支持",不代表一定有广告库存 */
   isReady(): boolean {
@@ -74,6 +89,10 @@ class AdManagerImpl {
    * 任何失败调用 onFail 并带上原因。两者保证只调用其中一个、且只调用一次。
    */
   showRewardedVideo(onReward: () => void, onFail: (reason: AdFailReason) => void): void {
+    if (this.busy) {
+      onFail('show-failed');
+      return;
+    }
     if (!AD_CONFIG.rewardedVideoUnitId) {
       // 开发期 / 未开通流量主:直接告诉界面"没有广告",不抛错
       onFail('no-ad-unit');
@@ -85,6 +104,7 @@ class AdManagerImpl {
       return;
     }
 
+    this.busy = true;
     this.rewardCb = onReward;
     this.failCb = onFail;
 
@@ -94,20 +114,31 @@ class AdManagerImpl {
       return;
     }
     this.bindListeners(ad);
+    if (this.onAdStartHook) {
+      try {
+        this.onAdStartHook();
+      } catch (e) {
+        // 钩子异常不影响广告链路
+      }
+    }
     this.attemptShow(ad, false);
   }
 
   /** 创建一次并复用 */
-  private ensureAd(wx: WxLike): WxRewardedVideoAd | null {
-    if (this.ad) return this.ad;
+  private ensureAd(wx: WxAdEnv): WxRewardedVideoAd | null {
+    if (this.ad && this.adUnitIdUsed === AD_CONFIG.rewardedVideoUnitId) return this.ad;
+    this.ad = null;
+    this.listenersBound = false;
     try {
       this.ad = wx.createRewardedVideoAd!({
         adUnitId: AD_CONFIG.rewardedVideoUnitId,
         // 1004 兜底分享页会走 onLoad 而不是 onError,首版直接关掉,避免"分享了却没拿到奖励"
         disableFallbackSharePage: true,
       });
+      this.adUnitIdUsed = AD_CONFIG.rewardedVideoUnitId;
     } catch (e) {
       this.ad = null;
+      this.adUnitIdUsed = '';
     }
     return this.ad;
   }
@@ -125,50 +156,80 @@ class AdManagerImpl {
     });
 
     ad.onError(() => {
-      // 拉取失败。如果此刻有挂起的请求就让它失败,由界面提示"暂时没有广告"
-      this.finishFail('load-failed');
+      // 关键修复:首次 show() 失败后会触发 onError,紧接着 attemptShow 会自动 load() 再重试。
+      // 如果在 attempting 期间就 finishFail,会把 rewardCb 清空,导致重试播完广告后发不出奖!
+      // 所以重试链路由 Promise.catch 负责最终失败,这里只在非重试期间兜底。
+      if (this.attempting) return;
+      if (this.busy) this.finishFail('load-failed');
     });
   }
 
   /** 拉起播放;失败时 load 后重试一次,再失败就放弃 */
   private attemptShow(ad: WxRewardedVideoAd, isRetry: boolean): void {
+    this.attempting = true;
     let shown: Promise<void> | void;
     try {
       shown = ad.show();
     } catch (e) {
       shown = Promise.reject(e);
     }
-    Promise.resolve(shown).catch(() => {
-      if (isRetry) {
-        this.finishFail('show-failed');
-        return;
-      }
-      let loaded: Promise<void> | void;
-      try {
-        loaded = ad.load();
-      } catch (e) {
-        this.finishFail('load-failed');
-        return;
-      }
-      Promise.resolve(loaded)
-        .then(() => this.attemptShow(ad, true))
-        .catch(() => this.finishFail('load-failed'));
-    });
+    Promise.resolve(shown)
+      .then(() => {
+        // 已成功拉起播放,接下来等待 onClose 结算
+        this.attempting = false;
+      })
+      .catch(() => {
+        if (isRetry) {
+          this.attempting = false;
+          this.finishFail('show-failed');
+          return;
+        }
+        let loaded: Promise<void> | void;
+        try {
+          loaded = ad.load();
+        } catch (e) {
+          this.attempting = false;
+          this.finishFail('load-failed');
+          return;
+        }
+        Promise.resolve(loaded)
+          .then(() => this.attemptShow(ad, true))
+          .catch(() => {
+            this.attempting = false;
+            this.finishFail('load-failed');
+          });
+      });
   }
 
-  /** 发奖:清空回调后再调用,保证只发一次 */
+  private notifyEnd(): void {
+    if (this.onAdEndHook) {
+      try {
+        this.onAdEndHook();
+      } catch (e) {
+        // 忽略
+      }
+    }
+  }
+
+  /** 发奖:清空状态后再调用,保证只发一次 */
   private finishReward(): void {
     const cb = this.rewardCb;
+    this.busy = false;
+    this.attempting = false;
     this.rewardCb = null;
     this.failCb = null;
+    this.notifyEnd();
     if (cb) cb();
   }
 
   /** 失败:同样只回调一次。onClose 中途关闭也算失败,但界面要安静处理,不要跳指责性提示 */
   private finishFail(reason: AdFailReason): void {
     const cb = this.failCb;
+    this.busy = false;
+    this.attempting = false;
     this.rewardCb = null;
     this.failCb = null;
+    this.notifyEnd();
     if (cb) cb(reason);
   }
 }

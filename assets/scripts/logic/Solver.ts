@@ -92,3 +92,46 @@ export function makeSafeSolvableCheck(nodeLimit = 750): SolvableCheck {
     return solveState(host, nodeLimit).verdict === 'solvable';
   };
 }
+
+/**
+ * 智能提示:为玩家推荐当前局面的最优下一步操作。
+ * 1. 先用带节点上限的求解器找一条确定能通关的路径,取第一步(数学上保证不会把玩家指进死胡同);
+ * 2. 若超大关卡在预算内未搜出完整路径,按启发式择优:
+ *    暂存槽可直接入箱 > 场上可直接入箱(优先能解锁下层关键物品) > 其余有效操作。
+ * 绝不修改传入的 GameState。
+ */
+export function getSmartHint(state: GameState, nodeLimit = 1500): Move | null {
+  if (state.status !== 'playing') return null;
+  const moves = state.listMoves();
+  if (moves.length === 0) return null;
+
+  const solved = solveState(state, nodeLimit);
+  if (solved.verdict === 'solvable' && solved.path.length > 0) {
+    return solved.path[0];
+  }
+
+  // 启发式回退:优先清暂存槽,其次直接入箱并能解锁更多下层物品的场上项
+  let best = moves[0];
+  let bestScore = -Infinity;
+  for (const m of moves) {
+    let score = 0;
+    if (m.type === 'slot') {
+      score = 100;
+    } else {
+      const spec = state.items[m.index];
+      const canBin = state.bins.canAccept(spec.category);
+      score = canBin ? 60 : 10;
+      // 如果移走它能解锁下层物品(尤其是关键物品),加分
+      for (let j = 0; j < state.items.length; j++) {
+        if (state.itemStatus[j] === 'board' && state.blockers[j].indexOf(m.index) >= 0) {
+          score += state.items[j].key ? 25 : 8;
+        }
+      }
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      best = m;
+    }
+  }
+  return best;
+}

@@ -356,13 +356,13 @@
   ],
   "cat": {
     "enabled": true,
-    "intervalMin": 5,
-    "intervalMax": 5,
+    "intervalMin": 20,
+    "intervalMax": 30,
     "maxMischief": 1,
     "walkSeconds": 1.8,
     "catfightEnabled": true,
-    "catfightTriggerMin": 8,
-    "catfightTriggerMax": 12
+    "catfightTriggerMin": 45,
+    "catfightTriggerMax": 75
   },
   "stars": {
     "two": {

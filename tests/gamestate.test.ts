@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GameState } from '../assets/scripts/logic/GameState';
+import { GameState, MAX_UNDOS_PER_LEVEL } from '../assets/scripts/logic/GameState';
+import { getSmartHint } from '../assets/scripts/logic/Solver';
 import { makeLevel, makeItem } from './helpers';
 
 // 常用:分类 a/b/c/d 各一只箱子,容量 2。初始显示 a b c,d 在队列里等待。
@@ -461,4 +462,59 @@ test('星级:按捣乱次数与暂存槽峰值', () => {
   g3.mischiefCount = 3;
   g3.tapItem(0);
   assert.equal(g3.stars(), 1);
+});
+
+test('撤回:恢复上一步物品/箱子/暂存槽与峰值,保留临时扩容且受每关次数限制', () => {
+  const bins = [
+    { category: 'a', capacity: 1 },
+    { category: 'b', capacity: 1 },
+    { category: 'c', capacity: 1 },
+  ];
+  const items = [makeItem('1', 'a', 0), makeItem('2', 'b', 1), makeItem('3', 'c', 2)];
+  const g = new GameState(makeLevel({ items, bins, visibleBins: 1, slotCapacity: 2 }));
+  assert.equal(g.canUndo(), false, '开局没有历史步,不能撤回');
+  assert.equal(g.undosLeft, MAX_UNDOS_PER_LEVEL);
+
+  // 第 1 步把 b 放进暂存槽
+  assert.equal(g.tapItem(1).ok, true);
+  assert.equal(g.slots.used, 1);
+  assert.equal(g.peakSlots, 1);
+  // 途中加一格临时暂存槽
+  assert.equal(g.grantTemporarySlots(1), true);
+  assert.equal(g.slots.capacity, 3);
+
+  // 撤回第 1 步:物品回到场上,峰值恢复 0,但临时槽容量保持 3 不被吞掉
+  assert.equal(g.canUndo(), true);
+  assert.equal(g.undo(), 1);
+  assert.equal(g.itemStatus[1], 'board');
+  assert.equal(g.slots.used, 0);
+  assert.equal(g.peakSlots, 0);
+  assert.equal(g.slots.capacity, 3, '撤回不得吞掉已获得的临时暂存槽');
+  assert.equal(g.undosLeft, MAX_UNDOS_PER_LEVEL - 1);
+
+  // 再走两步并撤回一次,耗尽每关 2 次撤回额度
+  assert.equal(g.tapItem(0).ok, true); // a 入箱,换上 b 箱
+  assert.equal(g.undo(), 0);
+  assert.equal(g.itemStatus[0], 'board');
+  assert.equal(g.bins.positions[0], 0, '撤回满箱后原箱子应恢复在位');
+  assert.equal(g.undosLeft, 0);
+  assert.equal(g.tapItem(0).ok, true);
+  assert.equal(g.canUndo(), false, '次数用完后不能再撤回');
+});
+
+test('智能提示:返回当前合法且通向胜利的下一步操作,绝不修改原状态', () => {
+  const bins = [
+    { category: 'a', capacity: 1 },
+    { category: 'b', capacity: 1 },
+  ];
+  const items = [makeItem('a1', 'a', 0, 0, 200, 200), makeItem('b1', 'b', 1, 1, 205, 200)];
+  const g = new GameState(makeLevel({ items, bins, visibleBins: 1, slotCapacity: 2 }));
+  const before = g.signature();
+  const hint = getSmartHint(g);
+  assert.ok(hint !== null);
+  assert.equal(g.signature(), before, 'getSmartHint 绝不能修改原状态');
+  assert.deepEqual(hint, { type: 'item', index: 1 }, '必须先拿走压在上面的 b1');
+  assert.equal(g.apply(hint!).ok, true);
+  const hint2 = getSmartHint(g);
+  assert.deepEqual(hint2, { type: 'item', index: 0 }, '第二步收走解锁的 a1');
 });

@@ -22,10 +22,10 @@ import { SaveManager } from '../save/SaveManager';
  */
 
 /** 音效名。和 resources/audio 下的文件名一一对应 */
-export type SoundName = 'tap' | 'pick' | 'drop' | 'binfull' | 'win' | 'fail' | 'cat';
+export type SoundName = 'tap' | 'pick' | 'drop' | 'binfull' | 'combo' | 'pet' | 'win' | 'fail' | 'cat';
 
 /** 所有音效名,加载和预检都按这个列表走 */
-const SOUND_NAMES: SoundName[] = ['tap', 'pick', 'drop', 'binfull', 'win', 'fail', 'cat'];
+const SOUND_NAMES: SoundName[] = ['tap', 'pick', 'drop', 'binfull', 'combo', 'pet', 'win', 'fail', 'cat'];
 
 /** 同时最多几路音效。手机小游戏不需要更多,多了只是噪音 */
 const MAX_VOICES = 3;
@@ -116,8 +116,9 @@ class AudioManagerImpl {
     if (now - (this.lastPlayedAt[name] || 0) < SAME_SOUND_COOLDOWN_MS) return;
 
     let clip = this.clipOf(name);
-    // binfull 缺文件时优雅回退到 drop
-    if (!clip && name === 'binfull') clip = this.clipOf('drop');
+    // 扩展音效缺文件时优雅回退
+    if (!clip && (name === 'binfull' || name === 'combo')) clip = this.clipOf('drop');
+    if (!clip && name === 'pet') clip = this.clipOf('cat');
     if (!clip) return;
 
     const src = this.takeVoice();

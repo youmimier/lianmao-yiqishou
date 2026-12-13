@@ -228,8 +228,8 @@ test('广告层:中途关闭不发奖,未配置 adUnitId 安静返回 no-ad-unit
   }
 });
 
-test('音效资源:7 个核心音效齐全、格式合法且总体积控制在 150KB 内', () => {
-  const expected = ['tap.wav', 'pick.wav', 'drop.wav', 'binfull.wav', 'win.wav', 'fail.wav', 'cat.wav'];
+test('音效资源:9 个核心音效齐全、格式合法且总体积控制在 150KB 内', () => {
+  const expected = ['tap.wav', 'pick.wav', 'drop.wav', 'binfull.wav', 'combo.wav', 'pet.wav', 'win.wav', 'fail.wav', 'cat.wav'];
   let totalBytes = 0;
   for (const name of expected) {
     const p = join(AUDIO_DIR, name);

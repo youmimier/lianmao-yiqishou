@@ -135,3 +135,84 @@ export function getSmartHint(state: GameState, nodeLimit = 1500): Move | null {
   }
   return best;
 }
+
+export interface BoardShuffleMove {
+  itemIndex: number;
+  from: { x: number; y: number };
+  to: { x: number; y: number };
+}
+
+/**
+ * 玩家道具「整理洗牌」：把场上仍在的物品位置重新洗牌（同层内互换或将当前箱子需要的物品尽量翻到更易拿的位置），
+ * 并用求解器确认洗完后 100% 仍可通关！绝不会把玩家洗进死局。
+ * 成功返回每件被挪动物品的起止坐标（用于播绚丽的洗牌飞行动画），失败返回空数组且不扣次数。
+ */
+export function shuffleBoardSafely(
+  state: GameState,
+  rng: () => number = Math.random,
+  nodeLimit = 12000,
+): BoardShuffleMove[] {
+  if (!state.canShuffle()) return [];
+  const board: number[] = [];
+  for (let i = 0; i < state.items.length; i++) {
+    if (state.itemStatus[i] === 'board') board.push(i);
+  }
+  if (board.length < 2) return [];
+
+  // 收集当前场上所有坐标与层级槽位（保留原始格子点位与层数结构，洗完依然整洁不乱堆）
+  const slotPoints = board.map((i) => ({ x: state.items[i].x, y: state.items[i].y, layer: state.items[i].layer }));
+
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const trial = state.clone();
+    const order = board.slice();
+    // Fisher-Yates 洗牌；优先把能匹配当前在场箱子的物品放向高层槽位，真正帮到玩家！
+    for (let k = order.length - 1; k > 0; k--) {
+      const j = Math.floor(rng() * (k + 1));
+      const t = order[k];
+      order[k] = order[j];
+      order[j] = t;
+    }
+    // 槽位按 layer 从高到低排，前几个位置更倾向给当前箱子可收的物品
+    const sortedSlots = slotPoints.slice().sort((a, b) => b.layer - a.layer);
+    const matching: number[] = [];
+    const others: number[] = [];
+    for (const idx of order) {
+      if (state.bins.canAccept(state.items[idx].category)) matching.push(idx);
+      else others.push(idx);
+    }
+    const arranged = matching.concat(others);
+
+    const coords: { index: number; x: number; y: number }[] = [];
+    const newLayers: { index: number; layer: number }[] = [];
+    for (let k = 0; k < arranged.length; k++) {
+      const idx = arranged[k];
+      const sp = sortedSlots[k];
+      coords.push({ index: idx, x: sp.x, y: sp.y });
+      newLayers.push({ index: idx, layer: sp.layer });
+    }
+
+    // 在克隆体上试摆并验证仍可解
+    for (let k = 0; k < arranged.length; k++) {
+      const idx = arranged[k];
+      trial.items[idx].layer = newLayers[k].layer;
+    }
+    if (!trial.applyBoardShuffle(coords)) continue;
+    if (solveState(trial, nodeLimit).verdict !== 'solvable') continue;
+
+    // 验证通过！应用到真实状态并记录动画位移
+    const moves: BoardShuffleMove[] = [];
+    for (let k = 0; k < arranged.length; k++) {
+      const idx = arranged[k];
+      const from = { x: state.items[idx].x, y: state.items[idx].y };
+      const to = { x: coords[k].x, y: coords[k].y };
+      state.items[idx].layer = newLayers[k].layer;
+      if (Math.hypot(to.x - from.x, to.y - from.y) > 2) {
+        moves.push({ itemIndex: idx, from, to });
+      }
+    }
+    state.applyBoardShuffle(coords);
+    return moves;
+  }
+
+  return [];
+}

@@ -1,7 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GameState, MAX_UNDOS_PER_LEVEL } from '../assets/scripts/logic/GameState';
-import { getSmartHint } from '../assets/scripts/logic/Solver';
+import { GameState, MAX_SHUFFLES_PER_LEVEL, MAX_UNDOS_PER_LEVEL } from '../assets/scripts/logic/GameState';
+import { getSmartHint, shuffleBoardSafely, solveState } from '../assets/scripts/logic/Solver';
+import { buildDailyLevel, todayDateKey } from '../assets/scripts/logic/DailyChallenge';
+import { validateLevel } from '../assets/scripts/logic/LevelValidator';
+import { CAT_PROFILES, isCatUnlocked, rankForStars } from '../assets/scripts/logic/CatCatalog';
 import { makeLevel, makeItem } from './helpers';
 
 // 常用:分类 a/b/c/d 各一只箱子,容量 2。初始显示 a b c,d 在队列里等待。
@@ -517,4 +520,55 @@ test('智能提示:返回当前合法且通向胜利的下一步操作,绝不修
   assert.equal(g.apply(hint!).ok, true);
   const hint2 = getSmartHint(g);
   assert.deepEqual(hint2, { type: 'item', index: 0 }, '第二步收走解锁的 a1');
+});
+
+test('整理洗牌:保证物品守恒、洗完仍 100% 可通关且受每关次数限制', () => {
+  const bins = [
+    { category: 'a', capacity: 2 },
+    { category: 'b', capacity: 2 },
+  ];
+  const items = [
+    makeItem('a1', 'a', 0, 0, 200, 200),
+    makeItem('b1', 'b', 1, 1, 208, 200),
+    makeItem('a2', 'a', 2, 0, 380, 200),
+    makeItem('b2', 'b', 3, 1, 388, 200),
+  ];
+  const g = new GameState(makeLevel({ items, bins, visibleBins: 1, slotCapacity: 2 }));
+  assert.equal(g.shufflesLeft, MAX_SHUFFLES_PER_LEVEL);
+  assert.equal(g.canShuffle(), true);
+
+  let seed = 42;
+  const rng = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const moves = shuffleBoardSafely(g, rng);
+  assert.ok(moves.length > 0, '洗牌应移动物品位置');
+  assert.equal(g.shufflesLeft, 0);
+  assert.equal(g.canShuffle(), false, '每关洗牌次数用完后不能再用');
+  assert.equal(g.remaining, 4, '洗牌不改变物品总数与去向');
+  assert.equal(solveState(g, 10000).verdict, 'solvable', '洗牌后局面必须仍可通关');
+});
+
+test('每日挑战:同一日期确定性一致,多日均合法且经求解器证明可通关', () => {
+  const d1 = buildDailyLevel('2026-12-13');
+  const d1Again = buildDailyLevel('2026-12-13');
+  const d2 = buildDailyLevel('2026-12-14');
+  assert.deepEqual(d1, d1Again, '同一天的每日挑战必须完全一致');
+  assert.notEqual(d1.name, d2.name);
+  assert.match(todayDateKey(), /^\d{4}-\d{2}-\d{2}$/);
+  for (const date of ['2026-12-13', '2026-12-14', '2026-12-25', '2027-01-01']) {
+    const lv = buildDailyLevel(date);
+    assert.deepEqual(validateLevel(lv), [], date + ' 每日挑战配置非法');
+    assert.equal(solveState(new GameState(lv), 30000).verdict, 'solvable', date + ' 每日挑战必须可通关');
+  }
+});
+
+test('猫咪图鉴与玩家段位:四只猫档案完整,星级段位单调递增', () => {
+  assert.equal(CAT_PROFILES.length, 4);
+  assert.equal(isCatUnlocked(CAT_PROFILES[0], 1), true, '奥利奥开局即解锁');
+  assert.equal(isCatUnlocked(CAT_PROFILES[3], 1), false, '汤圆需后期解锁');
+  assert.equal(isCatUnlocked(CAT_PROFILES[3], 10), true);
+  assert.equal(rankForStars(0).title, '见习铲屎官');
+  assert.equal(rankForStars(39).title, '连猫一起收大师');
 });

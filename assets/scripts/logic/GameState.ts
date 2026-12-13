@@ -10,6 +10,8 @@ export const MAX_BONUS_SLOTS = 2;
 export const SLOTS_PER_GRANT = 1;
 /** 每关免费撤回次数上限(防止手机误触直接功亏一篑,又不至于让解谜失去策略性) */
 export const MAX_UNDOS_PER_LEVEL = 2;
+/** 每关免费洗牌整理次数上限 */
+export const MAX_SHUFFLES_PER_LEVEL = 1;
 
 /** 单步撤回快照(只记录玩家一步操作前的轻量状态,clone() 时不复制以保证求解器零开销) */
 interface UndoSnapshot {
@@ -91,6 +93,8 @@ export class GameState {
   private undoStack: UndoSnapshot[];
   /** 本关已使用的撤回次数 */
   private undoUsed: number;
+  /** 本关已使用的洗牌整理次数 */
+  private shuffleUsed: number;
 
   constructor(level: LevelData, shared?: { blockers: number[][] }) {
     this.level = level;
@@ -107,6 +111,7 @@ export class GameState {
     this.usedReviveGrant = false;
     this.undoStack = [];
     this.undoUsed = 0;
+    this.shuffleUsed = 0;
   }
 
   /** 复制一份状态(求解器和"预判"使用)。关卡数据与遮挡关系共享,不复制 */
@@ -229,6 +234,37 @@ export class GameState {
     this.undoUsed += 1;
     this.updateStatus();
     return snap.lastItemIndex;
+  }
+
+  /** 本关剩余可用洗牌整理次数 */
+  get shufflesLeft(): number {
+    return Math.max(0, MAX_SHUFFLES_PER_LEVEL - this.shuffleUsed);
+  }
+
+  /** 当前是否允许使用“整理洗牌”(进行中 + 有剩余次数 + 场上至少 2 件物品) */
+  canShuffle(): boolean {
+    if (this.status !== 'playing' || this.shufflesLeft <= 0) return false;
+    let onBoard = 0;
+    for (const s of this.itemStatus) if (s === 'board') onBoard++;
+    return onBoard >= 2;
+  }
+
+  /**
+   * 应用一组已验证安全的场上新坐标并消耗 1 次整理次数。
+   * 仅由安全整理入口(Solver.shuffleBoardSafely)调用;不改物品去向,只重排坐标与遮挡。
+   */
+  applyBoardShuffle(coords: { index: number; x: number; y: number }[]): boolean {
+    if (!this.canShuffle() || coords.length === 0) return false;
+    for (const c of coords) {
+      if (this.itemStatus[c.index] !== 'board') return false;
+      const spec = this.items[c.index];
+      spec.x = c.x;
+      spec.y = c.y;
+    }
+    this.blockers = computeBlockers(this.items);
+    this.shuffleUsed += 1;
+    this.updateStatus();
+    return true;
   }
 
   /**

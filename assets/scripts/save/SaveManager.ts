@@ -41,6 +41,14 @@ export interface SaveData {
   volume: number;
   /** 轻震动反馈开关（移动端提升手感） */
   hapticOn: boolean;
+  /** 生涯统计：累计驱赶猫咪次数（猫咪图鉴展示） */
+  catsShooed: number;
+  /** 生涯统计：累计撸猫次数（猫咪图鉴展示） */
+  catsPetted: number;
+  /** 每日挑战最近完成日期 YYYY-MM-DD */
+  dailyDoneDate: string;
+  /** 每日挑战连续打卡天数 */
+  dailyStreak: number;
 }
 
 /** 一份全新的存档 */
@@ -53,6 +61,10 @@ function defaultData(): SaveData {
     musicOn: true,
     volume: 0.7,
     hapticOn: true,
+    catsShooed: 0,
+    catsPetted: 0,
+    dailyDoneDate: '',
+    dailyStreak: 0,
   };
 }
 
@@ -112,6 +124,10 @@ function sanitize(raw: unknown): SaveData {
   if (typeof r.soundOn === 'boolean') out.soundOn = r.soundOn;
   if (typeof r.musicOn === 'boolean') out.musicOn = r.musicOn;
   if (typeof r.hapticOn === 'boolean') out.hapticOn = r.hapticOn;
+  if (typeof r.catsShooed === 'number' && isFinite(r.catsShooed)) out.catsShooed = Math.max(0, Math.floor(r.catsShooed));
+  if (typeof r.catsPetted === 'number' && isFinite(r.catsPetted)) out.catsPetted = Math.max(0, Math.floor(r.catsPetted));
+  if (typeof r.dailyDoneDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.dailyDoneDate)) out.dailyDoneDate = r.dailyDoneDate;
+  if (typeof r.dailyStreak === 'number' && isFinite(r.dailyStreak)) out.dailyStreak = Math.max(0, Math.floor(r.dailyStreak));
   if (typeof r.volume === 'number' && isFinite(r.volume)) {
     // 老存档没有这个字段时保留默认 0.7;有但越界(被改过)就夹回 0~1
     out.volume = Math.max(0, Math.min(1, r.volume));
@@ -226,6 +242,42 @@ class SaveManagerImpl {
   setHapticOn(on: boolean): void {
     this.get().hapticOn = !!on;
     this.flush();
+  }
+
+  /** 记录一次成功驱赶猫咪 */
+  recordCatShooed(): void {
+    this.get().catsShooed += 1;
+    this.flush();
+  }
+
+  /** 记录一次撸猫互动 */
+  recordCatPetted(): void {
+    this.get().catsPetted += 1;
+    this.flush();
+  }
+
+  /** 记录当日每日挑战通关，自动维护连续打卡天数 */
+  recordDailyWin(dateKey: string): void {
+    const d = this.get();
+    if (d.dailyDoneDate === dateKey) return;
+    // 判断是否为昨天，若是则连胜 +1，否则从 1 开始
+    const prev = d.dailyDoneDate;
+    let isConsecutive = false;
+    if (prev) {
+      const t1 = Date.parse(prev + 'T00:00:00Z');
+      const t2 = Date.parse(dateKey + 'T00:00:00Z');
+      if (isFinite(t1) && isFinite(t2) && Math.round((t2 - t1) / 86400000) === 1) {
+        isConsecutive = true;
+      }
+    }
+    d.dailyStreak = isConsecutive ? d.dailyStreak + 1 : 1;
+    d.dailyDoneDate = dateKey;
+    this.flush();
+  }
+
+  /** 当日每日挑战是否已完成 */
+  isDailyDone(dateKey: string): boolean {
+    return this.get().dailyDoneDate === dateKey;
   }
 
   /** 音量 0~1。越界的值直接夹住,免得写进存档一个非法值 */

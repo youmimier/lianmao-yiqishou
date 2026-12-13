@@ -3,77 +3,96 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>连猫一起收 · 商业打磨版试玩预览</title>
+  <title>连猫一起收 · 日系水彩绘本风试玩预览</title>
   <style>
     * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
     body {
       margin: 0;
       min-height: 100vh;
-      background: radial-gradient(circle at 20% 10%, #44382c 0%, #261f19 65%, #1c1713 100%);
-      color: #f6efe2;
+      background: radial-gradient(circle at 18% 8%, #fffaf2 0%, #f5ead8 54%, #ebdcc5 100%);
+      color: #5b3a29;
       font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
       display: flex;
       flex-direction: column;
       align-items: center;
-      padding: 14px 12px 26px;
-      gap: 12px;
+      padding: 16px 14px 30px;
+      gap: 14px;
     }
     .toolbar {
       width: 100%;
-      max-width: 1000px;
-      background: rgba(255, 248, 236, 0.08);
-      border: 1px solid rgba(255, 240, 215, 0.16);
-      border-radius: 16px;
-      padding: 10px 14px;
+      max-width: 1020px;
+      background: rgba(255, 253, 248, 0.88);
+      border: 1px solid rgba(212, 178, 140, 0.42);
+      border-radius: 20px;
+      padding: 10px 16px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: center;
       gap: 8px;
-      backdrop-filter: blur(8px);
+      box-shadow: 0 10px 28px rgba(116, 78, 46, 0.08);
+      backdrop-filter: blur(10px);
     }
     .toolbar-title {
-      font-weight: 700;
+      font-weight: 800;
       font-size: 14px;
-      color: #f7ce5c;
+      color: #cc762e;
       margin-right: 4px;
+      letter-spacing: 0.3px;
     }
     .tb-btn, .tb-select {
-      background: rgba(251, 246, 234, 0.14);
-      color: #fbf6ea;
-      border: 1px solid rgba(251, 246, 234, 0.25);
+      background: #fffcf6;
+      color: #6b4935;
+      border: 1px solid rgba(212, 178, 140, 0.55);
       border-radius: 999px;
-      padding: 6px 12px;
+      padding: 6px 13px;
       font-size: 12px;
+      font-weight: 600;
       cursor: pointer;
-      transition: all 0.15s ease;
+      transition: all 0.16s ease;
+      box-shadow: 0 2px 6px rgba(116, 78, 46, 0.06);
     }
-    .tb-btn:hover, .tb-select:hover { background: rgba(251, 246, 234, 0.24); }
-    .tb-btn.active { background: #8eb088; color: #2a2118; border-color: #b7d6b1; font-weight: 700; }
-    .tb-select option { color: #2b241d; background: #fbf6ea; }
+    .tb-btn:hover, .tb-select:hover {
+      background: #fdf3e2;
+      border-color: #dfaa6c;
+      transform: translateY(-1px);
+    }
+    .tb-btn.active {
+      background: linear-gradient(180deg, #f5b358 0%, #e78d3b 100%);
+      color: #ffffff;
+      border-color: #d97e2e;
+      font-weight: 700;
+      box-shadow: 0 4px 12px rgba(232, 142, 61, 0.32);
+    }
+    .tb-select option { color: #5b3a29; background: #fffdf8; }
     .stage-wrap {
       display: flex;
       align-items: flex-start;
       justify-content: center;
-      gap: 20px;
+      gap: 24px;
       width: 100%;
-      max-width: 1000px;
+      max-width: 1020px;
     }
     .phone-shell {
       position: relative;
-      padding: 12px;
-      border-radius: 38px;
-      background: #171310;
-      box-shadow: 0 26px 64px rgba(0,0,0,0.58), inset 0 0 0 2px rgba(255,245,230,0.14);
+      padding: 11px;
+      border-radius: 40px;
+      background: linear-gradient(160deg, #fffdf8 0%, #f1e4cf 100%);
+      box-shadow:
+        0 24px 58px rgba(116, 78, 46, 0.18),
+        0 4px 14px rgba(116, 78, 46, 0.08),
+        inset 0 0 0 1.5px rgba(255, 255, 255, 0.9);
+      border: 1px solid rgba(212, 178, 140, 0.45);
     }
     .phone-screen {
       position: relative;
       overflow: hidden;
-      border-radius: 26px;
-      background: #fbf6ea;
+      border-radius: 30px;
+      background: #fffbf4;
       width: 392px;
       height: 697px;
       transition: height 0.22s ease;
+      box-shadow: inset 0 0 0 1px rgba(148, 112, 86, 0.12);
     }
     .phone-screen.tall {
       height: 814px;
@@ -92,44 +111,52 @@
       height: 30px;
       padding: 0 10px;
       border-radius: 15px;
-      background: rgba(255, 255, 255, 0.74);
-      border: 1px solid rgba(0, 0, 0, 0.12);
-      color: #222;
+      background: rgba(255, 255, 255, 0.78);
+      border: 1px solid rgba(91, 58, 41, 0.1);
+      color: #463226;
       font-size: 12px;
       font-weight: 700;
       display: flex;
       align-items: center;
       gap: 8px;
       pointer-events: none;
-      backdrop-filter: blur(4px);
+      backdrop-filter: blur(6px);
     }
-    .wx-capsule .sep { width: 1px; height: 14px; background: rgba(0,0,0,0.18); }
+    .wx-capsule .sep { width: 1px; height: 14px; background: rgba(91, 58, 41, 0.16); }
     .side-notes {
-      max-width: 324px;
-      background: rgba(255, 248, 236, 0.07);
-      border: 1px solid rgba(255, 240, 215, 0.14);
-      border-radius: 18px;
-      padding: 16px;
+      max-width: 332px;
+      background: rgba(255, 253, 248, 0.9);
+      border: 1px solid rgba(212, 178, 140, 0.42);
+      border-radius: 22px;
+      padding: 18px 18px 16px;
       font-size: 13px;
-      line-height: 1.66;
-      color: #e7dfd0;
+      line-height: 1.72;
+      color: #70523f;
+      box-shadow: 0 12px 32px rgba(116, 78, 46, 0.08);
     }
-    .side-notes h3 { margin: 0 0 10px; font-size: 15px; color: #f7ce5c; }
+    .side-notes h3 {
+      margin: 0 0 10px;
+      font-size: 15px;
+      color: #5b3a29;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
     .side-notes ul { margin: 0; padding-left: 18px; }
-    .side-notes li { margin-bottom: 6px; }
+    .side-notes li { margin-bottom: 7px; }
     .badge {
       display: inline-block;
-      padding: 1px 7px;
+      padding: 1px 8px;
       border-radius: 999px;
       font-size: 11px;
-      background: rgba(156, 175, 154, 0.28);
-      color: #cfe7cc;
-      margin-right: 4px;
+      background: #fbead3;
+      color: #c76f28;
+      margin-right: 5px;
       font-weight: 700;
     }
     @media (max-width: 820px) {
       .side-notes { display: none; }
-      .phone-shell { padding: 8px; border-radius: 24px; }
+      .phone-shell { padding: 8px; border-radius: 26px; }
       .phone-screen { width: min(94vw, 392px); height: calc(min(94vw, 392px) * 1.777); }
       .phone-screen.tall { height: calc(min(94vw, 392px) * 2.08); }
     }
@@ -137,7 +164,7 @@
 </head>
 <body>
   <div class="toolbar">
-    <span class="toolbar-title">🐾 验收工具栏</span>
+    <span class="toolbar-title">🐾 绘本风验收台</span>
     <button class="tb-btn active" id="btnRatio169">16:9 常规屏</button>
     <button class="tb-btn" id="btnRatioTall">19.5:9 全面屏</button>
     <select class="tb-select" id="selLevel"></select>
@@ -159,14 +186,12 @@
     </div>
 
     <div class="side-notes">
-      <h3>第三轮全面大升级清单</h3>
+      <h3>🎨 第四轮 · 日系水彩绘本风重制</h3>
       <ul>
-        <li><span class="badge">主界面</span>全新治愈首页：段位铭牌、4只动态探头猫、可撸猫展台、呼吸主按钮、选关/每日客厅/图鉴入口</li>
-        <li><span class="badge">质感</span>立体 3D 奶油手绘磁贴（厚边+分层投影+底部分类色条+金星关键标+可直收绿框）</li>
-        <li><span class="badge">猫咪</span>第 1~7 关新增角落陪伴猫（开局就能撸猫！）；第 8~13 关四猫捣乱+倒计时弧+气泡+大暴走</li>
-        <li><span class="badge">留存</span>新增 <b>猫咪图鉴</b>（4只猫档案+撸猫统计）与纯单机 <b>每日客厅挑战</b>（按日期必有解+打卡连胜）</li>
-        <li><span class="badge">三件套</span><b>撤回 (2)</b> + <b>求解器智能提示 (3)</b> + <b>安全洗牌整理 (1)</b></li>
-        <li><span class="badge">声效</span>9 个原创暖木音效 + 治愈八音盒轻音乐（可在设置中随时开关）</li>
+        <li><span class="badge">去方框</span>彻底移除物品背后的丑白方框与黑遮罩！透明手绘原画直接落在地毯上，配柔和椭圆投影，被压住时沿真实轮廓自然变暗。</li>
+        <li><span class="badge">透客厅</span>去掉厚重遮罩和死板大框，让阳光客厅完整透出来；4 只水彩小猫直接趴在地毯上，<b>每只都能点开撸！</b></li>
+        <li><span class="badge">轻卡片</span>全部页面改用奶白纸面 + 柔扩散暖阴影 + 1.5px 极细饼干边 + 蜂蜜暖橘圆润主按钮，告别 4px 粗棕线框。</li>
+        <li><span class="badge">三件套</span>保留 <b>撤回 / 智能提示 / 安全洗牌</b>、<b>每日客厅</b>、<b>猫咪图鉴</b> 与 9 个原创音效 + 八音盒轻音乐。</li>
       </ul>
     </div>
   </div>
@@ -181,35 +206,35 @@
     import { COLOR, ITEM_NAME, CATEGORY_STYLE, styleOf } from '/scripts/ui/Palette.ts';
     import { GAME_CONFIG } from '/scripts/config/GameConfig.ts';
 
-    // ===== 布局常量（与 GameView.ts 保持 1:1 一致） =====
+    // ===== 布局常量（与 GameView.ts 1:1 同步） =====
     const DESIGN_W = 720;
     const DESIGN_H = 1280;
-    const BIN_Y = 448;
+    const BIN_Y = 446;
     const ROOM_SCALE = 0.828;
     const ITEM_DRAW_SCALE = 1.15;
     const ROOM_LEFT = -250;
-    const ROOM_TOP = 236;
+    const ROOM_TOP = 232;
     const ROOM_MIN_X = ROOM_LEFT;
     const ROOM_MAX_X = ROOM_LEFT + ROOM_WIDTH * ROOM_SCALE;
     const ROOM_MIN_Y = ROOM_TOP - ROOM_HEIGHT * ROOM_SCALE;
     const ROOM_MAX_Y = ROOM_TOP;
     const SLOT_Y = -454;
-    const ASSIST_Y = -548;
+    const ASSIST_Y = -546;
     const BIN_W = 200;
-    const BIN_H = 130;
-    const SLOT_SIZE = 104;
+    const BIN_H = 128;
+    const SLOT_SIZE = 100;
     const CAT_RADIUS = 24;
-    const CAT_DRAW_SIZE = 72;
+    const CAT_DRAW_SIZE = 74;
     const LEVELS_PER_PAGE = 8;
     const MAX_HINTS = 3;
     const PREVIEW_CAT_IDS = ['cow', 'tux', 'grey', 'silver'];
 
     const LEVEL_TIPS = {
-      1: '点击地毯上的立体卡片，自动收进上方箱子！还可以点右下角小猫撸一撸~',
-      2: '没有对应箱子时，物品会先放进底部木质暂存槽',
-      3: '箱子装满自动换新，底部「撤回 / 提示 / 整理」随时帮你渡过难关',
-      4: '变暗的卡片被压在下面，先收走上层卡片才能解锁！',
-      8: '四只小猫开始巡逻啦！它们走近或抬爪时，快点猫把它们赶走！',
+      1: '轻点地毯上的物品收进对应箱子，也可以点右下角小猫撸一撸~',
+      2: '暂时没有对应箱子时，物品会先放进底部暂存槽',
+      3: '箱子装满自动换新，底部「撤回 / 提示 / 整理」随时可用',
+      4: '颜色变暗的物品被压在下面，先收走上面的物品就能拿啦',
+      8: '四只小猫来巡逻啦！它们走近或抬爪时，快点猫把它们赶走！',
     };
 
     const CARD_ART = {
@@ -234,11 +259,11 @@
     };
 
     // ===== 本地存档 =====
-    const SAVE_KEY = 'lianmao_preview_save_v3';
+    const SAVE_KEY = 'lianmao_preview_save_v4';
     const save = (() => {
       const def = { unlockedLevel: 1, levels: {}, soundOn: true, musicOn: true, hapticOn: true, volume: 0.7, catsShooed: 0, catsPetted: 0, dailyDoneDate: '', dailyStreak: 0 };
       try {
-        const raw = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+        const raw = JSON.parse(localStorage.getItem(SAVE_KEY) || localStorage.getItem('lianmao_preview_save_v3') || 'null');
         if (raw && typeof raw === 'object') return { ...def, ...raw };
       } catch {}
       return def;
@@ -264,7 +289,7 @@
       flushSave();
     }
 
-    // ===== 音效 + 柔和治愈八音盒 BGM（WebAudio 零包体实时合成） =====
+    // ===== 音效 + 柔和治愈八音盒 BGM =====
     const sfxBuffers = {};
     const decodedSfx = {};
     let audioCtx = null;
@@ -289,7 +314,7 @@
           const gain = ac.createGain();
           osc.type = 'sine';
           osc.frequency.setValueAtTime(hz, now);
-          const v = 0.055 * save.volume;
+          const v = 0.05 * save.volume;
           gain.gain.setValueAtTime(0.0001, now);
           gain.gain.exponentialRampToValueAtTime(v, now + 0.03);
           gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.62);
@@ -334,8 +359,27 @@
       } catch {}
     }
 
-    // ===== 图片资源 =====
+    // ===== 图片资源 + 离屏轮廓着色缓存（Safari/Chrome 通用，绝无黑方框） =====
     const imgs = { items: {}, bins: {}, cat: {}, bg: null };
+    const tintCache = new WeakMap();
+    function getTintedImage(img, fillRgba) {
+      if (!img) return null;
+      let bucket = tintCache.get(img);
+      if (!bucket) { bucket = {}; tintCache.set(img, bucket); }
+      if (bucket[fillRgba]) return bucket[fillRgba];
+      const w = img.naturalWidth || img.width || 128;
+      const h = img.naturalHeight || img.height || 128;
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      const g = c.getContext('2d');
+      g.drawImage(img, 0, 0, w, h);
+      g.globalCompositeOperation = 'source-atop';
+      g.fillStyle = fillRgba;
+      g.fillRect(0, 0, w, h);
+      bucket[fillRgba] = c;
+      return c;
+    }
+
     function loadImg(url) {
       return new Promise((resolve) => {
         if (!url) { resolve(null); return; }
@@ -393,7 +437,7 @@
 
     // ===== 游戏状态 =====
     let levels = [];
-    let screen = 'splash'; // splash | home | select | gallery | play
+    let screen = 'splash';
     let assetsReady = false;
     let splashElapsed = 0;
     let uiClock = 0;
@@ -413,6 +457,7 @@
     let catfightFlyTimer = 0;
     let nudgeKind = '', nudgeT = 0, nudgeDir = 1, nudgeCatIdx = 0;
     let companionPopT = 0;
+    const homePetPop = { tux: 0, cow: 0, grey: 0, silver: 0 };
     let winElapsed = 0;
     let streak = 0;
     let hintsLeft = MAX_HINTS;
@@ -435,7 +480,7 @@
       const cap = state ? state.slots.capacity : 5;
       if (cap <= 5) return { size: SLOT_SIZE, gap: 14, cap };
       const gap = 12;
-      return { size: Math.floor((636 - (cap - 1) * gap) / cap), gap, cap };
+      return { size: Math.floor((632 - (cap - 1) * gap) / cap), gap, cap };
     }
     function binScreenPos(p) {
       const q = state.bins, gap = 20, totalW = q.visible * BIN_W + (q.visible - 1) * gap;
@@ -445,16 +490,16 @@
       const L = slotLayout(), totalW = L.cap * L.size + (L.cap - 1) * L.gap;
       return { x: -totalW / 2 + L.size / 2 + s * (L.size + L.gap), y: SLOT_Y };
     }
-    function spawnFloat(x, y, text, color) { floatTexts.push({ x, y, text, color, t: 0, dur: 0.82 }); }
+    function spawnFloat(x, y, text, color) { floatTexts.push({ x, y, text, color, t: 0, dur: 0.85 }); }
     function burstStars(at, count = 5, kind = 'star') {
       for (let i = 0; i < count; i++) {
         particles.push({
           kind,
           x: at.x + (Math.random() - 0.5) * 90,
           y: at.y + (Math.random() - 0.5) * 24,
-          vx: (Math.random() - 0.5) * 260,
-          vy: 150 + Math.random() * 145,
-          t: 0, dur: 0.52, scale: 0.6 + Math.random() * 0.45,
+          vx: (Math.random() - 0.5) * 250,
+          vy: 145 + Math.random() * 145,
+          t: 0, dur: 0.54, scale: 0.62 + Math.random() * 0.44,
         });
       }
     }
@@ -643,7 +688,7 @@
         catfightFlying.push(m.itemIndex);
       }
       catfightFlyTimer = 0.29;
-      spawnFloat(0, 20, '整理洗牌！', [96, 154, 92]);
+      spawnFloat(0, 20, '整理洗牌！', [96, 162, 102]);
       flashHint('已重新整理地毯，把需要的物品翻到上层啦！');
     }
 
@@ -653,7 +698,7 @@
       if (state.grantTemporarySlots(1)) {
         playSfx('win');
         flashHint((wasLost ? '复活成功！多一格继续整理' : '获得临时暂存槽 +1') + '（网页预览模拟）');
-        spawnFloat(0, SLOT_Y + 70, '+1 暂存槽!', [104, 146, 98]);
+        spawnFloat(0, SLOT_Y + 70, '+1 暂存槽!', [104, 162, 108]);
       } else flashHint('当前局面加一格也解不开，建议重玩本关');
     }
 
@@ -664,7 +709,7 @@
         playSfx('cat');
         save.catsShooed += 1; flushSave();
         const active = catViews[clamp(Math.floor(cat.activeCat), 0, Math.max(0, catViews.length - 1))];
-        if (active) spawnFloat(active.pos.x, active.pos.y + 46, '赶走啦!', [226, 120, 90]);
+        if (active) spawnFloat(active.pos.x, active.pos.y + 46, '赶走啦!', [230, 118, 94]);
         flashHint(r.catfight ? '拦住猫咪打架啦！' : '成功赶走猫咪！本关还剩 ' + cat.quotaLeft + ' 次捣乱机会');
         return true;
       }
@@ -757,7 +802,7 @@
       }
     }
 
-    // ===== 绘图工具 =====
+    // ===== 日系水彩绘本风绘图原语 =====
     function roundRectPath(x, y, w, h, r) {
       const rr = Math.min(r, w / 2, h / 2);
       ctx.beginPath();
@@ -768,314 +813,454 @@
       ctx.arcTo(x, y, x + w, y, rr);
       ctx.closePath();
     }
-    function drawRoundRect(dx, dy, w, h, r, fill, stroke, lw = 2) {
+    function drawRoundRect(dx, dy, w, h, r, fill, stroke, lw = 1.5) {
       const p = toCanvas(dx, dy);
       roundRectPath(p.x - w / 2, p.y - h / 2, w, h, r);
       if (fill) { ctx.fillStyle = fill; ctx.fill(); }
       if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
     }
+    /** 轻盈奶白绘本纸卡：柔扩散暖阴影 + 1.5px 极细饼干边 */
+    function drawSoftCard(dx, dy, w, h, r = 28, fill = '#fffdf8', border = 'rgba(212,178,140,0.42)', shadowBlur = 22, shadowY = 8) {
+      const p = toCanvas(dx, dy);
+      ctx.save();
+      ctx.shadowColor = 'rgba(116, 78, 46, 0.14)';
+      ctx.shadowBlur = shadowBlur;
+      ctx.shadowOffsetX = 0;
+      ctx.shadowOffsetY = shadowY;
+      roundRectPath(p.x - w / 2, p.y - h / 2, w, h, r);
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.restore();
+      if (border) {
+        roundRectPath(p.x - w / 2, p.y - h / 2, w, h, r);
+        ctx.strokeStyle = border;
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      }
+    }
+    /** 柔和椭圆接触阴影（地毯上的物品/猫/箱子专用） */
+    function drawContactShadow(dx, dy, rx, ry, alpha = 0.2) {
+      const p = toCanvas(dx, dy);
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(104, 68, 42, ${alpha})`;
+      ctx.fill();
+      ctx.restore();
+    }
     function drawText(text, dx, dy, size, color, weight = '600', align = 'center', lh = size + 8) {
       const p = toCanvas(dx, dy);
       ctx.fillStyle = Array.isArray(color) ? rgba(color) : color;
-      ctx.font = `${weight} ${size}px "PingFang SC","Microsoft YaHei",sans-serif`;
+      ctx.font = `${weight} ${size}px "PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif`;
       ctx.textAlign = align; ctx.textBaseline = 'middle';
       const lines = String(text).split('\n');
       const startY = p.y - ((lines.length - 1) * lh) / 2;
       lines.forEach((line, idx) => ctx.fillText(line, p.x, startY + idx * lh));
     }
+    /** 绘本贴纸描边字（直接浮在阳光客厅上，无需笨重标题框） */
+    function drawStickerText(text, dx, dy, size, fill = COLOR.text, strokeColor = '#fffdf8', strokeWidth = 11) {
+      const p = toCanvas(dx, dy);
+      ctx.save();
+      ctx.font = `800 ${size}px "PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineJoin = 'round';
+      ctx.miterLimit = 2;
+      ctx.shadowColor = 'rgba(116, 78, 46, 0.22)';
+      ctx.shadowBlur = 12;
+      ctx.shadowOffsetY = 4;
+      ctx.lineWidth = strokeWidth;
+      ctx.strokeStyle = strokeColor;
+      ctx.strokeText(text, p.x, p.y);
+      ctx.shadowColor = 'transparent';
+      ctx.fillStyle = Array.isArray(fill) ? rgba(fill) : fill;
+      ctx.fillText(text, p.x, p.y);
+      ctx.restore();
+    }
     function drawStar(cx, cy, r, fill, stroke) {
       ctx.beginPath();
       for (let i = 0; i < 10; i++) {
-        const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 === 0 ? r : r * 0.45;
+        const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 === 0 ? r : r * 0.46;
         const x = cx + Math.cos(a) * rr, y = cy + Math.sin(a) * rr;
         if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       }
       ctx.closePath();
       if (fill) { ctx.fillStyle = fill; ctx.fill(); }
-      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 2.5; ctx.stroke(); }
+      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke(); }
     }
     function drawHeart(cx, cy, r, fill) {
       ctx.save();
       ctx.translate(cx, cy);
       ctx.beginPath();
-      ctx.moveTo(0, r * 0.4);
-      ctx.bezierCurveTo(-r, -r * 0.4, -r * 0.5, -r * 1.15, 0, -r * 0.35);
-      ctx.bezierCurveTo(r * 0.5, -r * 1.15, r, -r * 0.4, 0, r * 0.4);
+      ctx.moveTo(0, r * 0.42);
+      ctx.bezierCurveTo(-r, -r * 0.38, -r * 0.52, -r * 1.15, 0, -r * 0.34);
+      ctx.bezierCurveTo(r * 0.52, -r * 1.15, r, -r * 0.38, 0, r * 0.42);
       ctx.fillStyle = fill;
       ctx.fill();
       ctx.restore();
     }
-    function drawStarRow(dx, dy, r, got, total = 3, gapFactor = 2.4, animT = 10) {
+    function drawStarRow(dx, dy, r, got, total = 3, gapFactor = 2.45, animT = 10) {
       const p = toCanvas(dx, dy), gap = r * gapFactor;
       for (let i = 0; i < total; i++) {
         const x = p.x + (i - (total - 1) / 2) * gap;
-        const delay = i * 0.16;
+        const delay = i * 0.15;
         const lit = i < got && animT >= delay;
-        const pop = lit && animT - delay < 0.32 ? 1 + 0.35 * Math.sin(Math.PI * ((animT - delay) / 0.32)) : 1;
-        drawStar(x, p.y, r * pop, lit ? '#f7ce5c' : null, rgba(COLOR.brown));
+        const pop = lit && animT - delay < 0.32 ? 1 + 0.34 * Math.sin(Math.PI * ((animT - delay) / 0.32)) : 1;
+        drawStar(x, p.y, r * pop, lit ? '#f6c244' : '#ece2d2', lit ? '#d99326' : 'rgba(180,152,126,0.45)');
       }
     }
     function addHit(dx, dy, w, h, onClick) { hitBoxes.push({ x1: dx - w / 2, y1: dy - h / 2, x2: dx + w / 2, y2: dy + h / 2, onClick }); }
-    function drawMiniBtn(text, dx, dy, w, h, onClick, fill = '#f7eeda', textColor = COLOR.brown) {
-      drawRoundRect(dx, dy - 3, w, h, h / 2, rgba(COLOR.brown, 0.2), null);
-      drawRoundRect(dx, dy, w, h, h / 2, fill, rgba(COLOR.wood, 0.88), 2.5);
-      drawText(text, dx, dy, 18, textColor, '700');
+
+    /** 轻盈磨砂奶白药丸小按钮 */
+    function drawPillBtn(text, dx, dy, w, h, onClick, fill = 'rgba(255,253,248,0.94)', textColor = COLOR.text, border = 'rgba(212,178,140,0.48)', fontSize = 18) {
+      const p = toCanvas(dx, dy);
+      ctx.save();
+      ctx.shadowColor = 'rgba(116, 78, 46, 0.11)';
+      ctx.shadowBlur = 10;
+      ctx.shadowOffsetY = 3;
+      roundRectPath(p.x - w / 2, p.y - h / 2, w, h, h / 2);
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.restore();
+      if (border) {
+        roundRectPath(p.x - w / 2, p.y - h / 2, w, h, h / 2);
+        ctx.strokeStyle = border;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+      drawText(text, dx, dy, fontSize, textColor, '700');
       addHit(dx, dy, w, h, onClick);
     }
-    function drawBigBtn(text, dx, dy, w, h, onClick, bg = rgba(COLOR.sage), textColor = COLOR.text, scale = 1) {
+
+    /** 蜂蜜暖橘果冻胶囊主按钮（零粗棕边框，光泽通透） */
+    function drawPrimaryPill(text, dx, dy, w, h, onClick, variant = 'honey', scale = 1, fontSize = 28) {
       const cp = toCanvas(dx, dy);
+      const r = h / 2;
+      const themes = {
+        honey: { top: '#f6b95c', bot: '#e78d3c', cushion: '#c86f24', shadow: 'rgba(220,124,42,0.34)', text: '#ffffff' },
+        mint:  { top: '#8fcf93', bot: '#6fb876', cushion: '#54965b', shadow: 'rgba(104,174,110,0.32)', text: '#ffffff' },
+        soft:  { top: '#fffdf8', bot: '#f7ecda', cushion: '#e0ccb0', shadow: 'rgba(116,78,46,0.14)', text: '#5b3a29' },
+      };
+      const th = themes[variant] || themes.honey;
       ctx.save();
       ctx.translate(cp.x, cp.y);
       ctx.scale(scale, scale);
       ctx.translate(-cp.x, -cp.y);
-      drawRoundRect(dx, dy - 6, w, h, 22, '#70866e', null);
-      drawRoundRect(dx, dy, w, h, 22, bg, rgba(COLOR.brown), 4);
-      drawText(text, dx, dy, 30, textColor, '800');
+
+      // 柔和投影 + Q弹底垫
+      ctx.save();
+      ctx.shadowColor = th.shadow;
+      ctx.shadowBlur = 18;
+      ctx.shadowOffsetY = 8;
+      roundRectPath(cp.x - w / 2, cp.y - h / 2 + 4, w, h, r);
+      ctx.fillStyle = th.cushion;
+      ctx.fill();
+      ctx.restore();
+
+      // 渐变主体
+      const grad = ctx.createLinearGradient(0, cp.y - h / 2, 0, cp.y + h / 2);
+      grad.addColorStop(0, th.top);
+      grad.addColorStop(1, th.bot);
+      roundRectPath(cp.x - w / 2, cp.y - h / 2, w, h, r);
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // 柔和顶部高光带
+      roundRectPath(cp.x - w / 2 + 16, cp.y - h / 2 + 5, w - 32, h * 0.34, h * 0.17);
+      ctx.fillStyle = variant === 'soft' ? 'rgba(255,255,255,0.65)' : 'rgba(255,255,255,0.24)';
+      ctx.fill();
+
+      drawText(text, dx, dy + 1, fontSize, th.text, '800');
       ctx.restore();
       addHit(dx, dy, w, h, onClick);
     }
-    function drawAdBtn(text, dx, dy, w, h, onClick) {
-      drawRoundRect(dx, dy, w, h, 18, rgba(COLOR.cream, 0.94), rgba(COLOR.brown), 3);
-      drawText(text, dx, dy, 23, COLOR.brown, '700');
-      addHit(dx, dy, w, h, onClick);
-    }
 
+    /** 阳光客厅背景：让 room.jpg 完整呼吸，只用羽化云雾托起顶/底界面 */
     function drawBg(kind) {
-      ctx.fillStyle = rgba(COLOR.cream);
+      ctx.fillStyle = '#fffbf4';
       ctx.fillRect(0, 0, visW, visH);
       if (imgs.bg) {
         const s = Math.max(visW / DESIGN_W, visH / DESIGN_H);
         const bw = DESIGN_W * s, bh = DESIGN_H * s;
         ctx.drawImage(imgs.bg, (visW - bw) / 2, (visH - bh) / 2, bw, bh);
       }
-      if (kind === 'home' || kind === 'select') {
-        ctx.fillStyle = rgba(COLOR.cream, kind === 'home' ? 0.78 : 0.85);
+      if (kind === 'home') {
+        // 顶部柔和阳光白雾渐变（让标题清晰，同时客厅窗户和地毯完全通透）
+        const topG = ctx.createLinearGradient(0, 0, 0, visH * 0.32);
+        topG.addColorStop(0, 'rgba(255,250,242,0.82)');
+        topG.addColorStop(0.65, 'rgba(255,250,242,0.34)');
+        topG.addColorStop(1, 'rgba(255,250,242,0)');
+        ctx.fillStyle = topG;
+        ctx.fillRect(0, 0, visW, visH * 0.32);
+
+        const botG = ctx.createLinearGradient(0, visH * 0.66, 0, visH);
+        botG.addColorStop(0, 'rgba(255,248,238,0)');
+        botG.addColorStop(0.55, 'rgba(255,248,238,0.52)');
+        botG.addColorStop(1, 'rgba(255,248,238,0.9)');
+        ctx.fillStyle = botG;
+        ctx.fillRect(0, visH * 0.66, visW, visH * 0.34);
+      } else if (kind === 'select') {
+        ctx.fillStyle = 'rgba(255, 250, 242, 0.86)';
         ctx.fillRect(0, 0, visW, visH);
       } else if (kind === 'play') {
-        drawRoundRect(0, 482, 688, 304, 28, rgba(COLOR.cream, 0.9), rgba(COLOR.wood, 0.6), 3);
-        // 木质收纳搁板横条
-        drawRoundRect(0, 384, 648, 12, 6, 'rgba(214,184,144,0.85)', null);
-        // 底部托盘
-        drawRoundRect(0, -462, 672, 232, 28, rgba(COLOR.cream, 0.9), rgba(COLOR.wood, 0.65), 3);
+        // 顶部羽化奶油云雾（取代旧版厚重不透明大矩形）
+        const topG = ctx.createLinearGradient(0, 0, 0, visH * 0.34);
+        topG.addColorStop(0, 'rgba(255,250,242,0.92)');
+        topG.addColorStop(0.68, 'rgba(255,250,242,0.68)');
+        topG.addColorStop(1, 'rgba(255,250,242,0)');
+        ctx.fillStyle = topG;
+        ctx.fillRect(0, 0, visW, visH * 0.34);
+
+        // 底部轻盈奶油漂浮托盘
+        drawSoftCard(0, -472, 672, 232, 30, 'rgba(255,252,246,0.93)', 'rgba(212,178,140,0.4)', 24, 10);
       }
     }
 
-    /** 立体 3D 奶油手绘磁贴卡片渲染 */
-    function drawTileItem(dx, dy, w, h, spec, blocked, locked, readyHighlight, withShadow, matchable) {
+    /**
+     * 核心重制：透明手绘 PNG 物品直接落在地毯/托盘上！
+     * 零白色方框、零黑色方遮罩，只用柔椭圆接触阴影 + 轮廓级自然变暗 + 暖金微光！
+     */
+    function drawItem(dx, dy, w, h, spec, blocked, locked, readyHighlight, withShadow, matchable) {
       const p = toCanvas(dx, dy);
-      const st = styleOf(spec.category);
+      const artSz = Math.round(Math.min(w, h) * (blocked ? 0.92 : 1.0));
 
+      // 1. 可直收暖光晕 / 暂存槽可收薄荷微光（柔和径向光晕，绝不是生硬绿方框）
+      if (readyHighlight) {
+        const g = ctx.createRadialGradient(p.x, p.y, artSz * 0.1, p.x, p.y, artSz * 0.62);
+        g.addColorStop(0, 'rgba(130, 198, 136, 0.38)');
+        g.addColorStop(1, 'rgba(130, 198, 136, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(p.x, p.y, artSz * 0.62, 0, Math.PI * 2); ctx.fill();
+      } else if (matchable) {
+        const g = ctx.createRadialGradient(p.x, p.y + 4, artSz * 0.08, p.x, p.y + 4, artSz * 0.56);
+        g.addColorStop(0, 'rgba(255, 224, 132, 0.34)');
+        g.addColorStop(1, 'rgba(255, 224, 132, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(p.x, p.y + 4, artSz * 0.56, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // 2. 柔椭圆接触阴影
       if (withShadow) {
-        const sdy = 5 + Math.min(3, spec.layer) * 2;
-        roundRectPath(p.x - w / 2 + 2, p.y - h / 2 + sdy, w, h, 18);
-        ctx.fillStyle = blocked ? 'rgba(72,50,30,0.14)' : 'rgba(72,50,30,0.28)';
-        ctx.fill();
+        const depthShift = Math.min(3, spec.layer || 0) * 1.5;
+        drawContactShadow(dx + 2, dy - artSz * 0.36 - depthShift, artSz * 0.36, artSz * 0.13, blocked ? 0.12 : 0.22);
       }
-      // 3D 底部厚度边
-      roundRectPath(p.x - w / 2, p.y - h / 2 + 4, w, h, 17);
-      ctx.fillStyle = blocked ? '#ac9c8a' : '#d8c2a2';
-      ctx.fill();
-      // 象牙白卡片面
-      roundRectPath(p.x - w / 2, p.y - h / 2, w, h, 16);
-      ctx.fillStyle = blocked ? '#e0d6c6' : '#fffcf5';
-      ctx.fill();
-      // 底部分类色条
-      roundRectPath(p.x - w / 2 + 12, p.y + h / 2 - 9, w - 24, 5, 2.5);
-      ctx.fillStyle = rgba(st.color, blocked ? 0.52 : 0.85);
-      ctx.fill();
 
-      const im = imgs.items[spec.type];
-      if (im) {
-        const artSz = Math.round(Math.min(w, h) * 0.8);
-        ctx.drawImage(im, p.x - artSz / 2, p.y - artSz / 2 - 3, artSz, artSz);
+      // 3. 原画 PNG 本体（被压住时沿真实轮廓自然着色变暗，无方遮罩）
+      const rawIm = imgs.items[spec.type];
+      if (rawIm) {
+        const im = blocked ? getTintedImage(rawIm, 'rgba(68, 48, 34, 0.44)') : rawIm;
+        ctx.save();
+        if (locked) ctx.globalAlpha = 0.62;
+        else if (blocked) ctx.globalAlpha = 0.88;
+        ctx.drawImage(im, p.x - artSz / 2, p.y - artSz / 2, artSz, artSz);
+        ctx.restore();
       } else {
-        drawText(ITEM_NAME[spec.type] || spec.type, dx, dy + 2, 22, COLOR.text);
+        drawSoftCard(dx, dy, artSz * 0.85, artSz * 0.85, 16, '#fffdf8', 'rgba(212,178,140,0.5)', 8, 3);
+        drawText(ITEM_NAME[spec.type] || spec.type, dx, dy, 20, COLOR.text);
       }
 
-      roundRectPath(p.x - w / 2, p.y - h / 2, w, h, 16);
-      if (readyHighlight) { ctx.strokeStyle = 'rgba(86,168,86,0.98)'; ctx.lineWidth = 5; ctx.stroke(); }
-      else if (matchable) { ctx.strokeStyle = 'rgba(110,174,102,0.85)'; ctx.lineWidth = 3.5; ctx.stroke(); }
-      else { ctx.strokeStyle = rgba(COLOR.brown, blocked ? 0.42 : 0.62); ctx.lineWidth = 2.2; ctx.stroke(); }
-
-      if (blocked) {
-        roundRectPath(p.x - w / 2, p.y - h / 2, w, h, 16);
-        ctx.fillStyle = 'rgba(56,40,26,0.5)';
-        ctx.fill();
-      }
-      if (locked) {
-        roundRectPath(p.x - w / 2, p.y - h / 2, w, h, 16);
-        ctx.fillStyle = 'rgba(120,112,104,0.4)';
-        ctx.fill();
-      }
+      // 4. 关键物品小巧暖金星标
       if (spec.key) {
-        ctx.beginPath();
-        ctx.arc(p.x + w / 2 - 15, p.y - h / 2 + 15, 11, 0, Math.PI * 2);
-        ctx.fillStyle = '#f4ba38';
-        ctx.fill();
-        ctx.strokeStyle = rgba(COLOR.cream);
-        ctx.lineWidth = 2.5;
-        ctx.stroke();
-        drawStar(p.x + w / 2 - 15, p.y - h / 2 + 15, 6.5, '#fffcf5', null);
+        const sx = p.x + artSz * 0.33, sy = p.y - artSz * 0.33;
+        ctx.save();
+        ctx.shadowColor = 'rgba(204,118,46,0.35)';
+        ctx.shadowBlur = 6;
+        ctx.beginPath(); ctx.arc(sx, sy, 11, 0, Math.PI * 2);
+        ctx.fillStyle = '#f5b841'; ctx.fill();
+        ctx.lineWidth = 2; ctx.strokeStyle = '#fffdf8'; ctx.stroke();
+        ctx.restore();
+        drawStar(sx, sy, 6.2, '#fffdf8', null);
       }
     }
 
-    // ===== 1. 合规启动页 =====
+    // ===== 1. 合规启动页（清爽绘本卡片） =====
     function renderSplash() {
-      ctx.fillStyle = rgba(COLOR.cream);
+      ctx.fillStyle = '#fffbf4';
       ctx.fillRect(0, 0, visW, visH);
-      drawText(GAME_CONFIG.gameName, 0, 390, 56, COLOR.text, '800');
-      drawText('温馨手绘收纳 · 适龄提示 ' + GAME_CONFIG.ageRating, 0, 326, 22, COLOR.brown);
 
-      drawRoundRect(0, 126, 620, 260, 24, '#f7eeda', rgba(COLOR.wood), 4);
-      drawText('健康游戏忠告', 0, 212, 28, COLOR.text, '700');
-      drawText(GAME_CONFIG.healthNotice, 0, 102, 23, COLOR.brown, '500', 'center', 36);
+      // 顶部可爱纸箱奶牛猫徽章
+      const catIm = imgs.cat.tux_idle || imgs.cat.idle;
+      if (catIm) {
+        drawContactShadow(0, 466, 52, 16, 0.14);
+        const cp = toCanvas(0, 514 + Math.sin(uiClock * 2.4) * 4);
+        ctx.drawImage(catIm, cp.x - 62, cp.y - 62, 124, 124);
+      }
+      drawText(GAME_CONFIG.gameName, 0, 396, 54, COLOR.text, '800');
+      drawText('日系水彩治愈收纳 · 适龄提示 ' + GAME_CONFIG.ageRating, 0, 336, 20, COLOR.brown, '600');
 
-      drawRoundRect(0, -142, 620, 200, 20, '#faf3e4', rgba(COLOR.wood, 0.6), 3);
-      drawText('著作权人：' + GAME_CONFIG.copyrightHolder, 0, -86, 20, COLOR.brown, '500');
-      drawText('备案信息：' + GAME_CONFIG.filingNumber, 0, -126, 20, COLOR.brown, '500');
-      drawText('游戏类型：' + GAME_CONFIG.publishInfo, 0, -166, 20, COLOR.brown, '500');
-      drawText('版本号：v' + GAME_CONFIG.version + '  |  适龄提示：' + GAME_CONFIG.ageRating, 0, -206, 19, COLOR.wood, '500');
+      drawSoftCard(0, 134, 616, 250, 28, '#fffdf8', 'rgba(212,178,140,0.42)');
+      drawText('健康游戏忠告', 0, 214, 26, COLOR.text, '800');
+      drawText(GAME_CONFIG.healthNotice, 0, 108, 22, COLOR.brown, '500', 'center', 36);
 
-      if (assetsReady) drawBigBtn('开始整理', 0, -350, 320, 84, () => { playSfx('tap'); showHome(); });
-      else drawText('正在整理房间，请稍候…', 0, -350, 24, COLOR.brown);
+      drawSoftCard(0, -138, 616, 196, 24, '#fdf7ec', 'rgba(212,178,140,0.34)', 14, 5);
+      drawText('著作权人：' + GAME_CONFIG.copyrightHolder, 0, -82, 19, COLOR.brown, '500');
+      drawText('备案信息：' + GAME_CONFIG.filingNumber, 0, -120, 19, COLOR.brown, '500');
+      drawText('游戏类型：' + GAME_CONFIG.publishInfo, 0, -158, 19, COLOR.brown, '500');
+      drawText('版本号：v' + GAME_CONFIG.version + '  ·  适龄提示：' + GAME_CONFIG.ageRating, 0, -196, 18, COLOR.wood, '600');
+
+      if (assetsReady) drawPrimaryPill('开始整理', 0, -346, 330, 84, () => { playSfx('tap'); showHome(); }, 'honey', 1, 28);
+      else drawText('正在准备阳光客厅，请稍候…', 0, -346, 22, COLOR.brown);
     }
 
-    // ===== 2. 全新治愈主界面 =====
+    // ===== 2. 全新通透治愈首页（客厅全露 + 贴纸标题 + 4猫趴地毯任撸 + 悬浮底栏） =====
     function renderHome() {
       drawBg('home');
       const totalStars = getTotalStars(), maxStars = Math.max(1, levels.length) * 3;
       const rank = rankForStars(totalStars);
       const today = todayDateKey(), dailyDone = save.dailyDoneDate === today;
-      const topSafeY = Math.min(598, visH / 2 - (tallMode ? 120 : 62));
+      const topSafeY = Math.min(596, visH / 2 - (tallMode ? 120 : 62));
 
-      drawMiniBtn('设置', -290, topSafeY, 102, 40, () => { playSfx('tap'); showSettings = true; confirmReset = false; });
+      // 顶部：左侧设置药丸 + 中央段位星级胶囊
+      drawPillBtn('设置', -288, topSafeY, 102, 42, () => { playSfx('tap'); showSettings = true; confirmReset = false; }, 'rgba(255,253,248,0.92)', COLOR.text, 'rgba(212,178,140,0.45)', 18);
 
-      // 段位铭牌
-      drawRoundRect(0, 488, 430, 50, 25, rgba(COLOR.cream, 0.94), rgba(rank.badgeColor), 3);
-      drawText(`${rank.title}  ·  总星级 ${totalStars} / ${maxStars}`, 0, 488, 22, COLOR.text, '700');
+      drawSoftCard(16, topSafeY, 376, 44, 22, 'rgba(255,253,248,0.92)', 'rgba(212,178,140,0.42)', 12, 4);
+      const starP = toCanvas(-146, topSafeY);
+      drawStar(starP.x, starP.y, 10, '#f5b841', '#d99326');
+      drawText(`${rank.title}  ·  ${totalStars} / ${maxStars}`, 26, topSafeY, 19, COLOR.text, '700');
 
-      // 4只动态探头猫
-      const xs = [-174, -58, 58, 174];
-      PREVIEW_CAT_IDS.forEach((id, i) => {
-        const im = imgs.cat[id + '_face'] || imgs.cat.face;
-        const y = 426 + (i % 2 === 0 ? -4 : 4) + Math.sin(uiClock * 2.6 + i * 1.4) * 5;
-        const p = toCanvas(xs[i], y);
-        if (im) ctx.drawImage(im, p.x - 37, p.y - 37, 74, 74);
+      // 绘本白边贴纸标题（无死板标题框，直接融入阳光客厅）
+      drawStickerText(GAME_CONFIG.gameName, 0, 448, 70, COLOR.text, '#fffdf8', 14);
+      drawSoftCard(0, 376, 408, 40, 20, 'rgba(255,253,248,0.86)', 'rgba(212,178,140,0.34)', 10, 3);
+      drawText('把凌乱客厅和调皮小猫，一起收进箱子', 0, 376, 19, COLOR.brown, '600');
+
+      // 4 只水彩猫直接趴在阳光地毯上（全部可撸！）
+      const rugCats = [
+        { id: 'cow',    name: '奥利奥', x: -176, y: 120, sz: 132, phase: 0.4 },
+        { id: 'grey',   name: '团子',   x: 184,  y: 128, sz: 124, phase: 1.7 },
+        { id: 'tux',    name: '煤球',   x: -10,  y: 44,  sz: 178, phase: 0.0 },
+        { id: 'silver', name: '银宝',   x: 174,  y: -26, sz: 118, phase: 2.9 },
+      ];
+      rugCats.forEach((c) => {
+        const popT = homePetPop[c.id] || 0;
+        const bob = Math.sin(uiClock * 2.4 + c.phase) * 4;
+        const sc = popT > 0 ? 1 + 0.16 * Math.sin(Math.PI * (1 - popT / 0.34)) : 1;
+        drawContactShadow(c.x, c.y - c.sz * 0.34, c.sz * 0.34, c.sz * 0.11, 0.2);
+        const im = imgs.cat[c.id + '_idle'] || imgs.cat.idle;
+        const cp = toCanvas(c.x, c.y + bob);
+        if (im) {
+          ctx.save();
+          ctx.translate(cp.x, cp.y);
+          ctx.scale(sc, sc);
+          ctx.drawImage(im, -c.sz / 2, -c.sz / 2, c.sz, c.sz);
+          ctx.restore();
+        }
+        addHit(c.x, c.y, c.sz * 0.88, c.sz * 0.88, () => {
+          save.catsPetted += 1; flushSave();
+          homePetPop[c.id] = 0.34;
+          playSfx('pet');
+          burstStars({ x: c.x, y: c.y + 34 }, 6, 'heart');
+          spawnFloat(c.x, c.y + 62, c.name + ' 喵~', [232, 114, 122]);
+        });
       });
 
-      // 木质标题招牌
-      drawRoundRect(0, 319, 540, 174, 34, rgba(COLOR.brown, 0.22), null);
-      drawRoundRect(0, 326, 540, 174, 32, '#fdf4e0', rgba(COLOR.brown), 5);
-      drawText(GAME_CONFIG.gameName, 0, 346, 62, COLOR.text, '800');
-      drawText('把凌乱的客厅和调皮的小猫，一起收进箱子！', 0, 282, 21, COLOR.brown, '600');
+      // 轻巧撸猫提示小胶囊
+      drawSoftCard(0, -108, 306, 36, 18, 'rgba(255,253,248,0.88)', 'rgba(212,178,140,0.34)', 8, 3);
+      drawText(`点点客厅小猫撸一撸 · 已撸 ${save.catsPetted} 次`, 0, -108, 17, COLOR.brown, '600');
 
-      // 中央互动撸猫展台
-      drawRoundRect(0, 86, 460, 216, 30, 'rgba(246,234,208,0.9)', rgba(COLOR.wood, 0.72), 3);
-      const binIm = imgs.bins.toy, catIm = imgs.cat.cow_idle || imgs.cat.idle;
-      if (binIm) { const bp = toCanvas(-78, 94); ctx.drawImage(binIm, bp.x - 67, bp.y - 67, 134, 134); }
-      if (catIm) {
-        const cp = toCanvas(74, 94 + Math.sin(uiClock * 3) * 4);
-        ctx.drawImage(catIm, cp.x - 68, cp.y - 68, 136, 136);
-      }
-      drawText(`点点奥利奥撸一撸 ~（已撸 ${save.catsPetted} 次）`, 0, 10, 19, COLOR.brown, '600');
-      addHit(0, 86, 460, 216, () => {
-        save.catsPetted += 1; flushSave();
-        playSfx('pet');
-        burstStars({ x: 74, y: 120 }, 6, 'heart');
-        spawnFloat(74, 146, '喵~ 好舒服!', [226, 114, 118]);
-      });
-
-      // 呼吸主按钮
+      // 蜂蜜暖橘呼吸主按钮
       const targetLv = Math.min(Math.max(1, save.unlockedLevel), Math.max(1, levels.length));
       const ctaText = save.unlockedLevel > levels.length ? `重温第 ${levels.length} 关` : save.unlockedLevel === 1 ? '开始第 1 关' : `继续第 ${targetLv} 关`;
-      const pulse = 1 + 0.024 * Math.sin(uiClock * 3.2);
-      drawBigBtn(ctaText, 0, -118, 420, 96, () => { playSfx('tap'); startLevel(targetLv - 1); }, rgba(COLOR.sage), COLOR.text, pulse);
+      const pulse = 1 + 0.022 * Math.sin(uiClock * 3.0);
+      drawPrimaryPill(ctaText, 0, -214, 424, 92, () => { playSfx('tap'); startLevel(targetLv - 1); }, 'honey', pulse, 32);
 
-      // 底部三大功能卡片
+      // 底部轻盈磨砂奶白 3 列悬浮底栏
+      const dockY = -396, dockW = 636, dockH = 144;
+      drawSoftCard(0, dockY, dockW, dockH, 32, 'rgba(255,253,248,0.95)', 'rgba(212,178,140,0.38)', 24, 10);
+      // 两条极淡分割线
+      [-106, 106].forEach((sx) => {
+        const sp = toCanvas(sx, dockY);
+        ctx.beginPath();
+        ctx.moveTo(sp.x, sp.y - 42);
+        ctx.lineTo(sp.x, sp.y + 42);
+        ctx.strokeStyle = 'rgba(212,178,140,0.32)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      });
+
       const unlockedCats = CAT_PROFILES.filter((p) => isCatUnlocked(p, save.unlockedLevel)).length;
       const clearedLevels = Object.keys(save.levels).length;
-      const homeCard = (x, title, sub, icon, bgCol, onClick) => {
-        drawRoundRect(x, -316, 196, 196, 24, rgba(COLOR.brown, 0.22), null);
-        drawRoundRect(x, -310, 196, 196, 24, rgba(bgCol), rgba(COLOR.brown, 0.75), 3);
-        if (icon) { const ip = toCanvas(x, -284); ctx.drawImage(icon, ip.x - 37, ip.y - 37, 74, 74); }
-        drawText(title, x, -344, 24, COLOR.text, '800');
-        drawText(sub, x, -378, 16, COLOR.brown, '600');
-        addHit(x, -310, 196, 196, () => { playSfx('tap'); onClick(); });
-      };
-      homeCard(-214, '选择关卡', `已通 ${clearedLevels} / ${levels.length} 关`, imgs.bins.book, [246, 234, 206], showLevelSelect);
-      homeCard(0, '每日客厅', dailyDone ? `已打卡 · 连胜${save.dailyStreak}天` : '每日限定挑战', imgs.items.bear, dailyDone ? [232, 245, 224] : [252, 238, 212], startDailyChallenge);
-      homeCard(214, '猫咪图鉴', `已解锁 ${unlockedCats} / ${CAT_PROFILES.length} 只`, imgs.cat.silver_face, [244, 232, 224], showGallery);
+      const dockItems = [
+        { x: -212, title: '选关', sub: `${clearedLevels} / ${levels.length} 关`, icon: imgs.bins.book, onClick: showLevelSelect, badge: false },
+        { x: 0,    title: '每日客厅', sub: dailyDone ? `连胜 ${save.dailyStreak} 天` : '今日新挑战', icon: imgs.items.bear, onClick: startDailyChallenge, badge: !dailyDone },
+        { x: 212,  title: '猫咪图鉴', sub: `${unlockedCats} / ${CAT_PROFILES.length} 只`, icon: imgs.cat.silver_face, onClick: showGallery, badge: false },
+      ];
+      dockItems.forEach((d) => {
+        if (d.icon) {
+          const ip = toCanvas(d.x, dockY + 28);
+          ctx.drawImage(d.icon, ip.x - 31, ip.y - 31, 62, 62);
+        }
+        if (d.badge) {
+          const bp = toCanvas(d.x + 28, dockY + 52);
+          ctx.beginPath(); ctx.arc(bp.x, bp.y, 7, 0, Math.PI * 2);
+          ctx.fillStyle = '#ea7b66'; ctx.fill();
+          ctx.lineWidth = 2; ctx.strokeStyle = '#fffdf8'; ctx.stroke();
+        }
+        drawText(d.title, d.x, dockY - 22, 22, COLOR.text, '800');
+        drawText(d.sub, d.x, dockY - 48, 15, d.badge ? [204, 118, 46] : COLOR.brown, '600');
+        addHit(d.x, dockY, 206, dockH, () => { playSfx('tap'); d.onClick(); });
+      });
 
-      drawText('单机休闲 · 无内购 · 随时暂停', 0, -476, 20, COLOR.wood);
+      drawText('单机治愈 · 无内购 · 随时暂停', 0, -514, 18, 'rgba(148,112,86,0.85)', '600');
     }
 
-    // ===== 3. 猫咪图鉴页 =====
+    // ===== 3. 猫咪图鉴页（柔卡手绘风） =====
     function renderGallery() {
       drawBg('select');
-      const topSafeY = Math.min(600, visH / 2 - (tallMode ? 120 : 62));
-      drawMiniBtn('< 首页', -290, topSafeY, 108, 40, () => { playSfx('tap'); showHome(); });
-      drawText('猫咪图鉴', 0, 594, 42, COLOR.text, '800');
-      drawText(`累计驱赶 ${save.catsShooed} 次  ·  累计撸猫 ${save.catsPetted} 次`, 0, 538, 22, COLOR.brown, '600');
+      const topSafeY = Math.min(596, visH / 2 - (tallMode ? 120 : 62));
+      drawPillBtn('← 首页', -284, topSafeY, 114, 42, () => { playSfx('tap'); showHome(); });
+      drawText('猫咪图鉴', 0, topSafeY, 38, COLOR.text, '800');
+      drawText(`已驱赶 ${save.catsShooed} 次  ·  已撸猫 ${save.catsPetted} 次`, 0, topSafeY - 52, 20, COLOR.brown, '600');
 
-      const cardW = 636, cardH = 216, gapY = 20, startY = 390;
+      const cardW = 636, cardH = 216, gapY = 20, startY = 382;
       CAT_PROFILES.forEach((p, i) => {
         const unlocked = isCatUnlocked(p, save.unlockedLevel);
         const cy = startY - i * (cardH + gapY);
-        drawRoundRect(0, cy - 5, cardW, cardH, 24, rgba(COLOR.brown, 0.18), null);
-        drawRoundRect(0, cy, cardW, cardH, 24, unlocked ? '#fcf4e0' : '#e0dad0', rgba(unlocked ? p.accent : [182, 172, 160]), 4);
+        drawSoftCard(0, cy, cardW, cardH, 28, unlocked ? '#fffdf8' : '#f2ece2', unlocked ? rgba(p.accent, 0.45) : 'rgba(196,184,170,0.4)', 18, 6);
 
+        // 柔和圆形小窝底座
         const fp = toCanvas(-220, cy);
-        ctx.beginPath(); ctx.arc(fp.x, fp.y, 62, 0, Math.PI * 2);
-        ctx.fillStyle = rgba(COLOR.cream); ctx.fill();
-        ctx.strokeStyle = rgba(p.accent, 0.72); ctx.lineWidth = 4; ctx.stroke();
+        ctx.beginPath(); ctx.arc(fp.x, fp.y, 64, 0, Math.PI * 2);
+        ctx.fillStyle = unlocked ? rgba(p.accent, 0.16) : 'rgba(180,170,158,0.18)';
+        ctx.fill();
 
-        const im = imgs.cat[p.id + '_idle'] || imgs.cat.idle;
-        if (im) {
-          ctx.save();
-          if (!unlocked) ctx.filter = 'brightness(0.35)';
-          ctx.drawImage(im, fp.x - 54, fp.y - 54, 108, 108);
-          ctx.restore();
+        const rawIm = imgs.cat[p.id + '_idle'] || imgs.cat.idle;
+        if (rawIm) {
+          const im = unlocked ? rawIm : getTintedImage(rawIm, 'rgba(108, 96, 86, 0.72)');
+          ctx.drawImage(im, fp.x - 56, fp.y - 56, 112, 112);
         }
         if (unlocked) {
-          drawText(`${p.name}  (${p.breed})`, -126, cy + 62, 24, COLOR.text, '800', 'left');
-          // 自动换行简介
-          const bio1 = p.bio.slice(0, 20), bio2 = p.bio.slice(20);
-          drawText(bio1 + (bio2 ? '\n' + bio2 : ''), -126, cy + 6, 18, COLOR.brown, '500', 'left', 26);
-          drawText('最爱：' + p.favorite, -126, cy - 58, 17, COLOR.wood, '600', 'left');
-          drawMiniBtn('撸一撸', 236, cy - 62, 116, 42, () => {
+          drawText(p.name, -130, cy + 62, 26, COLOR.text, '800', 'left');
+          drawText(p.breed, -130 + p.name.length * 28 + 10, cy + 61, 18, COLOR.wood, '700', 'left');
+          const bio1 = p.bio.slice(0, 21), bio2 = p.bio.slice(21);
+          drawText(bio1 + (bio2 ? '\n' + bio2 : ''), -130, cy + 8, 18, COLOR.brown, '500', 'left', 26);
+          drawText('最爱：' + p.favorite, -130, cy - 58, 17, COLOR.wood, '600', 'left');
+          drawPillBtn('撸一撸 ♥', 236, cy - 58, 118, 42, () => {
             save.catsPetted += 1; flushSave();
             playSfx('pet');
             burstStars({ x: -220, y: cy + 20 }, 6, 'heart');
-            spawnFloat(-220, cy + 56, p.name + ' 喵~', [226, 114, 118]);
-          }, '#f9e3dc', [198, 86, 86]);
+            spawnFloat(-220, cy + 56, p.name + ' 喵~', [232, 114, 122]);
+          }, '#fdf0ec', [214, 96, 86], 'rgba(234,128,108,0.42)', 17);
         } else {
-          drawText('??? （神秘猫咪）', -126, cy + 28, 25, '#82786c', '800', 'left');
-          drawText(`通关至第 ${p.unlockLevel} 关即可解锁档案`, -126, cy - 26, 20, '#9c9286', '600', 'left');
+          drawText('神秘小猫', -130, cy + 26, 25, '#8c8074', '800', 'left');
+          drawText(`通关至第 ${p.unlockLevel} 关即可结识它`, -130, cy - 22, 19, '#a69a8e', '600', 'left');
         }
       });
     }
 
-    // ===== 4. 宽敞 2 列分页选关页 =====
+    // ===== 4. 轻盈 2 列选关页 =====
     function renderSelect() {
       drawBg('select');
       const totalStars = getTotalStars(), maxStars = levels.length * 3, unlockedLevel = save.unlockedLevel;
-      const topSafeY = Math.min(600, visH / 2 - (tallMode ? 120 : 62));
+      const topSafeY = Math.min(596, visH / 2 - (tallMode ? 120 : 62));
 
-      drawMiniBtn('< 首页', -290, topSafeY, 106, 38, () => { playSfx('tap'); showHome(); });
-      drawText('选择关卡', 0, 598, 44, COLOR.text, '800');
-      drawText(`已收集星级  ${totalStars} / ${maxStars}`, 0, 546, 22, COLOR.brown);
-
-      const offs = [-5, 3, 5, -3];
-      PREVIEW_CAT_IDS.forEach((id, i) => {
-        const im = imgs.cat[id + '_face'];
-        const p = toCanvas(-108 + i * 72, 492 + offs[i]);
-        if (im) ctx.drawImage(im, p.x - 24, p.y - 24, 48, 48);
-      });
+      drawPillBtn('← 首页', -284, topSafeY, 114, 42, () => { playSfx('tap'); showHome(); });
+      drawText('选择关卡', 0, topSafeY, 38, COLOR.text, '800');
+      drawText(`已收集星级  ${totalStars} / ${maxStars}`, 0, topSafeY - 50, 20, COLOR.brown, '600');
 
       const totalPages = Math.max(1, Math.ceil(levels.length / LEVELS_PER_PAGE));
       selectPage = clamp(selectPage, 0, totalPages - 1);
       const start = selectPage * LEVELS_PER_PAGE, end = Math.min(levels.length, start + LEVELS_PER_PAGE);
-      const CARD_W = 304, CARD_H = 176, GAP_X = 24, GAP_Y = 24, topY = 446;
+      const CARD_W = 306, CARD_H = 178, GAP_X = 24, GAP_Y = 22, topY = 468;
 
       for (let i = start; i < end; i++) {
         const lv = levels[i], local = i - start, r = Math.floor(local / 2), c = local % 2;
@@ -1084,36 +1269,52 @@
         const stars = getBestStars(lv.id), unlocked = lv.id <= unlockedLevel;
         const isCurrent = lv.id === Math.min(unlockedLevel, levels.length) && stars === 0;
 
-        drawRoundRect(cx, cy - 6, CARD_W, CARD_H, 22, rgba(COLOR.brown, unlocked ? 0.24 : 0.12), null);
-        const fill = stars > 0 ? '#fbeece' : isCurrent ? '#f2f8e8' : unlocked ? '#eee6d8' : '#dad4ca';
-        const stroke = isCurrent ? '#6a9a66' : stars > 0 ? rgba(COLOR.brown) : '#baae9e';
-        drawRoundRect(cx, cy, CARD_W, CARD_H, 20, fill, stroke, isCurrent ? 5 : 4);
+        const fill = !unlocked ? '#f0eae0' : isCurrent ? '#fffdf8' : '#fffcf6';
+        const border = isCurrent ? 'rgba(238,154,72,0.85)' : stars > 0 ? 'rgba(212,178,140,0.48)' : 'rgba(196,184,170,0.36)';
+        drawSoftCard(cx, cy, CARD_W, CARD_H, 26, fill, border, isCurrent ? 22 : 14, isCurrent ? 8 : 5);
+        if (isCurrent) {
+          drawRoundRect(cx, cy, CARD_W, CARD_H, 26, null, 'rgba(238,154,72,0.85)', 2.5);
+        }
 
-        const badgeCX = cx - CARD_W / 2 + 46, bp = toCanvas(badgeCX, cy + 6);
-        ctx.beginPath(); ctx.arc(bp.x, bp.y, 34, 0, Math.PI * 2);
-        ctx.fillStyle = unlocked ? (isCurrent ? '#6a9a66' : rgba(COLOR.brown)) : '#a89e92';
-        ctx.fill(); ctx.strokeStyle = rgba(COLOR.cream, 0.8); ctx.lineWidth = 3; ctx.stroke();
-        drawText(String(lv.id), badgeCX, cy + 6, 28, COLOR.cream, '800');
+        // 左上数字圆章
+        const badgeCX = cx - CARD_W / 2 + 44, bp = toCanvas(badgeCX, cy + 28);
+        ctx.beginPath(); ctx.arc(bp.x, bp.y, 28, 0, Math.PI * 2);
+        ctx.fillStyle = !unlocked ? '#c7beb2' : isCurrent ? '#ee9a48' : stars > 0 ? '#82ba86' : '#d4b28c';
+        ctx.fill();
+        drawText(String(lv.id), badgeCX, cy + 28, 24, '#ffffff', '800');
 
-        drawText(lv.name, cx + 32, cy + 28, 22, unlocked ? COLOR.text : '#847a6e', '700');
-        if (lv.cat && lv.cat.enabled) drawText('有猫捣乱', badgeCX, cy - 46, 15, [202, 104, 72], '700');
+        drawText(lv.name, cx + 22, cy + 32, 22, unlocked ? COLOR.text : '#968b7e', '800');
 
-        if (stars > 0) drawStarRow(cx + 12, cy - 30, 14, stars, 3, 2.4);
-        else if (isCurrent) drawText('当前挑战', cx + 12, cy - 30, 18, [96, 144, 92], '700');
-        else if (unlocked) drawText('待挑战', cx + 12, cy - 30, 18, '#9c8e7e');
-        else drawText('未解锁', cx + 12, cy - 30, 17, '#9e948a');
+        if (lv.cat && lv.cat.enabled) {
+          drawRoundRect(badgeCX + 8, cy - 34, 82, 26, 13, '#fceae4', null);
+          drawText('有猫捣乱', badgeCX + 8, cy - 34, 14, [212, 98, 74], '700');
+        }
 
+        if (stars > 0) drawStarRow(cx + 16, cy - 32, 13, stars, 3, 2.35);
+        else if (isCurrent) {
+          drawRoundRect(cx + 18, cy - 32, 96, 28, 14, '#fef0dc', null);
+          drawText('当前挑战', cx + 18, cy - 32, 15, [204, 118, 46], '800');
+        } else if (unlocked) drawText('待挑战', cx + 18, cy - 32, 17, '#a89480', '600');
+        else drawText('未解锁', cx + 18, cy - 32, 17, '#b0a69b', '600');
+
+        // 右下原画角标
         const artList = CARD_ART[lv.name.replace(/[!！?？。.，,、\s]+$/, '')];
         if (artList) {
-          const single = artList.length === 1, sz = single ? 50 : 24;
-          const acx = cx + CARD_W / 2 - 10 - sz / 2, acy = cy - CARD_H / 2 + 16 + sz / 2, half = Math.round(sz * 0.55);
+          const single = artList.length === 1, sz = single ? 52 : 24;
+          const acx = cx + CARD_W / 2 - 12 - sz / 2, acy = cy - CARD_H / 2 + 14 + sz / 2, half = Math.round(sz * 0.54);
           const spots = single ? [{ x: acx, y: acy }] : [
             { x: acx - half, y: acy + half }, { x: acx + half, y: acy + half },
             { x: acx - half, y: acy - half }, { x: acx + half, y: acy - half },
           ];
           artList.forEach((a, idx) => {
-            const im = a.kind === 'item' ? imgs.items[a.key] : a.kind === 'bin' ? imgs.bins[a.key] : imgs.cat[a.key];
-            if (im && spots[idx]) { const sp = toCanvas(spots[idx].x, spots[idx].y); ctx.drawImage(im, sp.x - sz / 2, sp.y - sz / 2, sz, sz); }
+            const rawIm = a.kind === 'item' ? imgs.items[a.key] : a.kind === 'bin' ? imgs.bins[a.key] : imgs.cat[a.key];
+            if (rawIm && spots[idx]) {
+              const sp = toCanvas(spots[idx].x, spots[idx].y);
+              ctx.save();
+              if (!unlocked) ctx.globalAlpha = 0.45;
+              ctx.drawImage(rawIm, sp.x - sz / 2, sp.y - sz / 2, sz, sz);
+              ctx.restore();
+            }
           });
         }
 
@@ -1125,90 +1326,97 @@
       }
 
       if (totalPages > 1) {
-        const pageY = -436;
-        if (selectPage > 0) drawMiniBtn('< 上一页', -170, pageY, 136, 42, () => { playSfx('tap'); selectPage -= 1; });
-        drawText(`第 ${selectPage + 1} / ${totalPages} 页`, 0, pageY, 21, COLOR.brown, '700');
-        if (selectPage + 1 < totalPages) drawMiniBtn('下一页 >', 170, pageY, 136, 42, () => { playSfx('tap'); selectPage += 1; });
+        const pageY = -418;
+        if (selectPage > 0) drawPillBtn('← 上一页', -168, pageY, 134, 42, () => { playSfx('tap'); selectPage -= 1; });
+        drawText(`第 ${selectPage + 1} / ${totalPages} 页`, 0, pageY, 20, COLOR.brown, '700');
+        if (selectPage + 1 < totalPages) drawPillBtn('下一页 →', 168, pageY, 134, 42, () => { playSfx('tap'); selectPage += 1; });
       }
 
       const targetLv = Math.min(Math.max(1, unlockedLevel), levels.length);
       const btnText = unlockedLevel > levels.length ? `重温第 ${levels.length} 关` : unlockedLevel === 1 ? '开始第 1 关' : `继续第 ${targetLv} 关`;
-      drawBigBtn(btnText, 0, -526, 340, 74, () => { playSfx('tap'); startLevel(targetLv - 1); });
+      drawPrimaryPill(btnText, 0, -514, 350, 78, () => { playSfx('tap'); startLevel(targetLv - 1); }, 'honey', 1, 26);
     }
 
-    // ===== 5. 游玩主画面 =====
+    // ===== 5. 游玩主画面（通透阳光客厅 + 无方框水彩原画 + 柔云托盘） =====
     function renderPlay() {
       drawBg('play');
       ctx.save();
       ctx.translate(shakeOffset.x, -shakeOffset.y);
 
       const level = state.level;
-      const topSafeY = Math.min(606, visH / 2 - (tallMode ? 120 : 62));
+      const topSafeY = Math.min(600, visH / 2 - (tallMode ? 120 : 62));
 
-      drawMiniBtn('暂停', -296, topSafeY, 96, 38, () => { playSfx('tap'); showSettings = true; confirmReset = false; });
-      drawMiniBtn('重玩', -192, topSafeY, 96, 38, () => { playSfx('tap'); if (isDailyMode) startDailyChallenge(); else startLevel(levelIndex); });
-      drawText(isDailyMode ? level.name : `第 ${level.id} 关  ${level.name}`, 78, topSafeY, 29, isDailyMode ? [184, 116, 42] : COLOR.text, '800');
+      drawPillBtn('暂停', -296, topSafeY, 92, 40, () => { playSfx('tap'); showSettings = true; confirmReset = false; }, 'rgba(255,253,248,0.92)', COLOR.text, 'rgba(212,178,140,0.45)', 17);
+      drawPillBtn('重玩', -196, topSafeY, 92, 40, () => { playSfx('tap'); if (isDailyMode) startDailyChallenge(); else startLevel(levelIndex); }, 'rgba(255,253,248,0.92)', COLOR.text, 'rgba(212,178,140,0.45)', 17);
+      drawStickerText(isDailyMode ? level.name : `第 ${level.id} 关 · ${level.name}`, 78, topSafeY, 28, isDailyMode ? [204, 118, 46] : COLOR.text, '#fffdf8', 7);
 
+      // 纤细进度胶囊条
       const total = state.items.length, done = total - state.remaining, pct = total > 0 ? done / total : 0;
-      const barY = topSafeY - 46, barX = -86, barW = 240, barH = 14;
-      drawRoundRect(barX, barY, barW, barH, 7, rgba(COLOR.wood, 0.4), null);
-      if (pct > 0) { const fw = Math.max(14, barW * pct); drawRoundRect(barX - barW / 2 + fw / 2, barY, fw, barH, 7, '#72a66c', null); }
-      drawText('剩余 ' + state.remaining + ' 件', barX + barW / 2 + 78, barY, 22, COLOR.brown, '700');
+      const barY = topSafeY - 46, barX = -88, barW = 240, barH = 12;
+      drawRoundRect(barX, barY, barW, barH, 6, 'rgba(222,202,176,0.55)', null);
+      if (pct > 0) {
+        const fw = Math.max(14, barW * pct);
+        drawRoundRect(barX - barW / 2 + fw / 2, barY, fw, barH, 6, '#82ba86', null);
+      }
+      drawText('剩 ' + state.remaining + ' 件', barX + barW / 2 + 64, barY, 20, COLOR.text, '700');
       if (cat && level.cat.enabled) {
-        drawText(cat.isGone ? '猫咪已乖巧' : `猫捣乱 剩${cat.quotaLeft}次`, 246, barY, 19, cat.isGone ? [104, 154, 98] : [206, 98, 68], '700');
+        drawRoundRect(244, barY, 152, 28, 14, cat.isGone ? 'rgba(232,246,232,0.92)' : 'rgba(253,234,228,0.92)', null);
+        drawText(cat.isGone ? '猫咪已乖巧' : `猫捣乱 剩${cat.quotaLeft}次`, 244, barY, 16, cat.isGone ? [84, 148, 90] : [214, 98, 74], '700');
       } else if (!isDailyMode) {
         const best = getBestStars(level.id);
-        if (best > 0) { drawText('最好', 214, barY, 19, COLOR.wood); drawStarRow(268, barY + 1, 8, best, 3); }
+        if (best > 0) drawStarRow(254, barY, 9, best, 3, 2.3);
       }
 
-      // 分类箱
+      // 分类收纳箱（直接浮于通透顶部 + 柔和接触阴影 + 奶白计数药丸）
       const q = state.bins;
       for (let p = 0; p < q.visible; p++) {
         const pos = binScreenPos(p), e = q.positions[p];
         const shT = binShakeT[p] || 0;
         const shDx = shT > 0 ? Math.sin((1 - shT / 0.15) * Math.PI * 4) * 3 * (shT / 0.15) : 0;
         const popT = binPopT[p] || 0, uPop = 1 - popT / 0.26;
-        const popScale = popT > 0 ? (uPop < 0.65 ? 0.72 + 0.35 * (uPop / 0.65) : 1.07 - 0.07 * ((uPop - 0.65) / 0.35)) : 1;
+        const popScale = popT > 0 ? (uPop < 0.65 ? 0.74 + 0.33 * (uPop / 0.65) : 1.07 - 0.07 * ((uPop - 0.65) / 0.35)) : 1;
         const cp = toCanvas(pos.x + shDx, pos.y);
         ctx.save(); ctx.translate(cp.x, cp.y); ctx.scale(popScale, popScale); ctx.translate(-cp.x, -cp.y);
-        if (e < 0) drawRoundRect(pos.x + shDx, pos.y, BIN_W, BIN_H, 18, null, rgba(COLOR.wood, 0.5), 4);
-        else {
+        if (e < 0) {
+          drawRoundRect(pos.x + shDx, pos.y, BIN_W - 14, BIN_H - 12, 24, 'rgba(255,251,244,0.35)', 'rgba(212,178,140,0.45)', 2);
+        } else {
           const spec = q.specs[e], im = imgs.bins[spec.category];
+          drawContactShadow(pos.x + shDx, pos.y - BIN_H / 2 + 12, 58, 12, 0.16);
           if (im) {
-            ctx.drawImage(im, cp.x - (BIN_H - 6) / 2, cp.y - (BIN_H - 6) / 2 - 8, BIN_H - 6, BIN_H - 6);
-            drawRoundRect(pos.x + shDx, pos.y - BIN_H / 2 + 16, 122, 30, 15, rgba(COLOR.cream, 0.96), rgba(COLOR.brown, 0.56), 2);
+            ctx.drawImage(im, cp.x - (BIN_H - 4) / 2, cp.y - (BIN_H - 4) / 2 - 8, BIN_H - 4, BIN_H - 4);
+            drawSoftCard(pos.x + shDx, pos.y - BIN_H / 2 + 14, 114, 28, 14, 'rgba(255,253,248,0.95)', 'rgba(212,178,140,0.42)', 8, 2);
             const ratio = spec.capacity > 0 ? clamp(q.fills[e] / spec.capacity, 0, 1) : 0;
             if (ratio > 0) {
-              const fw = Math.max(18, 114 * ratio);
-              drawRoundRect(pos.x + shDx - 57 + fw / 2, pos.y - BIN_H / 2 + 16, fw, 22, 11, 'rgba(128,178,120,0.72)', null);
+              const fw = Math.max(18, 106 * ratio);
+              drawRoundRect(pos.x + shDx - 53 + fw / 2, pos.y - BIN_H / 2 + 14, fw, 20, 10, 'rgba(130,186,134,0.45)', null);
             }
-            drawText(`${q.fills[e]} / ${spec.capacity}`, pos.x + shDx, pos.y - BIN_H / 2 + 16, 19, COLOR.text, '700');
+            drawText(`${q.fills[e]} / ${spec.capacity}`, pos.x + shDx, pos.y - BIN_H / 2 + 14, 17, COLOR.text, '800');
           }
         }
         ctx.restore();
       }
 
-      // 接下来预告（带分类色圆点）
+      // 接下来队列（轻盈奶白磨砂胶囊 + 柔色圆点）
       const queued = [];
       for (let e = 0; e < q.specs.length; e++) {
         if (q.positions.includes(e) || q.fills[e] >= q.specs[e].capacity) continue;
         if (queued.length < 3) queued.push(e);
       }
       if (queued.length > 0) {
-        const PILL_W = 180, PILL_H = 34, GAP = 14, CAP_W = 58, CAP_GAP = 10, rowY = BIN_Y - BIN_H / 2 - 28;
+        const PILL_W = 166, PILL_H = 32, GAP = 12, CAP_W = 56, CAP_GAP = 8, rowY = BIN_Y - BIN_H / 2 - 30;
         const startX = -(CAP_W + CAP_GAP + queued.length * PILL_W + (queued.length - 1) * GAP) / 2;
-        drawText('接下来', startX + CAP_W / 2, rowY, 18, COLOR.brown, '700');
+        drawText('接下来', startX + CAP_W / 2, rowY, 17, COLOR.brown, '700');
         queued.forEach((e, k) => {
           const spec = q.specs[e], st = styleOf(spec.category);
           const cx = startX + CAP_W + CAP_GAP + PILL_W / 2 + k * (PILL_W + GAP);
-          drawRoundRect(cx, rowY, PILL_W, PILL_H, 17, rgba(COLOR.cream, 0.88), rgba(st.color, 0.85), 2.5);
-          const dp = toCanvas(cx - PILL_W / 2 + 18, rowY);
-          ctx.beginPath(); ctx.arc(dp.x, dp.y, 7, 0, Math.PI * 2); ctx.fillStyle = rgba(st.color); ctx.fill();
-          drawText(`${st.name.replace('箱', '')} ${q.fills[e]}/${spec.capacity}`, cx + 8, rowY, 19, COLOR.text, '700');
+          drawSoftCard(cx, rowY, PILL_W, PILL_H, 16, 'rgba(255,253,248,0.9)', rgba(st.color, 0.55), 8, 2);
+          const dp = toCanvas(cx - PILL_W / 2 + 17, rowY);
+          ctx.beginPath(); ctx.arc(dp.x, dp.y, 6.5, 0, Math.PI * 2); ctx.fillStyle = rgba(st.color); ctx.fill();
+          drawText(`${st.name.replace('箱', '')} ${q.fills[e]}/${spec.capacity}`, cx + 7, rowY, 17, COLOR.text, '700');
         });
       }
 
-      // 棋盘立体磁贴物品
+      // 棋盘透明水彩原画物品（无方框！）
       const locked = !!(cat && cat.isInputLocked);
       const order = [];
       for (let i = 0; i < state.items.length; i++) if (state.itemStatus[i] === 'board' && !catfightFlying.includes(i)) order.push(i);
@@ -1217,26 +1425,27 @@
         const spec = state.items[i], w = itemW(spec) * ROOM_SCALE * ITEM_DRAW_SCALE, h = itemH(spec) * ROOM_SCALE * ITEM_DRAW_SCALE;
         const p = roomToDesign(spec.x, spec.y), blocked = state.isBlocked(i);
         const matchable = !blocked && !locked && state.bins.canAccept(spec.category);
-        drawTileItem(p.x, p.y, w, h, spec, blocked, locked, false, true, matchable);
+        drawItem(p.x, p.y, w, h, spec, blocked, locked, false, true, matchable);
         addHit(p.x, p.y, w, h, () => onTapItem(i));
       }
 
       // 第 1~7 关角落陪伴可撸小猫
       if (!cat && state.status === 'playing') {
-        const cx = 290, cy = -316, im = imgs.cat.cow_idle || imgs.cat.idle;
+        const cx = 290, cy = -314, im = imgs.cat.cow_idle || imgs.cat.idle;
         const sc = companionPopT > 0 ? 1 + 0.22 * Math.sin(Math.PI * (1 - companionPopT / 0.35)) : 1 + 0.03 * Math.sin(uiClock * 2.8);
+        drawContactShadow(cx, cy - 28, 26, 9, 0.18);
         const cp = toCanvas(cx, cy);
         if (im) {
           ctx.save(); ctx.translate(cp.x, cp.y); ctx.scale(sc, sc);
-          ctx.drawImage(im, -35, -35, 70, 70);
+          ctx.drawImage(im, -38, -38, 76, 76);
           ctx.restore();
         }
-        addHit(cx, cy, 76, 76, () => {
+        addHit(cx, cy, 80, 80, () => {
           save.catsPetted += 1; flushSave();
           playSfx('pet');
           companionPopT = 0.35;
           burstStars({ x: cx, y: cy + 20 }, 5, 'heart');
-          spawnFloat(cx - 24, cy + 48, '奥利奥 喵~', [226, 114, 118]);
+          spawnFloat(cx - 24, cy + 48, '奥利奥 喵~', [232, 114, 122]);
         });
       }
 
@@ -1245,28 +1454,33 @@
         const spec = state.items[cat.targetItem];
         if (spec && state.itemStatus[cat.targetItem] === 'board') {
           const p = toCanvas(roomToDesign(spec.x, spec.y).x, roomToDesign(spec.x, spec.y).y);
-          const r = (itemW(spec) * ROOM_SCALE * ITEM_DRAW_SCALE) / 2 + 6 + Math.sin(catClock * 12) * 3;
+          const r = (itemW(spec) * ROOM_SCALE * ITEM_DRAW_SCALE) / 2 + 5 + Math.sin(catClock * 12) * 3;
           ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-          ctx.strokeStyle = 'rgba(236,112,76,0.9)'; ctx.lineWidth = 4; ctx.stroke();
+          ctx.strokeStyle = 'rgba(234,120,96,0.88)'; ctx.lineWidth = 4; ctx.stroke();
         }
       }
 
-      // 暂存槽木质托盘
-      const L = slotLayout(), labelY = SLOT_Y + L.size / 2 + 28, used = state.slots.used, danger = used >= L.cap - 1;
-      const lblCol = used >= L.cap ? [196, 72, 58] : danger ? [212, 122, 48] : COLOR.brown;
-      drawText(`暂存槽  ${used} / ${L.cap}${used >= L.cap ? '（已满!）' : ''}`, 0, labelY, 22, lblCol, '700');
+      // 暂存槽：暖米色凹槽 + 透明原画直接落入（零白方框）
+      const L = slotLayout(), labelY = SLOT_Y + L.size / 2 + 25, used = state.slots.used, danger = used >= L.cap - 1;
+      const lblCol = used >= L.cap ? [214, 86, 70] : danger ? [212, 126, 48] : COLOR.brown;
+      drawText(`暂存槽  ${used} / ${L.cap}${used >= L.cap ? '（已满）' : ''}`, 0, labelY, 19, lblCol, '700');
 
       for (let s = 0; s < L.cap; s++) {
         const pos = slotScreenPos(s), idx = state.slots.slots[s];
-        if (idx < 0) {
-          drawRoundRect(pos.x, pos.y, L.size, L.size, 16, 'rgba(192,164,128,0.38)', danger ? 'rgba(216,124,72,0.82)' : rgba(COLOR.wood, 0.85), 3);
-        } else {
+        // 温柔凹槽底座
+        drawRoundRect(
+          pos.x, pos.y, L.size, L.size, 22,
+          idx < 0 ? '#f1e4cf' : '#f8efe0',
+          danger && idx < 0 ? 'rgba(234,128,108,0.65)' : 'rgba(212,178,140,0.42)',
+          1.5,
+        );
+        if (idx >= 0) {
           const spec = state.items[idx], canPlace = state.bins.canAccept(spec.category);
-          const bounceY = canPlace && !locked ? Math.abs(Math.sin(uiClock * 4.5 + s)) * 5 : 0;
-          drawTileItem(pos.x, pos.y + bounceY, L.size, L.size, spec, !canPlace, locked, canPlace && !locked, false, false);
+          const bounceY = canPlace && !locked ? Math.abs(Math.sin(uiClock * 4.4 + s)) * 5 : 0;
+          drawItem(pos.x, pos.y + bounceY, L.size * 0.9, L.size * 0.9, spec, !canPlace, locked, canPlace && !locked, false, false);
           if (canPlace && !locked) {
-            drawRoundRect(pos.x, pos.y + bounceY - L.size / 2 + 12, 58, 22, 11, 'rgba(86,168,86,0.96)', null);
-            drawText('可收', pos.x, pos.y + bounceY - L.size / 2 + 12, 14, COLOR.cream, '800');
+            drawRoundRect(pos.x, pos.y + bounceY - L.size / 2 + 12, 54, 22, 11, '#76b97c', null);
+            drawText('可收', pos.x, pos.y + bounceY - L.size / 2 + 12, 13, '#ffffff', '800');
           }
           addHit(pos.x, pos.y, L.size, L.size, () => onTapSlot(s));
         }
@@ -1277,27 +1491,27 @@
         const showAd = previewShowAd && state.canGrantTemporarySlots();
         const uTxt = `撤回 (${state.undosLeft})`, hTxt = `提示 (${hintsLeft})`, sTxt = `整理 (${state.shufflesLeft})`;
         if (showAd) {
-          drawMiniBtn(uTxt, -242, ASSIST_Y, 150, 40, onTapUndo);
-          drawMiniBtn(hTxt, -82, ASSIST_Y, 150, 40, onTapSmartHint);
-          drawMiniBtn(sTxt, 78, ASSIST_Y, 150, 40, onTapShuffle);
-          drawMiniBtn('广告+1格', 238, ASSIST_Y, 150, 40, onWatchAdDemo, '#fae4a2');
+          drawPillBtn(uTxt, -242, ASSIST_Y, 148, 42, onTapUndo, '#fffdf8', state.undosLeft > 0 ? COLOR.text : '#b5a89c', 'rgba(212,178,140,0.45)', 17);
+          drawPillBtn(hTxt, -82, ASSIST_Y, 148, 42, onTapSmartHint, '#fffdf8', hintsLeft > 0 ? COLOR.text : '#b5a89c', 'rgba(212,178,140,0.45)', 17);
+          drawPillBtn(sTxt, 78, ASSIST_Y, 148, 42, onTapShuffle, '#fffdf8', state.shufflesLeft > 0 ? COLOR.text : '#b5a89c', 'rgba(212,178,140,0.45)', 17);
+          drawPillBtn('广告+1格', 238, ASSIST_Y, 148, 42, onWatchAdDemo, '#fef0d6', [196, 110, 36], 'rgba(238,154,72,0.55)', 17);
         } else {
-          drawMiniBtn(uTxt, -206, ASSIST_Y, 184, 42, onTapUndo);
-          drawMiniBtn(hTxt, 0, ASSIST_Y, 184, 42, onTapSmartHint);
-          drawMiniBtn(sTxt, 206, ASSIST_Y, 184, 42, onTapShuffle);
+          drawPillBtn(uTxt, -206, ASSIST_Y, 182, 42, onTapUndo, '#fffdf8', state.undosLeft > 0 ? COLOR.text : '#b5a89c', 'rgba(212,178,140,0.45)', 18);
+          drawPillBtn(hTxt, 0, ASSIST_Y, 182, 42, onTapSmartHint, '#fffdf8', hintsLeft > 0 ? COLOR.text : '#b5a89c', 'rgba(212,178,140,0.45)', 18);
+          drawPillBtn(sTxt, 206, ASSIST_Y, 182, 42, onTapShuffle, '#fffdf8', state.shufflesLeft > 0 ? COLOR.text : '#b5a89c', 'rgba(212,178,140,0.45)', 18);
         }
       }
 
       // 智能提示金色脉冲环
       if (hintMove && hintBeaconTimer > 0 && state.status === 'playing') {
-        let hp, hr = 56;
+        let hp, hr = 54;
         if (hintMove.type === 'item' && state.itemStatus[hintMove.index] === 'board') {
           const spec = state.items[hintMove.index]; hp = roomToDesign(spec.x, spec.y); hr = (itemW(spec) * ROOM_SCALE * ITEM_DRAW_SCALE) / 2 + 8;
         } else if (hintMove.type === 'slot') { hp = slotScreenPos(hintMove.index); hr = slotLayout().size / 2 + 8; }
         if (hp) {
           const cp = toCanvas(hp.x, hp.y), pulse = Math.sin(hintBeaconTimer * 10) * 5;
-          ctx.beginPath(); ctx.arc(cp.x, cp.y, hr + pulse, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(242,182,52,0.96)'; ctx.lineWidth = 6; ctx.stroke();
-          ctx.beginPath(); ctx.arc(cp.x, cp.y, hr + 10 + pulse, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(255,240,170,0.72)'; ctx.lineWidth = 3; ctx.stroke();
+          ctx.beginPath(); ctx.arc(cp.x, cp.y, hr + pulse, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(244,184,62,0.95)'; ctx.lineWidth = 5; ctx.stroke();
+          ctx.beginPath(); ctx.arc(cp.x, cp.y, hr + 10 + pulse, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(255,236,162,0.68)'; ctx.lineWidth = 3; ctx.stroke();
         }
       }
 
@@ -1311,11 +1525,13 @@
           let yy = v.pos.y + (cat.state === 'IDLE' && fightPhase === 'none' ? Math.sin(catClock * 2.2 + v.bob) * 4 : 0);
           const cp = toCanvas(v.pos.x, yy);
 
+          drawContactShadow(v.pos.x, yy - 28, 25, 8, 0.2);
+
           if (alertOn) {
-            const rad = CAT_DRAW_SIZE / 2 + 15 + Math.sin(catClock * 14 + v.bob) * 4;
-            ctx.beginPath(); ctx.arc(cp.x, cp.y, rad, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(226,120,90,0.45)'; ctx.lineWidth = 8; ctx.stroke();
+            const rad = CAT_DRAW_SIZE / 2 + 14 + Math.sin(catClock * 14 + v.bob) * 4;
+            ctx.beginPath(); ctx.arc(cp.x, cp.y, rad, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(234,118,92,0.36)'; ctx.lineWidth = 7; ctx.stroke();
             const ratio = preparing ? clamp(1 - cat.progress, 0, 1) : 1;
-            ctx.beginPath(); ctx.arc(cp.x, cp.y, rad, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio); ctx.strokeStyle = 'rgba(226,120,90,0.95)'; ctx.lineWidth = 9; ctx.stroke();
+            ctx.beginPath(); ctx.arc(cp.x, cp.y, rad, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio); ctx.strokeStyle = 'rgba(234,118,92,0.94)'; ctx.lineWidth = 8; ctx.stroke();
           }
 
           const im = imgs.cat[v.id + '_' + pose] || imgs.cat[pose];
@@ -1330,8 +1546,8 @@
           else if (isActive && (cat.state === 'WALK' || cat.state === 'PREPARE_MISCHIEF')) bTxt = '!';
           else if (cat.state === 'IDLE' && fightPhase === 'none' && i === nudgeCatIdx && nudgeKind === 'curious') bTxt = '?';
           if (bTxt) {
-            drawRoundRect(v.pos.x + 28, yy + 42, 34, 30, 12, rgba(COLOR.cream, 0.96), rgba(COLOR.brown, 0.8), 2);
-            drawText(bTxt, v.pos.x + 28, yy + 42, 18, [216, 86, 62], '800');
+            drawSoftCard(v.pos.x + 28, yy + 42, 34, 30, 14, '#fffdf8', 'rgba(234,128,108,0.5)', 8, 2);
+            drawText(bTxt, v.pos.x + 28, yy + 42, 18, [224, 96, 74], '800');
           }
 
           const tappable = (isActive && (cat.state === 'WALK' || cat.state === 'PREPARE_MISCHIEF' || cat.state === 'MISCHIEF')) || fightPhase === 'warn' || fightPhase === 'fight';
@@ -1341,58 +1557,65 @@
 
       ctx.restore();
 
-      // 飞行磁贴特效
+      // 飞行原画特效（透明 PNG 飞入箱子，无白方框）
       for (const f of fxs) {
-        const p = Math.min(1, f.t / f.dur), grow = 1 + 0.08 * Math.sin(Math.PI * Math.min(1, f.t / 0.15));
+        const p = Math.min(1, f.t / f.dur), grow = 1 + 0.1 * Math.sin(Math.PI * Math.min(1, f.t / 0.15));
         let x = f.from.x, y = f.from.y, sc = grow;
-        if (f.kind === 'fly') { const e = p * p; x = f.from.x + (f.to.x - f.from.x) * e; y = f.from.y + (f.to.y - f.from.y) * e + Math.sin(Math.PI * p) * 32; sc = grow * (1 - 0.72 * e); }
+        if (f.kind === 'fly') { const e = p * p; x = f.from.x + (f.to.x - f.from.x) * e; y = f.from.y + (f.to.y - f.from.y) * e + Math.sin(Math.PI * p) * 34; sc = grow * (1 - 0.65 * e); }
         const sz = f.size * sc;
-        drawTileItem(x, y, sz, sz, { type: f.type, category: f.category || 'toy', layer: 2 }, false, false, false, false, false);
+        drawItem(x, y, sz, sz, { type: f.type, category: f.category || 'toy', layer: 2 }, false, false, false, false, false);
       }
 
-      // 结算弹窗
+      // 结算柔美弹窗
       if (state.status === 'won' || state.status === 'lost') {
-        ctx.fillStyle = 'rgba(40,30,20,0.62)';
+        ctx.fillStyle = 'rgba(66, 44, 28, 0.42)';
         ctx.fillRect(0, 0, visW, visH);
         addHit(0, 0, visW, visH, () => {});
-        drawRoundRect(0, 30, 584, 520, 28, rgba(COLOR.cream), rgba(COLOR.wood), 6);
+        drawSoftCard(0, 24, 588, 536, 34, '#fffdf8', 'rgba(212,178,140,0.45)', 30, 12);
         if (state.status === 'won') {
           const stars = state.stars();
-          drawText(isDailyMode ? '今日挑战完成！' : '整理完成！', 0, 214, 46, COLOR.text, '800');
-          drawStarRow(0, 136, 26, stars, 3, 2.4, winElapsed);
-          drawText(`操作 ${state.moveCount} 次 · 暂存槽峰值 ${state.peakSlots} 格`, 0, 66, 23, COLOR.brown);
+          const catIm = imgs.cat.tux_idle || imgs.cat.idle;
+          if (catIm) {
+            const cp = toCanvas(0, 294);
+            ctx.drawImage(catIm, cp.x - 52, cp.y - 52, 104, 104);
+          }
+          drawText(isDailyMode ? '今日客厅已整理好！' : '整理完成！', 0, 210, 40, COLOR.text, '800');
+          drawStarRow(0, 134, 26, stars, 3, 2.45, winElapsed);
+          drawText(`共 ${state.moveCount} 步  ·  暂存槽峰值 ${state.peakSlots} 格`, 0, 66, 21, COLOR.brown, '600');
           if (isDailyMode) {
-            drawText(`每日打卡连续第 ${save.dailyStreak} 天！明天再来整理新客厅~`, 0, 16, 20, [98, 148, 94], '700');
-            drawBigBtn('返回首页', -132, -82, 224, 78, () => { playSfx('tap'); showHome(); });
-            drawBigBtn('再玩一次', 132, -82, 224, 78, () => { playSfx('tap'); startDailyChallenge(); });
+            drawText(`每日打卡连胜第 ${save.dailyStreak} 天！明天再来~`, 0, 20, 19, [96, 158, 100], '700');
+            drawPrimaryPill('返回首页', -132, -80, 224, 76, () => { playSfx('tap'); showHome(); }, 'honey', 1, 24);
+            drawPrimaryPill('再玩一次', 132, -80, 224, 76, () => { playSfx('tap'); startDailyChallenge(); }, 'soft', 1, 24);
           } else {
             const three = state.level.stars.three;
-            let tip = '完美三星，房间一尘不染！';
+            let tip = '完美三星，客厅一尘不染！';
             if (stars < 3) {
               const rs = [];
               if (state.peakSlots > three.maxPeakSlots) rs.push(`暂存槽峰值 ≤ ${three.maxPeakSlots} 格`);
               if (state.mischiefCount > three.maxMischief) rs.push('不被猫捣乱');
               tip = '三星条件：' + (rs.length ? rs.join(' 且 ') : '更少占用暂存槽');
             }
-            drawText(tip, 0, 16, 20, stars === 3 ? [98, 148, 94] : COLOR.wood, '600');
+            drawText(tip, 0, 20, 19, stars === 3 ? [96, 158, 100] : COLOR.wood, '600');
             if (levelIndex + 1 < levels.length) {
-              drawBigBtn('下一关', -132, -78, 224, 78, () => { playSfx('tap'); startLevel(levelIndex + 1); });
-              drawBigBtn('重玩', 132, -78, 224, 78, () => { playSfx('tap'); startLevel(levelIndex); });
+              drawPrimaryPill('下一关', -132, -78, 224, 76, () => { playSfx('tap'); startLevel(levelIndex + 1); }, 'honey', 1, 26);
+              drawPrimaryPill('重玩', 132, -78, 224, 76, () => { playSfx('tap'); startLevel(levelIndex); }, 'soft', 1, 24);
             } else {
-              drawText('已通关全部主线关卡！', 0, -26, 26, [98, 148, 94], '700');
-              drawBigBtn('每日挑战', -132, -94, 224, 76, () => { playSfx('tap'); startDailyChallenge(); });
-              drawBigBtn('重玩本关', 132, -94, 224, 76, () => { playSfx('tap'); startLevel(levelIndex); });
+              drawText('恭喜通关全部主线关卡！', 0, -24, 23, [96, 158, 100], '700');
+              drawPrimaryPill('每日挑战', -132, -92, 224, 74, () => { playSfx('tap'); startDailyChallenge(); }, 'honey', 1, 24);
+              drawPrimaryPill('重玩本关', 132, -92, 224, 74, () => { playSfx('tap'); startLevel(levelIndex); }, 'soft', 1, 24);
             }
           }
-          drawMiniBtn('返回首页', -105, -174, 174, 44, () => { playSfx('tap'); showHome(); });
-          drawMiniBtn('选关页', 105, -174, 174, 44, () => { playSfx('tap'); showLevelSelect(); });
+          drawPillBtn('返回首页', -106, -176, 174, 44, () => { playSfx('tap'); showHome(); });
+          drawPillBtn('选关页', 106, -176, 174, 44, () => { playSfx('tap'); showLevelSelect(); });
         } else {
-          drawText('没有地方放了', 0, 198, 48, COLOR.text, '800');
-          drawText('暂存槽已满，且暂时没有可入箱的物品', 0, 124, 23, COLOR.brown);
-          drawBigBtn('重玩本关', 0, 26, 300, 84, () => { playSfx('tap'); if (isDailyMode) startDailyChallenge(); else startLevel(levelIndex); });
-          if (state.canRevive() && previewShowAd) drawAdBtn('看广告 +1 格，接着玩', 0, -80, 300, 58, onWatchAdDemo);
-          drawMiniBtn('返回首页', -105, -168, 174, 44, () => { playSfx('tap'); showHome(); });
-          drawMiniBtn('选关页', 105, -168, 174, 44, () => { playSfx('tap'); showLevelSelect(); });
+          drawText('暂存槽满啦', 0, 198, 42, COLOR.text, '800');
+          drawText('暂时没有可收进箱子的物品了', 0, 134, 21, COLOR.brown, '600');
+          drawPrimaryPill('重玩本关', 0, 34, 310, 82, () => { playSfx('tap'); if (isDailyMode) startDailyChallenge(); else startLevel(levelIndex); }, 'honey', 1, 26);
+          if (state.canRevive() && previewShowAd) {
+            drawPillBtn('看广告 +1 格，接着玩', 0, -72, 310, 56, onWatchAdDemo, '#fef0d6', [196, 110, 36], 'rgba(238,154,72,0.55)', 21);
+          }
+          drawPillBtn('返回首页', -106, -168, 174, 44, () => { playSfx('tap'); showHome(); });
+          drawPillBtn('选关页', 106, -168, 174, 44, () => { playSfx('tap'); showLevelSelect(); });
         }
       }
     }
@@ -1401,75 +1624,90 @@
       for (const pt of particles) {
         const u = Math.min(1, pt.t / pt.dur), cp = toCanvas(pt.x, pt.y);
         ctx.save(); ctx.globalAlpha = 1 - u * u;
-        if (pt.kind === 'heart') drawHeart(cp.x, cp.y, 13 * pt.scale * (1 - 0.25 * u), '#ec7c88');
-        else drawStar(cp.x, cp.y, 16 * pt.scale * (1 - 0.35 * u), '#f7ce5c', rgba(COLOR.brown, 0.75));
+        if (pt.kind === 'heart') drawHeart(cp.x, cp.y, 13 * pt.scale * (1 - 0.25 * u), '#ee7c86');
+        else drawStar(cp.x, cp.y, 15 * pt.scale * (1 - 0.35 * u), '#f6c244', '#d99326');
         ctx.restore();
       }
       for (const ft of floatTexts) {
         const u = Math.min(1, ft.t / ft.dur);
         ctx.save(); ctx.globalAlpha = 1 - u * u;
-        drawText(ft.text, ft.x, ft.y + u * 52, 26, ft.color, '800');
+        drawStickerText(ft.text, ft.x, ft.y + u * 52, 25, ft.color, '#fffdf8', 6);
         ctx.restore();
       }
     }
 
     function renderSettings() {
       if (!showSettings) return;
-      ctx.fillStyle = 'rgba(0,0,0,0.52)';
+      ctx.fillStyle = 'rgba(66, 44, 28, 0.42)';
       ctx.fillRect(0, 0, visW, visH);
       addHit(0, 0, visW, visH, () => { showSettings = false; confirmReset = false; });
 
-      const inPlay = screen === 'play', cardH = inPlay ? 770 : 680;
-      drawRoundRect(0, 10, 580, cardH, 28, rgba(COLOR.cream), rgba(COLOR.brown), 4);
-      addHit(0, 10, 580, cardH, () => {});
+      const inPlay = screen === 'play', cardH = inPlay ? 772 : 684;
+      drawSoftCard(0, 8, 586, cardH, 34, '#fffdf8', 'rgba(212,178,140,0.45)', 30, 12);
+      addHit(0, 8, 586, cardH, () => {});
 
-      let y = 10 + cardH / 2 - 52;
-      drawText(inPlay ? '暂停与设置' : '设置', 0, y, 34, COLOR.text, '800');
+      let y = 8 + cardH / 2 - 54;
+      drawText(inPlay ? '暂停与设置' : '设置', 0, y, 32, COLOR.text, '800');
       if (inPlay) {
         y -= 66;
-        drawMiniBtn('继续游戏', -168, y, 152, 50, () => { playSfx('tap'); showSettings = false; });
-        drawMiniBtn('重玩本关', 0, y, 152, 50, () => { playSfx('tap'); if (isDailyMode) startDailyChallenge(); else startLevel(levelIndex); });
-        drawMiniBtn('返回首页', 168, y, 152, 50, () => { playSfx('tap'); showHome(); });
+        drawPillBtn('继续游戏', -168, y, 152, 48, () => { playSfx('tap'); showSettings = false; }, '#fef0d6', [196, 110, 36], 'rgba(238,154,72,0.55)', 18);
+        drawPillBtn('重玩本关', 0, y, 152, 48, () => { playSfx('tap'); if (isDailyMode) startDailyChallenge(); else startLevel(levelIndex); });
+        drawPillBtn('返回首页', 168, y, 152, 48, () => { playSfx('tap'); showHome(); });
         y -= 66;
-      } else y -= 72;
+      } else y -= 70;
 
       const row = (label, on, fn) => {
-        drawText(label, -170, y, 24, COLOR.brown, '700');
-        drawMiniBtn(on ? '开' : '关', 190, y, 96, 46, fn);
-        y -= 66;
+        drawText(label, -172, y, 22, COLOR.text, '700', 'left');
+        drawPillBtn(
+          on ? '已开启' : '已关闭',
+          176, y, 108, 44, fn,
+          on ? '#e8f5e9' : '#f2ece2',
+          on ? [76, 146, 82] : '#9c8f82',
+          on ? 'rgba(130,186,134,0.6)' : 'rgba(196,184,170,0.45)',
+          17,
+        );
+        y -= 64;
       };
-      row('音效', save.soundOn, () => { save.soundOn = !save.soundOn; flushSave(); playSfx('tap'); });
-      row('治愈轻音乐', save.musicOn, () => { save.musicOn = !save.musicOn; flushSave(); if (save.musicOn) startCozyBgm(); else stopCozyBgm(); playSfx('tap'); });
-      row('震动反馈', save.hapticOn, () => { save.hapticOn = !save.hapticOn; flushSave(); playSfx('tap'); });
+      row('游戏音效', save.soundOn, () => { save.soundOn = !save.soundOn; flushSave(); playSfx('tap'); });
+      row('治愈八音盒', save.musicOn, () => { save.musicOn = !save.musicOn; flushSave(); if (save.musicOn) startCozyBgm(); else stopCozyBgm(); playSfx('tap'); });
+      row('轻触震动', save.hapticOn, () => { save.hapticOn = !save.hapticOn; flushSave(); playSfx('tap'); });
 
-      drawText('音量', -170, y, 24, COLOR.brown, '700');
-      drawMiniBtn('-', 20, y, 68, 48, () => { save.volume = clamp(Math.round((save.volume - 0.1) * 10) / 10, 0, 1); flushSave(); playSfx('tap'); });
-      drawText(Math.round(save.volume * 100) + '%', 110, y, 24, COLOR.text, '700');
-      drawMiniBtn('+', 200, y, 68, 48, () => { save.volume = clamp(Math.round((save.volume + 0.1) * 10) / 10, 0, 1); flushSave(); playSfx('tap'); });
+      drawText('主音量', -172, y, 22, COLOR.text, '700', 'left');
+      drawPillBtn('−', 28, y, 64, 44, () => { save.volume = clamp(Math.round((save.volume - 0.1) * 10) / 10, 0, 1); flushSave(); playSfx('tap'); });
+      drawText(Math.round(save.volume * 100) + '%', 112, y, 22, COLOR.text, '800');
+      drawPillBtn('+', 196, y, 64, 44, () => { save.volume = clamp(Math.round((save.volume + 0.1) * 10) / 10, 0, 1); flushSave(); playSfx('tap'); });
 
       y -= 72;
-      drawMiniBtn('用户隐私保护指引', -126, y, 232, 46, () => { playSfx('tap'); flashHint('微信小游戏真机环境中调用 wx.openPrivacyContract 打开官方隐私指引'); });
-      drawMiniBtn('复制联系邮箱', 126, y, 232, 46, () => { playSfx('tap'); navigator.clipboard?.writeText(GAME_CONFIG.contactEmail).catch(() => {}); flashHint('联系邮箱：' + GAME_CONFIG.contactEmail, 2.8); });
+      drawPillBtn('用户隐私保护指引', -126, y, 232, 46, () => { playSfx('tap'); flashHint('微信小游戏真机环境中调用 wx.openPrivacyContract 打开官方隐私指引'); });
+      drawPillBtn('复制联系邮箱', 126, y, 232, 46, () => { playSfx('tap'); navigator.clipboard?.writeText(GAME_CONFIG.contactEmail).catch(() => {}); flashHint('联系邮箱：' + GAME_CONFIG.contactEmail, 2.8); });
       y -= 48;
-      drawText('联系邮箱：' + GAME_CONFIG.contactEmail, 0, y, 18, COLOR.wood);
+      drawText('联系邮箱：' + GAME_CONFIG.contactEmail, 0, y, 17, COLOR.wood, '600');
       y -= 50;
-      drawMiniBtn(confirmReset ? '再次点击确认清空全部进度' : '重置游戏进度', 0, y, 290, 44, () => {
-        playSfx('tap');
-        if (!confirmReset) { confirmReset = true; return; }
-        Object.assign(save, { unlockedLevel: 1, levels: {}, catsShooed: 0, catsPetted: 0, dailyDoneDate: '', dailyStreak: 0 });
-        flushSave(); confirmReset = false; showSettings = false;
-        flashHint('游戏进度已重置'); showHome();
-      });
+      drawPillBtn(
+        confirmReset ? '再次点击确认清空进度' : '重置游戏进度',
+        0, y, 280, 44,
+        () => {
+          playSfx('tap');
+          if (!confirmReset) { confirmReset = true; return; }
+          Object.assign(save, { unlockedLevel: 1, levels: {}, catsShooed: 0, catsPetted: 0, dailyDoneDate: '', dailyStreak: 0 });
+          flushSave(); confirmReset = false; showSettings = false;
+          flashHint('游戏进度已重置'); showHome();
+        },
+        confirmReset ? '#fceae4' : '#f8f1e6',
+        confirmReset ? [212, 92, 74] : COLOR.brown,
+        confirmReset ? 'rgba(234,128,108,0.55)' : 'rgba(212,178,140,0.4)',
+        17,
+      );
       y -= 46;
-      drawText(`版本 v${GAME_CONFIG.version} · 适龄提示 ${GAME_CONFIG.ageRating}`, 0, y, 17, COLOR.wood);
-      drawBigBtn('关闭', 0, 10 - cardH / 2 + 56, 280, 70, () => { playSfx('tap'); showSettings = false; confirmReset = false; });
+      drawText(`版本 v${GAME_CONFIG.version}  ·  适龄提示 ${GAME_CONFIG.ageRating}`, 0, y, 16, COLOR.wood, '600');
+      drawPrimaryPill('完成', 0, 8 - cardH / 2 + 56, 270, 68, () => { playSfx('tap'); showSettings = false; confirmReset = false; }, 'honey', 1, 24);
     }
 
     function renderHintBar() {
       if (!hintText) return;
       const y = Math.max(-610, -visH / 2 + 34);
-      drawRoundRect(0, y, 648, 44, 22, 'rgba(68,52,38,0.92)', rgba(COLOR.cream, 0.35), 2);
-      drawText(hintText, 0, y, 19, COLOR.cream, '600');
+      drawSoftCard(0, y, 636, 44, 22, 'rgba(91, 58, 41, 0.9)', 'rgba(255,253,248,0.22)', 14, 4);
+      drawText(hintText, 0, y, 18, '#fffdf8', '600');
     }
 
     // ===== 主循环 =====
@@ -1478,6 +1716,10 @@
       const dt = clamp((ts - lastTs) / 1000, 0, 0.1);
       lastTs = ts;
       uiClock += dt;
+
+      for (const k of Object.keys(homePetPop)) {
+        if (homePetPop[k] > 0) homePetPop[k] = Math.max(0, homePetPop[k] - dt);
+      }
 
       if (screen === 'splash') {
         splashElapsed += dt;
@@ -1503,7 +1745,7 @@
             if (f.binIndex >= 0) {
               binShakeT[f.binIndex] = 0.15;
               burstStars(f.to, f.binCompleted ? 9 : 4);
-              if (f.binCompleted) spawnFloat(f.to.x, f.to.y + 18, '满箱!', [96, 154, 92]);
+              if (f.binCompleted) spawnFloat(f.to.x, f.to.y + 18, '满箱!', [96, 162, 102]);
             }
           }
         }

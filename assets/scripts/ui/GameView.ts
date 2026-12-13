@@ -1,4 +1,4 @@
-import { _decorator, Component, Node, Graphics, Label, Sprite, SpriteFrame, Texture2D, Rect, Size, UITransform, Color, EventTouch, resources, view, ResolutionPolicy, Vec3, UIOpacity, isValid } from 'cc';
+import { _decorator, Component, Node, Graphics, Label, LabelOutline, Sprite, SpriteFrame, Texture2D, Rect, Size, UITransform, Color, EventTouch, resources, view, ResolutionPolicy, Vec3, UIOpacity, isValid } from 'cc';
 import type { LevelData, ItemSpec } from '../logic/Types';
 import { itemW, itemH, ROOM_WIDTH, ROOM_HEIGHT } from '../logic/Types';
 import { GameState } from '../logic/GameState';
@@ -29,11 +29,11 @@ const { ccclass } = _decorator;
 // ===== 屏幕布局(设计分辨率 720 x 1280,原点在屏幕中心,y 向上) =====
 const DESIGN_W = 720;
 const DESIGN_H = 1280;
-const BIN_Y = 448;
+const BIN_Y = 446;
 const ROOM_SCALE = 0.828; // 530 / 640
 const ITEM_DRAW_SCALE = 1.15;
 const ROOM_LEFT = -250;
-const ROOM_TOP = 236;
+const ROOM_TOP = 232;
 
 const CAT_POSES = ['idle', 'walk', 'mischief', 'runaway', 'face'];
 const CAT_IDS = ['cow', 'tux', 'grey', 'silver'];
@@ -47,16 +47,15 @@ const ROOM_MAX_X = ROOM_LEFT + ROOM_WIDTH * ROOM_SCALE;
 const ROOM_MIN_Y = ROOM_TOP - ROOM_HEIGHT * ROOM_SCALE;
 const ROOM_MAX_Y = ROOM_TOP;
 const SLOT_Y = -454;
-const ASSIST_Y = -548;
+const ASSIST_Y = -546;
 const BIN_W = 200;
-const BIN_H = 130;
-const SLOT_SIZE = 104;
+const BIN_H = 128;
+const SLOT_SIZE = 100;
 
 // ===== 猫咪常量 =====
 const CAT_RADIUS = 24;
 const CAT_HIT = 104;
-const CAT_DRAW_SIZE = 72;
-const PANEL_ALPHA = 228;
+const CAT_DRAW_SIZE = 74;
 
 const LEVELS_PER_PAGE = 8;
 const MAX_HINTS_PER_LEVEL = 3;
@@ -72,11 +71,11 @@ function catHomeAt(i: number, n: number): { x: number; y: number } {
 }
 
 const LEVEL_TIPS: { [levelId: number]: string } = {
-  1: '点击地毯上的立体卡片，自动收进上方箱子！还可以点右下角小猫撸一撸~',
-  2: '没有对应箱子时，物品会先放进底部木质暂存槽',
-  3: '箱子装满自动换新，底部「撤回 / 提示 / 整理」随时帮你渡过难关',
-  4: '变暗的卡片被压在下面，先收走上层卡片才能解锁！',
-  8: '四只小猫开始巡逻啦！它们走近或抬爪时，快点猫把它们赶走！',
+  1: '轻点地毯上的物品收进对应箱子，也可以点右下角小猫撸一撸~',
+  2: '暂时没有对应箱子时，物品会先放进底部暂存槽',
+  3: '箱子装满自动换新，底部「撤回 / 提示 / 整理」随时可用',
+  4: '颜色变暗的物品被压在下面，先收走上面的物品就能拿啦',
+  8: '四只小猫来巡逻啦！它们走近或抬爪时，快点猫把它们赶走！',
 };
 
 const CARD_ART: { [name: string]: { kind: 'item' | 'bin' | 'cat'; key: string }[] } = {
@@ -100,10 +99,10 @@ const CARD_ART: { [name: string]: { kind: 'item' | 'bin' | 'cat'; key: string }[
   '最后一间屋子': [{ kind: 'cat', key: 'silver_face' }],
 };
 
-const ALERT_COLOR_IN = new Color(226, 120, 90, 235);
-const ALERT_COLOR_OUT = new Color(226, 120, 90, 120);
-const TARGET_RING_COLOR = new Color(236, 112, 76, 225);
-const HINT_BEACON_COLOR = new Color(242, 182, 52, 245);
+const ALERT_COLOR_IN = new Color(234, 118, 92, 235);
+const ALERT_COLOR_OUT = new Color(234, 118, 92, 105);
+const TARGET_RING_COLOR = new Color(238, 122, 90, 220);
+const HINT_BEACON_COLOR = new Color(244, 184, 62, 240);
 
 interface CatView {
   id: string;
@@ -139,12 +138,12 @@ interface BoardItemCache {
   stateKey: string;
 }
 
-const FX_POP_SCALE = 1.08;
-const FX_POP_DUR = 0.15;
+const FX_POP_SCALE = 1.1;
+const FX_POP_DUR = 0.16;
 const FX_FLY_DUR = 0.25;
 const SHAKE_AMP = 3;
 const SHAKE_DUR = 0.15;
-const PARTICLE_DUR = 0.46;
+const PARTICLE_DUR = 0.48;
 const PARTICLE_POOL_CAP = 36;
 const NUDGE_HAPPY_DUR = 0.3;
 const NUDGE_TILT_DUR = 0.4;
@@ -166,13 +165,12 @@ function clamp(v: number, lo: number, hi: number): number {
 }
 
 /**
- * 《连猫一起收》正式商业级主界面组件（挂在 Canvas 上）。
- * 包含 5 大完整页面：
- * 1. splash  微信合规冷启动页（《健康游戏忠告》+ 信息标识）
- * 2. home    温馨主界面（玩家段位、4猫动态迎宾、开始继续主按钮、选关/每日挑战/猫咪图鉴入口）
- * 3. select  宽敞 2 列分页选关页
- * 4. gallery 猫咪图鉴与互动撸猫页
- * 5. play    立体手绘磁贴收纳页（木质箱架、凹槽暂存托盘、1~7关陪伴撸猫、8~13关四猫捣乱/大暴走、撤回/智能提示/整理洗牌三件套）
+ * 《连猫一起收》日系手绘治愈绘本风正式主界面组件。
+ * 视觉核心原则：
+ * 1. 让原画自己说话：物品直接以透明手绘 PNG 落在地毯上，配柔和椭圆投影，绝不用方框/黑块破坏画风；
+ * 2. 被压住的物品用 Sprite.color 柔和变暗+微缩，自然拉出层次感；
+ * 3. 首页完整透出阳光客厅原画，4只猫直接趴在客厅地毯上任你撸，标题采用绘本白边贴纸字，无笨重框体；
+ * 4. 全部卡片与弹窗采用轻盈奶白纸面 + 柔扩散暖阴影 + 极细 1.5px 饼干边线 + 蜂蜜暖橘主按钮。
  */
 @ccclass('GameView')
 export class GameView extends Component {
@@ -193,7 +191,6 @@ export class GameView extends Component {
   private hintBeaconNode: Node | null = null;
   private hintBeaconG: Graphics | null = null;
 
-  // ===== 常驻分层容器 =====
   private bgLayer: Node | null = null;
   private bgKind: '' | 'home' | 'select' | 'play' = '';
   private content: Node | null = null;
@@ -203,20 +200,16 @@ export class GameView extends Component {
   private hintLayer: Node | null = null;
   private overlayLayer: Node | null = null;
 
-  /** 底部短提示 */
   private hint = '';
   private hintTimer = 0;
 
-  /** 首页动态动画时钟与按钮引用 */
   private uiClock = 0;
   private homeCtaBtn: Node | null = null;
   private homeCatNodes: { node: Node; baseY: number; phase: number }[] = [];
 
-  /** 第 1~7 关陪伴观战小猫（纯互动撸猫与情绪反馈，不改规则） */
   private companionCatNode: Node | null = null;
   private companionPopT = 0;
 
-  /** 正式捣乱猫咪系统（第 8~13 关与每日挑战） */
   private cat: CatSystem | null = null;
   private catViews: CatView[] = [];
   private lastCatState = 'IDLE';
@@ -229,13 +222,11 @@ export class GameView extends Component {
   private targetRingNode: Node | null = null;
   private targetRingG: Graphics | null = null;
 
-  /** 打架与洗牌飞行隐藏列表 */
   private fightPhase: 'none' | 'warn' | 'fight' | 'return' = 'none';
   private fightT = 0;
   private catfightFlying: number[] = [];
   private catfightFlyTimer = 0;
 
-  /** 连击计数与箱子弹入动画 */
   private streak = 0;
   private lastBinEntries: number[] = [];
   private binPopAnims: { binIndex: number; t: number; dur: number }[] = [];
@@ -243,30 +234,25 @@ export class GameView extends Component {
   private lastProfileAt = 0;
   private tmpVec = new Vec3();
 
-  /** 屏幕微震 */
   private shakeOffset = { x: 0, y: 0 };
   private shakeT = 0;
   private shakeDur = 0;
   private shakeAmp = 0;
   private lastInputLocked = false;
 
-  /** 选关星星弹跳 */
   private starSeen: { [levelId: string]: number } | null = null;
   private starPops: { node: Node; t: number; dur: number }[] = [];
 
-  /** 弹窗/生命周期 */
   private adLoading = false;
   private showSettings = false;
   private confirmReset = false;
   private appHidden = false;
 
-  /** 贴图资源 */
   private itemFrames: { [type: string]: SpriteFrame } = {};
   private binFrames: { [category: string]: SpriteFrame } = {};
   private catFrames: { [name: string]: SpriteFrame } = {};
   private bgFrame: SpriteFrame | null = null;
 
-  /** 特效列表 */
   private fxs: {
     kind: 'fly' | 'pop';
     node: Node;
@@ -300,7 +286,7 @@ export class GameView extends Component {
   private particleFree: Node[] = [];
   private particleTotal = 0;
 
-  // ===================== 屏幕安全区与暂停状态 =====================
+  // ===================== 屏幕安全区 =====================
 
   private visibleSize(): { w: number; h: number } {
     const s = view.getVisibleSize();
@@ -319,7 +305,7 @@ export class GameView extends Component {
   private safeBottomHintY(): number {
     const vis = this.visibleSize();
     const bottomInset = getSafeBottomInset(vis.w, vis.h);
-    return Math.max(-610, -vis.h / 2 + bottomInset + 28);
+    return Math.max(-608, -vis.h / 2 + bottomInset + 28);
   }
 
   private isGamePaused(): boolean {
@@ -484,7 +470,6 @@ export class GameView extends Component {
     for (const v of this.catViews) if (v.node.active) v.node.active = false;
   }
 
-  /** 进入温馨主界面 */
   private showHome() {
     this.screen = 'home';
     this.leavePlayCleanup();
@@ -493,7 +478,6 @@ export class GameView extends Component {
     this.refresh();
   }
 
-  /** 进入分页选关页 */
   private showLevelSelect() {
     this.screen = 'select';
     this.leavePlayCleanup();
@@ -507,7 +491,6 @@ export class GameView extends Component {
     this.refresh();
   }
 
-  /** 进入猫咪图鉴页 */
   private showGallery() {
     this.screen = 'gallery';
     this.leavePlayCleanup();
@@ -516,7 +499,6 @@ export class GameView extends Component {
     this.refresh();
   }
 
-  /** 开始今日每日挑战 */
   private startDailyChallenge() {
     const key = todayDateKey();
     const dailyLv = buildDailyLevel(key);
@@ -525,7 +507,6 @@ export class GameView extends Component {
     this.startLevelData(dailyLv);
   }
 
-  /** 开始主线第 index 关 */
   private startLevel(index: number) {
     if (index < 0 || index >= this.levels.length) return;
     this.isDailyMode = false;
@@ -598,20 +579,18 @@ export class GameView extends Component {
       return;
     }
 
-    // 首页主按钮轻微呼吸感 + 4只猫轻盈起伏
     if (this.screen === 'home') {
       if (this.homeCtaBtn && isValid(this.homeCtaBtn, true)) {
-        const s = 1 + 0.025 * Math.sin(this.uiClock * 3.2);
+        const s = 1 + 0.022 * Math.sin(this.uiClock * 3.0);
         this.homeCtaBtn.setScale(this.tmpVec.set(s, s, 1));
       }
       for (const c of this.homeCatNodes) {
         if (!isValid(c.node, true)) continue;
         const p = c.node.position;
-        c.node.setPosition(this.tmpVec.set(p.x, c.baseY + Math.sin(this.uiClock * 2.6 + c.phase) * 5, 0));
+        c.node.setPosition(this.tmpVec.set(p.x, c.baseY + Math.sin(this.uiClock * 2.4 + c.phase) * 4, 0));
       }
     }
 
-    // 第 1~7 关陪伴小猫呼吸与撸猫弹跳
     if (this.screen === 'play' && this.companionCatNode && isValid(this.companionCatNode, true)) {
       if (this.companionPopT > 0) {
         this.companionPopT = Math.max(0, this.companionPopT - dt);
@@ -619,7 +598,7 @@ export class GameView extends Component {
         const s = 1 + 0.22 * Math.sin(Math.PI * u);
         this.companionCatNode.setScale(this.tmpVec.set(s, s, 1));
       } else {
-        const s = 1 + 0.03 * Math.sin(this.uiClock * 2.8);
+        const s = 1 + 0.03 * Math.sin(this.uiClock * 2.6);
         this.companionCatNode.setScale(this.tmpVec.set(s, s, 1));
       }
     }
@@ -665,7 +644,7 @@ export class GameView extends Component {
     this.drawCat(dt);
   }
 
-  // ===================== 底部短提示 & 智能提示光环 =====================
+  // ===================== 提示条 & 智能提示光环 =====================
 
   private flashHint(text: string, seconds = 2.0) {
     this.hint = text;
@@ -684,16 +663,12 @@ export class GameView extends Component {
     this.clearChildren(this.hintLayer);
     if (!this.hint) return;
     const hintY = this.safeBottomHintY();
-    const n = this.makeNode('hintBox', this.hintLayer, 0, hintY, 648, 44);
+    const n = this.makeNode('hintBox', this.hintLayer, 0, hintY, 620, 42);
     const g = n.addComponent(Graphics);
-    g.fillColor = new Color(68, 52, 38, 236);
-    g.roundRect(-324, -22, 648, 44, 22);
+    g.fillColor = new Color(91, 58, 41, 224);
+    g.roundRect(-310, -21, 620, 42, 21);
     g.fill();
-    g.strokeColor = rgb(COLOR.cream, 95);
-    g.lineWidth = 2;
-    g.roundRect(-324, -22, 648, 44, 22);
-    g.stroke();
-    this.makeLabel(n, this.hint, 0, 0, 19, COLOR.cream, 624);
+    this.makeLabel(n, this.hint, 0, 0, 19, COLOR.cream, 596);
   }
 
   private clearHintBeacon() {
@@ -714,7 +689,7 @@ export class GameView extends Component {
     }
     if (!this.hintBeaconNode || !this.hintBeaconG) return;
     let pos: { x: number; y: number };
-    let r = 56;
+    let r = 52;
     if (this.hintMove.type === 'item') {
       const spec = this.state.items[this.hintMove.index];
       if (!spec || this.state.itemStatus[this.hintMove.index] !== 'board') {
@@ -722,10 +697,10 @@ export class GameView extends Component {
         return;
       }
       pos = roomToDesign(spec.x, spec.y);
-      r = (itemW(spec) * ROOM_SCALE * ITEM_DRAW_SCALE) / 2 + 8;
+      r = (itemW(spec) * ROOM_SCALE * ITEM_DRAW_SCALE) / 2 + 6;
     } else {
       pos = this.slotScreenPos(this.hintMove.index);
-      r = this.slotLayout().size / 2 + 8;
+      r = this.slotLayout().size / 2 + 6;
     }
     const pulse = Math.sin(this.hintBeaconTimer * 10) * 5;
     this.hintBeaconNode.active = true;
@@ -733,16 +708,16 @@ export class GameView extends Component {
     const g = this.hintBeaconG;
     g.clear();
     g.strokeColor = HINT_BEACON_COLOR;
-    g.lineWidth = 6;
+    g.lineWidth = 5;
     g.circle(0, 0, r + pulse);
     g.stroke();
-    g.strokeColor = new Color(255, 240, 170, 175);
+    g.strokeColor = new Color(255, 240, 175, 160);
     g.lineWidth = 3;
-    g.circle(0, 0, r + 10 + pulse);
+    g.circle(0, 0, r + 9 + pulse);
     g.stroke();
   }
 
-  // ===================== 三大策略工具：撤回 / 提示 / 整理洗牌 =====================
+  // ===================== 三大策略工具 =====================
 
   private onTapUndo() {
     if (this.isGamePaused()) return;
@@ -804,7 +779,6 @@ export class GameView extends Component {
     this.refresh();
   }
 
-  /** 道具「整理洗牌」：求解器保底仍可解，优先把当前可收物品翻到上层 */
   private onTapShuffle() {
     if (this.isGamePaused()) return;
     if (this.cat && this.cat.isInputLocked) return;
@@ -838,12 +812,12 @@ export class GameView extends Component {
       this.catfightFlying.push(m.itemIndex);
     }
     this.catfightFlyTimer = FX_FLY_DUR + 0.03;
-    this.spawnFloatText(0, 20, '整理洗牌！', [102, 146, 98]);
+    this.spawnFloatText(0, 20, '整理洗牌！', COLOR.sage);
     this.flashHint('已重新整理地毯，把需要的物品翻到上层啦！');
     this.refresh();
   }
 
-  // ===================== 物品与暂存槽点击处理 =====================
+  // ===================== 物品与暂存槽点击 =====================
 
   private onTapItem(i: number) {
     if (this.isGamePaused()) return;
@@ -901,7 +875,7 @@ export class GameView extends Component {
       this.flyItem(from, to, spec.type, size, r.kind === 'bin' ? r.target : -1, !!r.binCompleted);
       if (r.kind === 'bin' && this.streak >= 3) {
         const label = this.streak >= 6 ? '收纳之神 ×' + this.streak + '!' : '连收 ×' + this.streak + '!';
-        this.spawnFloatText(to.x, to.y + 44, label, [218, 122, 46]);
+        this.spawnFloatText(to.x, to.y + 44, label, COLOR.honey);
       }
     }
 
@@ -964,7 +938,7 @@ export class GameView extends Component {
       const to = this.binScreenPos(r.target);
       this.flyItem(from, to, spec.type, slotSize, r.target, !!r.binCompleted);
       if (this.streak >= 3) {
-        this.spawnFloatText(to.x, to.y + 44, '连收 ×' + this.streak + '!', [218, 122, 46]);
+        this.spawnFloatText(to.x, to.y + 44, '连收 ×' + this.streak + '!', COLOR.honey);
       }
     }
   }
@@ -998,19 +972,14 @@ export class GameView extends Component {
   }
 
   private celebrateWinShower() {
-    for (let i = 0; i < 3; i++) {
-      this.burstParticles({ x: -180 + i * 180, y: 260 }, 6);
-    }
+    for (let i = 0; i < 3; i++) this.burstParticles({ x: -180 + i * 180, y: 260 }, 6);
   }
 
   private recordWin() {
     const state = this.state;
     if (!state) return;
-    if (this.isDailyMode) {
-      SaveManager.recordDailyWin(this.dailyDateKey || todayDateKey());
-    } else {
-      SaveManager.recordWin(state.level.id, state.stars(), state.moveCount);
-    }
+    if (this.isDailyMode) SaveManager.recordDailyWin(this.dailyDateKey || todayDateKey());
+    else SaveManager.recordWin(state.level.id, state.stars(), state.moveCount);
   }
 
   private onWatchAd() {
@@ -1049,7 +1018,7 @@ export class GameView extends Component {
       AudioManager.play('win');
       vibrateLight(SaveManager.get().hapticOn, 'medium');
       this.flashHint((wasLost ? '复活成功！多一格继续整理' : '获得临时暂存槽 +1') + (devFallback ? '（调试）' : ''));
-      this.spawnFloatText(0, SLOT_Y + 70, '+1 暂存槽!', [104, 146, 98]);
+      this.spawnFloatText(0, SLOT_Y + 70, '+1 暂存槽!', COLOR.sage);
       this.refresh();
       return;
     }
@@ -1093,13 +1062,13 @@ export class GameView extends Component {
       const bubble = this.makeNode('bubble', node, 28, 42, 34, 30);
       const bg = bubble.addComponent(Graphics);
       bg.fillColor = rgb(COLOR.cream, 248);
-      bg.roundRect(-17, -15, 34, 30, 12);
+      bg.roundRect(-17, -15, 34, 30, 14);
       bg.fill();
-      bg.strokeColor = rgb(COLOR.brown, 210);
+      bg.strokeColor = rgb(COLOR.coral, 200);
       bg.lineWidth = 2;
-      bg.roundRect(-17, -15, 34, 30, 12);
+      bg.roundRect(-17, -15, 34, 30, 14);
       bg.stroke();
-      const bLblNode = this.makeLabel(bubble, '!', 0, 0, 19, [216, 86, 62], 32);
+      const bLblNode = this.makeLabel(bubble, '!', 0, 0, 18, COLOR.coral, 32);
       const bubbleLabel = bLblNode.getComponent(Label)!;
       bubble.active = false;
 
@@ -1143,7 +1112,7 @@ export class GameView extends Component {
       vibrateLight(SaveManager.get().hapticOn, 'medium');
       SaveManager.recordCatShooed();
       const active = this.catViews[clamp(Math.floor(cat.activeCat), 0, Math.max(0, this.catViews.length - 1))];
-      if (active) this.spawnFloatText(active.pos.x, active.pos.y + 46, '赶走啦!', [226, 120, 90]);
+      if (active) this.spawnFloatText(active.pos.x, active.pos.y + 46, '赶走啦!', COLOR.coral);
       this.flashHint(r.catfight ? '拦住猫咪打架啦！' : '成功赶走猫咪！本关还剩 ' + cat.quotaLeft + ' 次捣乱机会');
       this.refresh();
       return true;
@@ -1273,7 +1242,7 @@ export class GameView extends Component {
     }
     const spec = state.items[idx];
     const p = roomToDesign(spec.x, spec.y);
-    const r = (itemW(spec) * ROOM_SCALE * ITEM_DRAW_SCALE) / 2 + 6 + Math.sin(this.catClock * 12) * 3;
+    const r = (itemW(spec) * ROOM_SCALE * ITEM_DRAW_SCALE) / 2 + 4 + Math.sin(this.catClock * 12) * 3;
     this.targetRingNode.active = true;
     this.targetRingNode.setPosition(this.tmpVec.set(p.x, p.y, 0));
     const g = this.targetRingG;
@@ -1500,8 +1469,8 @@ export class GameView extends Component {
     if (alertOn) {
       ga.clear();
       const pulse = Math.sin(this.catClock * 14 + v.bob) * 4;
-      const radIn = CAT_DRAW_SIZE / 2 + 15 + pulse;
-      ga.lineWidth = 8;
+      const radIn = CAT_DRAW_SIZE / 2 + 14 + pulse;
+      ga.lineWidth = 7;
       ga.strokeColor = ALERT_COLOR_OUT;
       ga.circle(jitter * 0.5, 0, radIn);
       ga.stroke();
@@ -1510,7 +1479,7 @@ export class GameView extends Component {
         const segs = Math.max(4, Math.round(28 * countdownRatio));
         const startA = Math.PI / 2;
         const endA = startA + Math.PI * 2 * countdownRatio;
-        ga.lineWidth = 9;
+        ga.lineWidth = 8;
         ga.strokeColor = ALERT_COLOR_IN;
         for (let s = 0; s <= segs; s++) {
           const a = startA + ((endA - startA) * s) / segs;
@@ -1521,7 +1490,7 @@ export class GameView extends Component {
         }
         ga.stroke();
       } else {
-        ga.lineWidth = 9;
+        ga.lineWidth = 8;
         ga.strokeColor = ALERT_COLOR_IN;
         ga.circle(jitter * 0.5, 0, radIn);
         ga.stroke();
@@ -1565,13 +1534,9 @@ export class GameView extends Component {
     gb.fillColor = rgb(COLOR.wood);
     gb.circle(0, 0, r);
     gb.fill();
-    gb.strokeColor = rgb(COLOR.brown);
-    gb.lineWidth = 4;
-    gb.circle(0, 0, r);
-    gb.stroke();
   }
 
-  // ===================== 收纳动画 / 飘字 / 粒子 =====================
+  // ===================== 飞行特效（透明原画直飞，不套白方框） =====================
 
   private itemScreenPos(spec: ItemSpec): { x: number; y: number } {
     return roomToDesign(spec.x, spec.y);
@@ -1593,25 +1558,18 @@ export class GameView extends Component {
   private makeFxItemNode(type: string, size: number, x: number, y: number): Node | null {
     if (!this.fxLayer) return null;
     const n = this.makeNode('fxItem', this.fxLayer, x, y, size, size);
-    const tile = this.makeNode('fxTile', n, 0, 0, size, size);
-    const tg = tile.addComponent(Graphics);
-    tg.fillColor = new Color(255, 253, 246, 245);
-    tg.roundRect(-size / 2, -size / 2, size, size, 16);
-    tg.fill();
-    tg.strokeColor = rgb(COLOR.brown, 160);
-    tg.lineWidth = 2;
-    tg.roundRect(-size / 2, -size / 2, size, size, 16);
-    tg.stroke();
-
     const sf = this.spriteOf(type);
     if (sf) {
-      const art = this.makeNode('fxArt', n, 0, 2, size * 0.84, size * 0.84);
-      const sp = art.addComponent(Sprite);
+      const sp = n.addComponent(Sprite);
       sp.sizeMode = Sprite.SizeMode.CUSTOM;
       sp.spriteFrame = sf;
-      const t = art.getComponent(UITransform);
-      if (t) t.setContentSize(size * 0.84, size * 0.84);
+      const t = n.getComponent(UITransform);
+      if (t) t.setContentSize(size, size);
     } else {
+      const g = n.addComponent(Graphics);
+      g.fillColor = rgb(COLOR.beige, 235);
+      g.circle(0, 0, size * 0.44);
+      g.fill();
       this.makeLabel(n, ITEM_NAME[type] || type, 0, 0, 22, COLOR.text, size);
     }
     return n;
@@ -1641,7 +1599,7 @@ export class GameView extends Component {
     const n = this.makeNode('floatTxt', this.fxLayer, x, y, 260, 42);
     const op = n.addComponent(UIOpacity);
     op.opacity = 255;
-    this.makeLabel(n, text, 0, 0, 26, color, 260);
+    this.makeStickerLabel(n, text, 0, 0, 26, color, COLOR.cream, 3, 260);
     this.floatTexts.push({ node: n, op, x, y, t: 0, dur: 0.78 });
   }
 
@@ -1655,7 +1613,7 @@ export class GameView extends Component {
       f.t += dt;
       const u = Math.min(1, f.t / f.dur);
       f.node.setPosition(this.tmpVec.set(f.x, f.y + u * 52, 0));
-      const sc = u < 0.2 ? 0.85 + 0.32 * (u / 0.2) : 1.17 - 0.17 * ((u - 0.2) / 0.8);
+      const sc = u < 0.2 ? 0.85 + 0.3 * (u / 0.2) : 1.15 - 0.15 * ((u - 0.2) / 0.8);
       f.node.setScale(this.tmpVec.set(sc, sc, 1));
       f.op.opacity = Math.round(255 * (1 - u * u));
       if (u >= 1) {
@@ -1706,7 +1664,7 @@ export class GameView extends Component {
         if (f.binIndex >= 0) {
           this.shakeBin(f.binIndex);
           this.burstParticles(f.to, f.binCompleted ? 9 : 4);
-          if (f.binCompleted) this.spawnFloatText(f.to.x, f.to.y + 18, '满箱!', [96, 154, 92]);
+          if (f.binCompleted) this.spawnFloatText(f.to.x, f.to.y + 18, '满箱!', COLOR.sage);
         }
       }
     }
@@ -1751,12 +1709,12 @@ export class GameView extends Component {
       return n;
     }
     if (this.particleTotal >= PARTICLE_POOL_CAP || !this.fxLayer) return null;
-    const node = this.makeNode('star', this.fxLayer, 0, 0, 40, 40);
+    const node = this.makeNode('star', this.fxLayer, 0, 0, 36, 36);
     const g = node.addComponent(Graphics);
-    const r = 16;
-    g.fillColor = rgb([247, 206, 92]);
-    g.strokeColor = rgb(COLOR.brown, 190);
-    g.lineWidth = 3;
+    const r = 14;
+    g.fillColor = rgb([248, 206, 92]);
+    g.strokeColor = rgb(COLOR.cream, 220);
+    g.lineWidth = 2;
     g.moveTo(0, r);
     for (let i = 1; i <= 10; i++) {
       const a = Math.PI / 2 + (i * Math.PI) / 5;
@@ -1784,15 +1742,15 @@ export class GameView extends Component {
       const op = n.getComponent(UIOpacity);
       if (!op) return;
       op.opacity = 255;
-      const x = at.x + (Math.random() - 0.5) * BIN_W * 0.5;
-      const y = at.y + (Math.random() - 0.5) * 26;
-      const sc = 0.55 + Math.random() * 0.42;
+      const x = at.x + (Math.random() - 0.5) * BIN_W * 0.45;
+      const y = at.y + (Math.random() - 0.5) * 24;
+      const sc = 0.55 + Math.random() * 0.4;
       n.setPosition(this.tmpVec.set(x, y, 0));
       n.setScale(this.tmpVec.set(sc, sc, 1));
       this.particles.push({
         node: n, op, x, y,
-        vx: (Math.random() - 0.5) * 260,
-        vy: 155 + Math.random() * 145,
+        vx: (Math.random() - 0.5) * 250,
+        vy: 150 + Math.random() * 140,
         t: 0, dur: PARTICLE_DUR, scale: sc,
       });
     }
@@ -1834,7 +1792,7 @@ export class GameView extends Component {
     this.particles.length = 0;
   }
 
-  // ===================== 常驻背景层 =====================
+  // ===================== 常驻背景层（让阳光客厅完整透出！） =====================
 
   private ensureBackground(kind: 'home' | 'select' | 'play') {
     if (!this.bgLayer) return;
@@ -1861,42 +1819,43 @@ export class GameView extends Component {
       g.fill();
     }
 
-    if (kind === 'home' || kind === 'select') {
+    if (kind === 'home') {
+      // 首页绝不糊满屏厚白布！仅顶部与底部加极轻柔的阳光奶白渐变带，中间客厅地毯原画 100% 通透！
+      const mist = this.makeNode('homeMist', this.bgLayer);
+      const gm = mist.addComponent(Graphics);
+      gm.fillColor = rgb(COLOR.cream, 130);
+      gm.rect(-bgW / 2, 340, bgW, bgH / 2 - 340);
+      gm.fill();
+      gm.fillColor = rgb(COLOR.cream, 70);
+      gm.rect(-bgW / 2, 230, bgW, 110);
+      gm.fill();
+      gm.fillColor = rgb(COLOR.cream, 155);
+      gm.rect(-bgW / 2, -bgH / 2, bgW, bgH / 2 - 240);
+      gm.fill();
+    } else if (kind === 'select') {
       const veil = this.makeNode('veil', this.bgLayer, 0, 0, bgW, bgH);
       const gv = veil.addComponent(Graphics);
-      gv.fillColor = rgb(COLOR.cream, kind === 'home' ? 196 : 216);
+      gv.fillColor = rgb(COLOR.cream, 200);
       gv.rect(-bgW / 2, -bgH / 2, bgW, bgH);
       gv.fill();
     } else {
-      // 顶部木质收纳架面板
-      const top = this.makeNode('panelTop', this.bgLayer);
-      const g1 = top.addComponent(Graphics);
-      g1.fillColor = rgb(COLOR.cream, PANEL_ALPHA);
-      g1.roundRect(-344, 330, 688, 304, 28);
+      // 游玩页：去掉笨重的 688×304 顶栏大盒子！改为极轻柔的顶部奶白柔光云带 + 底部温润织布木托盘
+      const topCloud = this.makeNode('topCloud', this.bgLayer);
+      const g1 = topCloud.addComponent(Graphics);
+      g1.fillColor = rgb(COLOR.cream, 175);
+      g1.rect(-bgW / 2, 420, bgW, bgH / 2 - 420);
       g1.fill();
-      g1.strokeColor = rgb(COLOR.wood, 150);
-      g1.lineWidth = 3;
-      g1.roundRect(-344, 330, 688, 304, 28);
-      g1.stroke();
-      // 分类箱下方的木搁板横条
-      g1.fillColor = new Color(214, 184, 144, 210);
-      g1.roundRect(-324, 378, 648, 12, 6);
+      g1.fillColor = rgb(COLOR.cream, 95);
+      g1.rect(-bgW / 2, 336, bgW, 84);
       g1.fill();
 
-      // 底部木质暂存托盘面板
-      const bottom = this.makeNode('panelBottom', this.bgLayer);
-      const g2 = bottom.addComponent(Graphics);
-      g2.fillColor = rgb(COLOR.cream, PANEL_ALPHA);
-      g2.roundRect(-336, -578, 672, 232, 28);
-      g2.fill();
-      g2.strokeColor = rgb(COLOR.wood, 160);
-      g2.lineWidth = 3;
-      g2.roundRect(-336, -578, 672, 232, 28);
-      g2.stroke();
+      // 底部轻盈圆角奶米收纳托盘（柔阴影 + 1.5px 细边，不压抑画面）
+      const tray = this.makeNode('slotTray', this.bgLayer, 0, -464, 656, 214);
+      this.drawSoftCardGraphics(tray, 656, 214, 30, [255, 250, 240], 238, COLOR.wood, 110);
     }
   }
 
-  // ===================== 顶层弹窗（合规启动页 + 暂停/设置） =====================
+  // ===================== 顶层弹窗（合规启动页 + 设置面板） =====================
 
   private renderOverlay() {
     if (!this.overlayLayer) return;
@@ -1918,50 +1877,46 @@ export class GameView extends Component {
     g.fillColor = rgb(COLOR.cream);
     g.rect(-(vis.w + 40) / 2, -(vis.h + 40) / 2, vis.w + 40, vis.h + 40);
     g.fill();
+    g.fillColor = rgb(COLOR.beige, 120);
+    g.circle(0, 320, 220);
+    g.fill();
     bg.on(Node.EventType.TOUCH_END, (ev: EventTouch) => {
       ev.propagationStopped = true;
     });
 
-    this.makeLabel(root, GAME_CONFIG.gameName, 0, 390, 56, COLOR.text, 640);
-    this.makeLabel(root, '温馨手绘收纳 · 适龄提示 ' + GAME_CONFIG.ageRating, 0, 326, 22, COLOR.brown, 640);
+    // 纸箱小猫插画点缀
+    const boxCat = this.catFrames['tux_idle'] || this.catFrames['cow_idle'];
+    if (boxCat) {
+      const icon = this.makeNode('splashCat', root, 0, 412, 146, 146);
+      const sp = icon.addComponent(Sprite);
+      sp.sizeMode = Sprite.SizeMode.CUSTOM;
+      sp.spriteFrame = boxCat;
+      const t = icon.getComponent(UITransform);
+      if (t) t.setContentSize(146, 146);
+    }
 
-    const noticeCard = this.makeNode('noticeCard', root, 0, 126, 620, 260);
-    const ng = noticeCard.addComponent(Graphics);
-    ng.fillColor = rgb([247, 238, 218]);
-    ng.roundRect(-310, -130, 620, 260, 24);
-    ng.fill();
-    ng.strokeColor = rgb(COLOR.wood);
-    ng.lineWidth = 4;
-    ng.roundRect(-310, -130, 620, 260, 24);
-    ng.stroke();
+    this.makeStickerLabel(root, GAME_CONFIG.gameName, 0, 294, 54, COLOR.text, COLOR.cream, 5, 620);
+    this.makeLabel(root, '温馨手绘收纳 · 适龄提示 ' + GAME_CONFIG.ageRating, 0, 236, 20, COLOR.brown, 600);
 
-    this.makeLabel(noticeCard, '健康游戏忠告', 0, 86, 30, COLOR.text, 560);
-    this.makeLabel(noticeCard, GAME_CONFIG.healthNotice, 0, -24, 24, COLOR.brown, 560, 38);
+    // 轻盈奶白无重框忠告卡片
+    const noticeCard = this.makeNode('noticeCard', root, 0, 46, 608, 250);
+    this.drawSoftCardGraphics(noticeCard, 608, 250, 28, [255, 253, 248], 255, COLOR.wood, 90);
+    this.makeLabel(noticeCard, '健康游戏忠告', 0, 82, 26, COLOR.text, 540);
+    this.makeLabel(noticeCard, GAME_CONFIG.healthNotice, 0, -24, 22, COLOR.brown, 540, 36);
 
-    const infoCard = this.makeNode('infoCard', root, 0, -142, 620, 200);
-    const ig = infoCard.addComponent(Graphics);
-    ig.fillColor = rgb([250, 243, 228]);
-    ig.roundRect(-310, -100, 620, 200, 20);
-    ig.fill();
-    ig.strokeColor = rgb(COLOR.wood, 150);
-    ig.lineWidth = 3;
-    ig.roundRect(-310, -100, 620, 200, 20);
-    ig.stroke();
-
-    this.makeLabel(infoCard, '著作权人：' + GAME_CONFIG.copyrightHolder, 0, 56, 20, COLOR.brown, 580);
-    this.makeLabel(infoCard, '备案信息：' + GAME_CONFIG.filingNumber, 0, 16, 20, COLOR.brown, 580);
-    this.makeLabel(infoCard, '游戏类型：' + GAME_CONFIG.publishInfo, 0, -24, 20, COLOR.brown, 580);
-    this.makeLabel(infoCard, '版本号：v' + GAME_CONFIG.version + '  |  适龄提示：' + GAME_CONFIG.ageRating, 0, -64, 19, COLOR.wood, 580);
+    // 底部清爽游戏信息标识
+    this.makeLabel(root, '著作权人：' + GAME_CONFIG.copyrightHolder + '   |   备案信息：' + GAME_CONFIG.filingNumber, 0, -138, 17, COLOR.brown, 640);
+    this.makeLabel(root, GAME_CONFIG.publishInfo + '   ·   v' + GAME_CONFIG.version + '   ·   适龄 ' + GAME_CONFIG.ageRating, 0, -172, 16, COLOR.wood, 640);
 
     if (this.loadError) {
-      this.makeLabel(root, this.loadError, 0, -340, 22, [196, 82, 68], 620);
+      this.makeLabel(root, this.loadError, 0, -310, 22, COLOR.coral, 600);
     } else if (this.assetsReady) {
-      this.makeButton(root, '开始整理', 0, -350, 320, 84, () => {
+      this.makeButton(root, '进入客厅', 0, -304, 310, 78, () => {
         AudioManager.play('tap');
         this.showHome();
       });
     } else {
-      this.makeLabel(root, '正在整理房间，请稍候…', 0, -350, 24, COLOR.brown, 600);
+      this.makeLabel(root, '正在阳光里铺开地毯…', 0, -304, 22, COLOR.brown, 600);
     }
   }
 
@@ -1971,7 +1926,7 @@ export class GameView extends Component {
     const maskH = vis.h + 200;
     const mask = this.makeNode('mask', root, 0, 0, maskW, maskH);
     const mg = mask.addComponent(Graphics);
-    mg.fillColor = rgb([0, 0, 0], 135);
+    mg.fillColor = new Color(64, 46, 34, 120);
     mg.rect(-maskW / 2, -maskH / 2, maskW, maskH);
     mg.fill();
     mask.on(Node.EventType.TOUCH_END, (ev: EventTouch) => {
@@ -1982,43 +1937,36 @@ export class GameView extends Component {
     });
 
     const inPlay = this.screen === 'play';
-    const cardH = inPlay ? 780 : 690;
-    const card = this.makeNode('settings', root, 0, 10, 580, cardH);
-    const cg = card.addComponent(Graphics);
-    cg.fillColor = rgb(COLOR.cream);
-    cg.roundRect(-290, -cardH / 2, 580, cardH, 28);
-    cg.fill();
-    cg.strokeColor = rgb(COLOR.brown);
-    cg.lineWidth = 4;
-    cg.roundRect(-290, -cardH / 2, 580, cardH, 28);
-    cg.stroke();
+    const cardH = inPlay ? 760 : 670;
+    const card = this.makeNode('settings', root, 0, 10, 568, cardH);
+    this.drawSoftCardGraphics(card, 568, cardH, 32, [255, 253, 248], 255, COLOR.wood, 100);
     card.on(Node.EventType.TOUCH_END, (ev: EventTouch) => {
       ev.propagationStopped = true;
     });
 
-    let y = cardH / 2 - 52;
-    this.makeLabel(card, inPlay ? '暂停与设置' : '设置', 0, y, 34, COLOR.text, 520);
+    let y = cardH / 2 - 50;
+    this.makeLabel(card, inPlay ? '暂停与设置' : '设置', 0, y, 32, COLOR.text, 500);
 
     if (inPlay) {
-      y -= 68;
-      this.makeMiniButton(card, '继续游戏', -168, y, 152, 52, () => {
+      y -= 66;
+      this.makeMiniButton(card, '继续游戏', -164, y, 148, 48, () => {
         AudioManager.play('tap');
         this.showSettings = false;
         this.confirmReset = false;
         this.renderOverlay();
-      });
-      this.makeMiniButton(card, '重玩本关', 0, y, 152, 52, () => {
+      }, [236, 246, 234], [78, 134, 82]);
+      this.makeMiniButton(card, '重玩本关', 0, y, 148, 48, () => {
         AudioManager.play('tap');
         if (this.isDailyMode) this.startDailyChallenge();
         else this.startLevel(this.levelIndex);
       });
-      this.makeMiniButton(card, '返回首页', 168, y, 152, 52, () => {
+      this.makeMiniButton(card, '返回首页', 164, y, 148, 48, () => {
         AudioManager.play('tap');
         this.showHome();
       });
-      y -= 66;
+      y -= 64;
     } else {
-      y -= 74;
+      y -= 72;
     }
 
     this.drawSettingRow(card, '音效', y, AudioManager.soundOn, () => {
@@ -2026,13 +1974,13 @@ export class GameView extends Component {
       AudioManager.play('tap');
       this.renderOverlay();
     });
-    y -= 68;
-    this.drawSettingRow(card, '音乐', y, AudioManager.musicOn, () => {
+    y -= 64;
+    this.drawSettingRow(card, '轻音乐', y, AudioManager.musicOn, () => {
       AudioManager.setMusicOn(!AudioManager.musicOn);
       AudioManager.play('tap');
       this.renderOverlay();
     });
-    y -= 68;
+    y -= 64;
     const hapticOn = SaveManager.get().hapticOn;
     this.drawSettingRow(card, '震动反馈', y, hapticOn, () => {
       SaveManager.setHapticOn(!hapticOn);
@@ -2040,41 +1988,41 @@ export class GameView extends Component {
       AudioManager.play('tap');
       this.renderOverlay();
     });
-    y -= 68;
+    y -= 66;
 
-    this.makeLabel(card, '音量', -170, y, 24, COLOR.brown, 200);
-    this.makeMiniButton(card, '-', 20, y, 68, 50, () => {
+    this.makeLabel(card, '音量', -164, y, 22, COLOR.text, 180);
+    this.makeMiniButton(card, '-', 28, y, 64, 44, () => {
       AudioManager.setVolume(AudioManager.volume - 0.1);
       AudioManager.play('tap');
       this.renderOverlay();
     });
-    this.makeLabel(card, Math.round(AudioManager.volume * 100) + '%', 110, y, 24, COLOR.text, 100);
-    this.makeMiniButton(card, '+', 200, y, 68, 50, () => {
+    this.makeLabel(card, Math.round(AudioManager.volume * 100) + '%', 112, y, 22, COLOR.text, 96);
+    this.makeMiniButton(card, '+', 196, y, 64, 44, () => {
       AudioManager.setVolume(AudioManager.volume + 0.1);
       AudioManager.play('tap');
       this.renderOverlay();
     });
 
-    y -= 72;
-    this.makeMiniButton(card, '用户隐私保护指引', -126, y, 232, 48, () => {
+    y -= 68;
+    this.makeMiniButton(card, '用户隐私保护指引', -122, y, 224, 44, () => {
       AudioManager.play('tap');
       openPrivacyContract((ok) => {
         if (!ok) this.flashHint('微信小游戏真机环境中可打开平台隐私保护指引');
       });
     });
-    this.makeMiniButton(card, '复制联系邮箱', 126, y, 232, 48, () => {
+    this.makeMiniButton(card, '复制联系邮箱', 122, y, 224, 44, () => {
       AudioManager.play('tap');
       copyText(GAME_CONFIG.contactEmail, (ok) => {
         this.flashHint(ok ? '已复制联系邮箱：' + GAME_CONFIG.contactEmail : '联系邮箱：' + GAME_CONFIG.contactEmail, 2.8);
       });
     });
 
-    y -= 50;
-    this.makeLabel(card, '联系邮箱：' + GAME_CONFIG.contactEmail, 0, y, 18, COLOR.wood, 540);
+    y -= 46;
+    this.makeLabel(card, '联系邮箱：' + GAME_CONFIG.contactEmail, 0, y, 17, COLOR.brown, 520);
 
-    y -= 52;
-    const resetLabel = this.confirmReset ? '再次点击确认清空全部进度' : '重置游戏进度';
-    this.makeMiniButton(card, resetLabel, 0, y, 290, 44, () => {
+    y -= 50;
+    const resetLabel = this.confirmReset ? '再次点击确认清空进度' : '重置游戏进度';
+    this.makeMiniButton(card, resetLabel, 0, y, 260, 42, () => {
       AudioManager.play('tap');
       if (!this.confirmReset) {
         this.confirmReset = true;
@@ -2087,12 +2035,12 @@ export class GameView extends Component {
       this.showSettings = false;
       this.flashHint('游戏进度已重置');
       this.showHome();
-    });
+    }, this.confirmReset ? [252, 228, 222] : [248, 242, 232], this.confirmReset ? COLOR.coral : COLOR.brown);
 
-    y -= 48;
-    this.makeLabel(card, '版本 v' + GAME_CONFIG.version + ' · 适龄提示 ' + GAME_CONFIG.ageRating, 0, y, 17, COLOR.wood, 520);
+    y -= 44;
+    this.makeLabel(card, '版本 v' + GAME_CONFIG.version + ' · 适龄提示 ' + GAME_CONFIG.ageRating, 0, y, 16, COLOR.wood, 500);
 
-    this.makeButton(card, '关闭', 0, -cardH / 2 + 56, 280, 72, () => {
+    this.makeButton(card, '完成', 0, -cardH / 2 + 54, 260, 66, () => {
       AudioManager.play('tap');
       this.showSettings = false;
       this.confirmReset = false;
@@ -2101,11 +2049,21 @@ export class GameView extends Component {
   }
 
   private drawSettingRow(card: Node, name: string, y: number, on: boolean, onClick: () => void) {
-    this.makeLabel(card, name, -170, y, 24, COLOR.brown, 220);
-    this.makeMiniButton(card, on ? '开' : '关', 190, y, 96, 48, onClick);
+    this.makeLabel(card, name, -164, y, 22, COLOR.text, 200);
+    this.makeMiniButton(
+      card,
+      on ? '已开启' : '已关闭',
+      180,
+      y,
+      108,
+      44,
+      onClick,
+      on ? [224, 242, 224] : [242, 236, 226],
+      on ? [72, 134, 78] : COLOR.brown,
+    );
   }
 
-  // ===================== 主画面刷新路由 =====================
+  // ===================== 主画面刷新 =====================
 
   private refresh() {
     if (!this.content) return;
@@ -2130,19 +2088,18 @@ export class GameView extends Component {
       this.drawBins(root, state);
       this.syncBoard();
       this.drawSlots(root, state);
-      // 第 1~7 关未开启捣乱时，展示一只可爱的陪伴小猫在角落互动撸猫
       if (!this.cat && state.status === 'playing') {
         this.drawCompanionCat(root);
       }
 
-      const topBtnY = this.safeTopY(606);
-      this.makeMiniButton(root, '暂停', -296, topBtnY, 96, 38, () => {
+      const topBtnY = this.safeTopY(604);
+      this.makeMiniButton(root, '暂停', -296, topBtnY, 90, 38, () => {
         AudioManager.play('tap');
         this.showSettings = true;
         this.confirmReset = false;
         this.renderOverlay();
       });
-      this.makeMiniButton(root, '重玩', -192, topBtnY, 96, 38, () => {
+      this.makeMiniButton(root, '重玩', -196, topBtnY, 90, 38, () => {
         AudioManager.play('tap');
         if (this.isDailyMode) this.startDailyChallenge();
         else this.startLevel(this.levelIndex);
@@ -2164,7 +2121,7 @@ export class GameView extends Component {
     console.warn('[GameView] 重画耗时 ' + ms.toFixed(1) + 'ms');
   }
 
-  // ===================== 1. 温馨主界面（Home Screen） =====================
+  // ===================== 1. 绘本治愈主界面（阳光客厅完整透出！） =====================
 
   private drawHomeScreen(root: Node) {
     const save = SaveManager.get();
@@ -2175,191 +2132,128 @@ export class GameView extends Component {
     const today = todayDateKey();
     const dailyDone = SaveManager.isDailyDone(today);
 
-    // 左上角安全区：设置按钮 + 段位徽章
     const topY = this.safeTopY(598);
-    this.makeMiniButton(root, '设置', -290, topY, 102, 40, () => {
+    this.makeMiniButton(root, '设置', -290, topY, 96, 40, () => {
       AudioManager.play('tap');
       this.showSettings = true;
       this.confirmReset = false;
       this.renderOverlay();
     });
 
-    // 玩家段位 + 星级铭牌
-    const rankPill = this.makeNode('rankPill', root, 0, 488, 430, 50);
-    const rg = rankPill.addComponent(Graphics);
-    rg.fillColor = rgb(COLOR.cream, 240);
-    rg.roundRect(-215, -25, 430, 50, 25);
-    rg.fill();
-    rg.strokeColor = rgb(rank.badgeColor);
-    rg.lineWidth = 3;
-    rg.roundRect(-215, -25, 430, 50, 25);
-    rg.stroke();
-    this.makeLabel(rankPill, rank.title + '  ·  总星级 ' + totalStars + ' / ' + maxStars, 0, 0, 22, COLOR.text, 410);
+    // 轻盈奶白段位胶囊
+    const rankPill = this.makeNode('rankPill', root, 16, topY, 376, 40);
+    this.drawSoftCardGraphics(rankPill, 376, 40, 20, [255, 252, 246], 235, COLOR.wood, 90);
+    this.makeLabel(rankPill, rank.title + '  ·  星级 ' + totalStars + ' / ' + maxStars, 0, 0, 19, COLOR.text, 356);
 
-    // 木质手绘标题招牌
-    const plaque = this.makeNode('titlePlaque', root, 0, 326, 540, 174);
-    const pg = plaque.addComponent(Graphics);
-    pg.fillColor = rgb(COLOR.brown, 56);
-    pg.roundRect(-270, -94, 540, 174, 34);
-    pg.fill();
-    pg.fillColor = rgb([253, 244, 224]);
-    pg.roundRect(-270, -87, 540, 174, 32);
-    pg.fill();
-    pg.strokeColor = rgb(COLOR.brown);
-    pg.lineWidth = 5;
-    pg.roundRect(-270, -87, 540, 174, 32);
-    pg.stroke();
-    this.makeLabel(plaque, GAME_CONFIG.gameName, 0, 20, 62, COLOR.text, 500);
-    this.makeLabel(plaque, '把凌乱的客厅和调皮的小猫，一起收进箱子！', 0, -44, 21, COLOR.brown, 500);
+    // 绘本白边贴纸标题（直接浮在阳光窗前，零笨重方框！）
+    this.makeStickerLabel(root, GAME_CONFIG.gameName, 0, 444, 68, COLOR.text, COLOR.cream, 7, 620);
+    const subPill = this.makeNode('subPill', root, 0, 368, 464, 38);
+    const sg = subPill.addComponent(Graphics);
+    sg.fillColor = rgb(COLOR.cream, 215);
+    sg.roundRect(-232, -19, 464, 38, 19);
+    sg.fill();
+    this.makeLabel(subPill, '把凌乱的客厅和调皮的小猫，一起收进箱子', 0, 0, 19, COLOR.brown, 444);
 
-    // 4 只探头猫在招牌上方轻轻晃动
-    const xs = [-174, -58, 58, 174];
-    for (let i = 0; i < CAT_IDS.length; i++) {
-      const id = CAT_IDS[i];
-      const baseY = 426 + (i % 2 === 0 ? -4 : 4);
-      const cn = this.makeNode('homeCat' + id, root, xs[i], baseY, 74, 74);
-      const sf = this.catFrames[id + '_face'] || this.catFrames['face'];
+    // 4只活生生的小猫直接趴在阳光地毯原画上，点任意一只都能撸！
+    const homeSpots: { id: 'cow' | 'tux' | 'grey' | 'silver'; x: number; y: number; sz: number; name: string }[] = [
+      { id: 'tux', x: 0, y: 120, sz: 154, name: '煤球' },
+      { id: 'cow', x: -162, y: 42, sz: 128, name: '奥利奥' },
+      { id: 'grey', x: 162, y: 48, sz: 124, name: '团子' },
+      { id: 'silver', x: 10, y: -44, sz: 122, name: '汤圆' },
+    ];
+    for (let i = 0; i < homeSpots.length; i++) {
+      const s = homeSpots[i];
+      const cn = this.makeNode('rugCat_' + s.id, root, s.x, s.y, s.sz, s.sz);
+      // 地面柔椭圆投影
+      const sh = this.makeNode('shadow', cn, 0, -s.sz * 0.36, s.sz * 0.72, 22);
+      const shg = sh.addComponent(Graphics);
+      shg.fillColor = new Color(110, 74, 48, 48);
+      shg.ellipse(0, 0, s.sz * 0.34, 11);
+      shg.fill();
+
+      const sf = this.catFrames[s.id + '_idle'] || this.catFrames['idle'];
       if (sf) {
-        const art = this.makeNode('art', cn, 0, 0, 74, 74);
+        const art = this.makeNode('art', cn, 0, 0, s.sz, s.sz);
         const sp = art.addComponent(Sprite);
         sp.sizeMode = Sprite.SizeMode.CUSTOM;
         sp.spriteFrame = sf;
         const t = art.getComponent(UITransform);
-        if (t) t.setContentSize(74, 74);
+        if (t) t.setContentSize(s.sz, s.sz);
       }
-      this.homeCatNodes.push({ node: cn, baseY, phase: i * 1.4 });
+      cn.on(Node.EventType.TOUCH_END, (ev: EventTouch) => {
+        ev.propagationStopped = true;
+        SaveManager.recordCatPetted();
+        AudioManager.play('pet');
+        vibrateLight(SaveManager.get().hapticOn, 'light');
+        this.burstParticles({ x: s.x, y: s.y + 30 }, 5);
+        this.spawnFloatText(s.x, s.y + 62, s.name + ' 喵~', COLOR.coral);
+      });
+      this.homeCatNodes.push({ node: cn, baseY: s.y, phase: i * 1.5 });
     }
 
-    // 中央治愈互动展台（收纳箱 + 奶牛猫奥利奥，点一下可撸猫！）
-    const stage = this.makeNode('homeStage', root, 0, 86, 460, 216);
-    const sg = stage.addComponent(Graphics);
-    sg.fillColor = rgb([246, 234, 208], 225);
-    sg.roundRect(-230, -108, 460, 216, 30);
-    sg.fill();
-    sg.strokeColor = rgb(COLOR.wood, 180);
-    sg.lineWidth = 3;
-    sg.roundRect(-230, -108, 460, 216, 30);
-    sg.stroke();
-
-    const binSf = this.binFrames['toy'];
-    if (binSf) {
-      const bn = this.makeNode('heroBin', stage, -78, 8, 134, 134);
-      const sp = bn.addComponent(Sprite);
-      sp.sizeMode = Sprite.SizeMode.CUSTOM;
-      sp.spriteFrame = binSf;
-      const t = bn.getComponent(UITransform);
-      if (t) t.setContentSize(134, 134);
-    }
-    const catSf = this.catFrames['cow_idle'] || this.catFrames['idle'];
-    if (catSf) {
-      const heroCat = this.makeNode('heroCat', stage, 74, 8, 136, 136);
-      const sp = heroCat.addComponent(Sprite);
-      sp.sizeMode = Sprite.SizeMode.CUSTOM;
-      sp.spriteFrame = catSf;
-      const t = heroCat.getComponent(UITransform);
-      if (t) t.setContentSize(136, 136);
-    }
-    this.makeLabel(stage, '点点奥利奥撸一撸 ~ （已撸 ' + save.catsPetted + ' 次）', 0, -76, 19, COLOR.brown, 430);
-    stage.on(Node.EventType.TOUCH_END, (ev: EventTouch) => {
-      ev.propagationStopped = true;
-      SaveManager.recordCatPetted();
-      AudioManager.play('pet');
-      vibrateLight(SaveManager.get().hapticOn, 'light');
-      this.burstParticles({ x: 74, y: 120 }, 5);
-      this.spawnFloatText(74, 146, '喵~ 好舒服!', [226, 114, 118]);
-      this.refresh();
-    });
-
-    // 主按钮：开始 / 继续第 N 关
+    // 蜂蜜暖橘主按钮（无硬黑边、饱满治愈）
     const targetLevel = Math.min(Math.max(1, unlocked), Math.max(1, this.levels.length));
     const btnText = unlocked > this.levels.length
       ? '重温第 ' + this.levels.length + ' 关'
       : unlocked === 1
-        ? '开始第 1 关'
-        : '继续第 ' + targetLevel + ' 关';
-    this.homeCtaBtn = this.makeButton(root, btnText, 0, -118, 420, 96, () => {
+        ? '开始整理 · 第 1 关'
+        : '继续整理 · 第 ' + targetLevel + ' 关';
+    this.homeCtaBtn = this.makeButton(root, btnText, 0, -242, 430, 88, () => {
       AudioManager.play('tap');
       this.startLevel(targetLevel - 1);
     });
 
-    // 下方三大玩法/收藏卡片（选关 / 每日挑战 / 猫咪图鉴）
+    // 底部一体化奶白悬浮 Dock（选关 / 每日客厅 / 猫咪图鉴）
+    const dock = this.makeNode('homeDock', root, 0, -408, 628, 134);
+    this.drawSoftCardGraphics(dock, 628, 134, 32, [255, 253, 248], 242, COLOR.wood, 95);
+
     const unlockedCats = CAT_PROFILES.filter((p) => isCatUnlocked(p, unlocked)).length;
     const clearedLevels = Object.keys(save.levels).length;
-    this.makeHomeCard(
-      root, -214, -310, 196, 196,
-      '选择关卡',
-      '已通 ' + clearedLevels + ' / ' + this.levels.length + ' 关',
-      this.binFrames['book'] || null,
-      [246, 234, 206],
-      () => {
-        AudioManager.play('tap');
-        this.showLevelSelect();
-      },
-    );
-    this.makeHomeCard(
-      root, 0, -310, 196, 196,
-      '每日客厅',
-      dailyDone ? '今日已通关 · 连胜' + save.dailyStreak + '天' : '每日限定挑战',
-      this.itemFrames['bear'] || null,
-      dailyDone ? [232, 245, 224] : [252, 238, 212],
-      () => {
-        AudioManager.play('tap');
-        this.startDailyChallenge();
-      },
-    );
-    this.makeHomeCard(
-      root, 214, -310, 196, 196,
-      '猫咪图鉴',
-      '已解锁 ' + unlockedCats + ' / ' + CAT_PROFILES.length + ' 只',
-      this.catFrames['silver_face'] || null,
-      [244, 232, 224],
-      () => {
-        AudioManager.play('tap');
-        this.showGallery();
-      },
-    );
 
-    // 底部温馨小贴士
-    this.makeLabel(root, '单机休闲 · 无内购 · 随时暂停', 0, -476, 20, COLOR.wood, 500);
+    this.makeDockItem(dock, -204, '选择关卡', clearedLevels + '/' + this.levels.length + ' 关', this.binFrames['book'] || null, false, () => {
+      AudioManager.play('tap');
+      this.showLevelSelect();
+    });
+    this.makeDockItem(dock, 0, '每日客厅', dailyDone ? '连胜' + save.dailyStreak + '天' : '今日新挑战', this.itemFrames['bear'] || null, !dailyDone, () => {
+      AudioManager.play('tap');
+      this.startDailyChallenge();
+    });
+    this.makeDockItem(dock, 204, '猫咪图鉴', unlockedCats + '/' + CAT_PROFILES.length + ' 只', this.catFrames['silver_face'] || null, false, () => {
+      AudioManager.play('tap');
+      this.showGallery();
+    });
+
+    this.makeLabel(root, '轻点地毯上的小猫可以撸一撸哦 ~', 0, -514, 18, COLOR.brown, 500);
   }
 
-  private makeHomeCard(
-    parent: Node,
+  private makeDockItem(
+    dock: Node,
     x: number,
-    y: number,
-    w: number,
-    h: number,
     title: string,
     sub: string,
     icon: SpriteFrame | null,
-    bgCol: [number, number, number],
+    badgeDot: boolean,
     onClick: () => void,
   ) {
-    const n = this.makeNode('homeCard', parent, x, y, w, h);
-    const g = n.addComponent(Graphics);
-    g.fillColor = rgb(COLOR.brown, 52);
-    g.roundRect(-w / 2, -h / 2 - 6, w, h, 24);
-    g.fill();
-    g.fillColor = rgb(bgCol);
-    g.roundRect(-w / 2, -h / 2, w, h, 24);
-    g.fill();
-    g.strokeColor = rgb(COLOR.brown, 190);
-    g.lineWidth = 3;
-    g.roundRect(-w / 2, -h / 2, w, h, 24);
-    g.stroke();
-
+    const n = this.makeNode('dockItem', dock, x, 0, 192, 118);
     if (icon) {
-      const art = this.makeNode('icon', n, 0, 26, 74, 74);
+      const art = this.makeNode('icon', n, 0, 22, 58, 58);
       const sp = art.addComponent(Sprite);
       sp.sizeMode = Sprite.SizeMode.CUSTOM;
       sp.spriteFrame = icon;
       const t = art.getComponent(UITransform);
-      if (t) t.setContentSize(74, 74);
+      if (t) t.setContentSize(58, 58);
     }
-    this.makeLabel(n, title, 0, -34, 24, COLOR.text, w - 16);
-    this.makeLabel(n, sub, 0, -68, 16, COLOR.brown, w - 14);
-
-    n.on(Node.EventType.TOUCH_START, () => n.setScale(this.tmpVec.set(0.95, 0.95, 1)));
+    if (badgeDot) {
+      const dot = this.makeNode('dot', n, 26, 44, 14, 14);
+      const dg = dot.addComponent(Graphics);
+      dg.fillColor = rgb(COLOR.coral);
+      dg.circle(0, 0, 6);
+      dg.fill();
+    }
+    this.makeLabel(n, title, 0, -22, 20, COLOR.text, 180);
+    this.makeLabel(n, sub, 0, -45, 15, COLOR.brown, 180);
+    n.on(Node.EventType.TOUCH_START, () => n.setScale(this.tmpVec.set(0.94, 0.94, 1)));
     n.on(Node.EventType.TOUCH_CANCEL, () => n.setScale(this.tmpVec.set(1, 1, 1)));
     n.on(Node.EventType.TOUCH_END, (ev: EventTouch) => {
       ev.propagationStopped = true;
@@ -2368,30 +2262,22 @@ export class GameView extends Component {
     });
   }
 
-  // ===================== 2. 猫咪图鉴页（Cat Gallery） =====================
+  // ===================== 2. 猫咪图鉴页 =====================
 
   private drawGalleryScreen(root: Node) {
     const save = SaveManager.get();
     const topY = this.safeTopY(600);
-    this.makeMiniButton(root, '< 首页', -290, topY, 108, 40, () => {
+    this.makeMiniButton(root, '< 首页', -290, topY, 102, 40, () => {
       AudioManager.play('tap');
       this.showHome();
     });
-    this.makeLabel(root, '猫咪图鉴', 0, 594, 42, COLOR.text, 400);
-    this.makeLabel(
-      root,
-      '累计驱赶 ' + save.catsShooed + ' 次  ·  累计撸猫 ' + save.catsPetted + ' 次',
-      0,
-      538,
-      22,
-      COLOR.brown,
-      540,
-    );
+    this.makeStickerLabel(root, '猫咪图鉴', 0, 594, 42, COLOR.text, COLOR.cream, 5, 400);
+    this.makeLabel(root, '累计驱赶 ' + save.catsShooed + ' 次  ·  累计撸猫 ' + save.catsPetted + ' 次', 0, 540, 20, COLOR.brown, 540);
 
     const cardW = 636;
-    const cardH = 216;
+    const cardH = 212;
     const gapY = 20;
-    const startY = 390;
+    const startY = 392;
 
     for (let i = 0; i < CAT_PROFILES.length; i++) {
       const p = CAT_PROFILES[i];
@@ -2399,66 +2285,45 @@ export class GameView extends Component {
       const cy = startY - i * (cardH + gapY);
 
       const card = this.makeNode('catCard' + p.id, root, 0, cy, cardW, cardH);
-      const cg = card.addComponent(Graphics);
-      cg.fillColor = rgb(COLOR.brown, 42);
-      cg.roundRect(-cardW / 2, -cardH / 2 - 5, cardW, cardH, 24);
-      cg.fill();
-      cg.fillColor = rgb(unlocked ? [252, 244, 224] : [224, 218, 208]);
-      cg.roundRect(-cardW / 2, -cardH / 2, cardW, cardH, 24);
-      cg.fill();
-      cg.strokeColor = rgb(unlocked ? p.accent : [182, 172, 160]);
-      cg.lineWidth = 4;
-      cg.roundRect(-cardW / 2, -cardH / 2, cardW, cardH, 24);
-      cg.stroke();
+      this.drawSoftCardGraphics(card, cardW, cardH, 28, unlocked ? [255, 253, 248] : [244, 238, 230], unlocked ? 250 : 210, COLOR.wood, 85);
 
-      // 左侧猫咪头像框
-      const frame = this.makeNode('portrait', card, -220, 0, 132, 132);
-      const fg = frame.addComponent(Graphics);
-      fg.fillColor = rgb(COLOR.cream);
-      fg.circle(0, 0, 62);
-      fg.fill();
-      fg.strokeColor = rgb(p.accent, 180);
-      fg.lineWidth = 4;
-      fg.circle(0, 0, 62);
-      fg.stroke();
+      const halo = this.makeNode('halo', card, -218, 0, 128, 128);
+      const hg = halo.addComponent(Graphics);
+      hg.fillColor = rgb(unlocked ? COLOR.beige : [224, 218, 210], 190);
+      hg.circle(0, 0, 60);
+      hg.fill();
 
       const sf = this.catFrames[p.id + '_idle'] || this.catFrames['idle'];
       if (sf) {
-        const art = this.makeNode('art', frame, 0, 0, 108, 108);
+        const art = this.makeNode('art', halo, 0, 2, 112, 112);
         const sp = art.addComponent(Sprite);
         sp.sizeMode = Sprite.SizeMode.CUSTOM;
         sp.spriteFrame = sf;
+        if (!unlocked) sp.color = new Color(120, 112, 104, 165);
         const t = art.getComponent(UITransform);
-        if (t) t.setContentSize(108, 108);
-        if (!unlocked) {
-          const ov = this.makeNode('lockOv', frame, 0, 0, 114, 114);
-          const og = ov.addComponent(Graphics);
-          og.fillColor = new Color(60, 52, 44, 155);
-          og.circle(0, 0, 56);
-          og.fill();
-        }
+        if (t) t.setContentSize(112, 112);
       }
 
       if (unlocked) {
-        this.makeLabel(card, p.name + '  (' + p.breed + ')', 36, 62, 25, COLOR.text, 370);
-        this.makeLabel(card, p.bio, 36, 6, 18, COLOR.brown, 370, 26);
-        this.makeLabel(card, '最爱：' + p.favorite, -10, -56, 17, COLOR.wood, 290);
-        this.makeMiniButton(card, '撸一撸', 236, -62, 116, 42, () => {
+        this.makeLabel(card, p.name + ' · ' + p.breed, 46, 62, 23, COLOR.text, 370);
+        this.makeLabel(card, p.bio, 46, 4, 18, COLOR.brown, 370, 26);
+        this.makeLabel(card, '最爱：' + p.favorite, -6, -60, 16, COLOR.wood, 280);
+        this.makeMiniButton(card, '撸一撸', 238, -62, 114, 40, () => {
           SaveManager.recordCatPetted();
           AudioManager.play('pet');
           vibrateLight(SaveManager.get().hapticOn, 'light');
-          this.burstParticles({ x: -220, y: cy + 20 }, 5);
-          this.spawnFloatText(-220, cy + 56, p.name + ' 喵~', [226, 114, 118]);
+          this.burstParticles({ x: -218, y: cy + 20 }, 5);
+          this.spawnFloatText(-218, cy + 56, p.name + ' 喵~', COLOR.coral);
           this.refresh();
-        });
+        }, [253, 232, 224], COLOR.coral);
       } else {
-        this.makeLabel(card, '???  （神秘猫咪）', 50, 32, 26, [130, 120, 108], 360);
-        this.makeLabel(card, '通关至第 ' + p.unlockLevel + ' 关即可解锁档案', 50, -26, 20, [156, 146, 134], 360);
+        this.makeLabel(card, '???  神秘小猫', 46, 26, 24, COLOR.brown, 360);
+        this.makeLabel(card, '通关至第 ' + p.unlockLevel + ' 关即可解锁档案', 46, -24, 19, COLOR.wood, 360);
       }
     }
   }
 
-  // ===================== 3. 选关页（宽敞 2 列分页） =====================
+  // ===================== 3. 轻盈奶白选关页 =====================
 
   private starPoints(g: Graphics, cx: number, cy: number, r: number) {
     g.moveTo(cx, cy + r);
@@ -2470,13 +2335,13 @@ export class GameView extends Component {
     g.close();
   }
 
-  private drawStarRow(parent: Node, cx: number, cy: number, r: number, got: number, total: number, gapFactor = 2.5): Node {
+  private drawStarRow(parent: Node, cx: number, cy: number, r: number, got: number, total: number, gapFactor = 2.45): Node {
     const gap = r * gapFactor;
     const n = this.makeNode('stars', parent, cx, cy, gap * total + r * 2, r * 2.6);
     const g = n.addComponent(Graphics);
-    g.fillColor = rgb([247, 206, 92]);
-    g.strokeColor = rgb(COLOR.brown);
-    g.lineWidth = 3;
+    g.fillColor = rgb([246, 190, 64]);
+    g.strokeColor = rgb(COLOR.wood, 210);
+    g.lineWidth = 2;
     const xOf = (i: number) => (i - (total - 1) / 2) * gap;
     for (let i = 0; i < got && i < total; i++) this.starPoints(g, xOf(i), 0, r);
     if (got > 0) g.fill();
@@ -2485,12 +2350,12 @@ export class GameView extends Component {
     return n;
   }
 
-  private drawCardArt(card: Node, name: string, cardW = 304, cardH = 176): boolean {
+  private drawCardArt(card: Node, name: string, cardW = 304, cardH = 172): boolean {
     const list = CARD_ART[name.replace(/[!！?？。.，,、\s]+$/, '')];
     if (!list || list.length === 0) return false;
     const single = list.length === 1;
-    const size = single ? 50 : 24;
-    const cx = cardW / 2 - 10 - size / 2;
+    const size = single ? 52 : 24;
+    const cx = cardW / 2 - 14 - size / 2;
     const cy = -cardH / 2 + 16 + size / 2;
     const half = Math.round(size * 0.55);
     const spots = single
@@ -2519,7 +2384,7 @@ export class GameView extends Component {
   }
 
   private drawCatPeek(root: Node) {
-    const offs = [-5, 3, 5, -3];
+    const offs = [-4, 3, 4, -3];
     const size = 48;
     for (let i = 0; i < CAT_IDS.length; i++) {
       const x = -108 + i * 72;
@@ -2575,15 +2440,14 @@ export class GameView extends Component {
     const maxStars = this.levels.length * 3;
     const unlockedLevel = SaveManager.get().unlockedLevel;
 
-    this.makeLabel(root, '选择关卡', 0, 598, 44, COLOR.text, 400);
-    this.makeLabel(root, '已收集星级  ' + totalStars + ' / ' + maxStars, 0, 546, 22, COLOR.brown, 440);
-    this.drawCatPeek(root);
-
     const topY = this.safeTopY(600);
-    this.makeMiniButton(root, '< 首页', -290, topY, 106, 38, () => {
+    this.makeMiniButton(root, '< 首页', -290, topY, 102, 40, () => {
       AudioManager.play('tap');
       this.showHome();
     });
+    this.makeStickerLabel(root, '选择关卡', 0, 596, 42, COLOR.text, COLOR.cream, 5, 400);
+    this.makeLabel(root, '已收集星级  ' + totalStars + ' / ' + maxStars, 0, 546, 20, COLOR.brown, 440);
+    this.drawCatPeek(root);
 
     const totalPages = Math.max(1, Math.ceil(this.levels.length / LEVELS_PER_PAGE));
     this.selectPage = clamp(this.selectPage, 0, totalPages - 1);
@@ -2592,14 +2456,14 @@ export class GameView extends Component {
 
     const cols = 2;
     const CARD_W = 304;
-    const CARD_H = 176;
+    const CARD_H = 172;
     const GAP_X = 24;
     const GAP_Y = 24;
     const topYCards = 446;
-    const badgeR = 34;
-    const badgeCX = -CARD_W / 2 + 12 + badgeR;
-    const nameX = 32;
-    const starCX = 12;
+    const badgeR = 30;
+    const badgeCX = -CARD_W / 2 + 16 + badgeR;
+    const nameX = 28;
+    const starCX = 8;
 
     for (let i = startIdx; i < endIdx; i++) {
       const lv = this.levels[i];
@@ -2614,58 +2478,40 @@ export class GameView extends Component {
       const isCurrent = lv.id === Math.min(unlockedLevel, this.levels.length) && stars === 0;
 
       const card = this.makeNode('level' + lv.id, root, cx, cy, CARD_W, CARD_H);
-      const cg = card.addComponent(Graphics);
-      // 3D 卡片底座厚度
-      cg.fillColor = rgb(COLOR.brown, unlocked ? 58 : 28);
-      cg.roundRect(-CARD_W / 2, -CARD_H / 2 - 6, CARD_W, CARD_H, 22);
-      cg.fill();
+      this.drawSoftCardGraphics(
+        card,
+        CARD_W,
+        CARD_H,
+        26,
+        unlocked ? [255, 253, 248] : [244, 238, 230],
+        unlocked ? 250 : 190,
+        isCurrent ? COLOR.honey : COLOR.wood,
+        isCurrent ? 240 : 85,
+        isCurrent ? 3 : 1.5,
+      );
 
-      const fillCol: [number, number, number] = stars > 0
-        ? [251, 238, 206]
-        : isCurrent
-          ? [242, 248, 232]
-          : unlocked
-            ? [238, 230, 216]
-            : [218, 212, 202];
-      const strokeCol: [number, number, number] = isCurrent
-        ? [106, 154, 102]
-        : stars > 0
-          ? COLOR.brown
-          : [186, 174, 158];
-
-      cg.fillColor = rgb(fillCol);
-      cg.roundRect(-CARD_W / 2, -CARD_H / 2, CARD_W, CARD_H, 20);
-      cg.fill();
-      cg.strokeColor = rgb(strokeCol);
-      cg.lineWidth = isCurrent ? 5 : 4;
-      cg.roundRect(-CARD_W / 2, -CARD_H / 2, CARD_W, CARD_H, 20);
-      cg.stroke();
-
-      const badge = this.makeNode('badge', card, badgeCX, 6, badgeR * 2, badgeR * 2);
+      // 柔和圆徽章
+      const badge = this.makeNode('badge', card, badgeCX, 10, badgeR * 2, badgeR * 2);
       const bg = badge.addComponent(Graphics);
-      bg.fillColor = rgb(unlocked ? (isCurrent ? [106, 154, 102] : COLOR.brown) : [168, 158, 146]);
+      bg.fillColor = rgb(isCurrent ? COLOR.honey : unlocked ? COLOR.beige : [224, 218, 210]);
       bg.circle(0, 0, badgeR);
       bg.fill();
-      bg.strokeColor = rgb(COLOR.cream, 200);
-      bg.lineWidth = 3;
-      bg.circle(0, 0, badgeR - 5);
-      bg.stroke();
-      this.makeLabel(badge, String(lv.id), 0, 0, 28, COLOR.cream, badgeR * 2);
+      this.makeLabel(badge, String(lv.id), 0, 0, 25, isCurrent ? COLOR.cream : unlocked ? COLOR.text : COLOR.brown, badgeR * 2);
 
-      this.makeLabel(card, lv.name, nameX, 26, 22, unlocked ? COLOR.text : [132, 122, 110], 190);
+      this.makeLabel(card, lv.name, nameX, 28, 21, unlocked ? COLOR.text : COLOR.brown, 186);
       if (lv.cat && lv.cat.enabled) {
-        this.makeLabel(card, '有猫捣乱', badgeCX, -44, 15, [202, 104, 72], 82);
+        this.makeLabel(card, '有猫出没', badgeCX, -42, 14, COLOR.coral, 82);
       }
 
       let starRow: Node | null = null;
       if (stars > 0) {
-        starRow = this.drawStarRow(card, starCX, -30, 15, stars, 3, 2.4);
+        starRow = this.drawStarRow(card, starCX, -30, 14, stars, 3, 2.4);
       } else if (isCurrent) {
-        this.makeLabel(card, '当前挑战', starCX, -30, 18, [96, 144, 92], 140);
+        this.makeLabel(card, '进行中', starCX, -30, 17, COLOR.honey, 120);
       } else if (unlocked) {
-        this.makeLabel(card, '待挑战', starCX, -30, 18, [156, 142, 126], 120);
+        this.makeLabel(card, '待整理', starCX, -30, 17, COLOR.brown, 120);
       } else {
-        this.makeLabel(card, '未解锁', starCX, -30, 17, [158, 148, 138], 120);
+        this.makeLabel(card, '未解锁', starCX, -30, 16, COLOR.wood, 120);
       }
 
       this.drawCardArt(card, lv.name, CARD_W, CARD_H);
@@ -2687,15 +2533,15 @@ export class GameView extends Component {
     if (totalPages > 1) {
       const pageY = -436;
       if (this.selectPage > 0) {
-        this.makeMiniButton(root, '< 上一页', -170, pageY, 136, 42, () => {
+        this.makeMiniButton(root, '< 上一页', -166, pageY, 130, 40, () => {
           AudioManager.play('tap');
           this.selectPage -= 1;
           this.refresh();
         });
       }
-      this.makeLabel(root, '第 ' + (this.selectPage + 1) + ' / ' + totalPages + ' 页', 0, pageY, 21, COLOR.brown, 160);
+      this.makeLabel(root, (this.selectPage + 1) + ' / ' + totalPages, 0, pageY, 20, COLOR.brown, 120);
       if (this.selectPage + 1 < totalPages) {
-        this.makeMiniButton(root, '下一页 >', 170, pageY, 136, 42, () => {
+        this.makeMiniButton(root, '下一页 >', 166, pageY, 130, 40, () => {
           AudioManager.play('tap');
           this.selectPage += 1;
           this.refresh();
@@ -2704,7 +2550,6 @@ export class GameView extends Component {
     }
 
     const targetLevel = Math.min(Math.max(1, unlockedLevel), this.levels.length);
-    const targetIdx = targetLevel - 1;
     const btnText = unlockedLevel > this.levels.length
       ? '重温第 ' + this.levels.length + ' 关'
       : unlockedLevel === 1
@@ -2712,25 +2557,24 @@ export class GameView extends Component {
         : '继续第 ' + targetLevel + ' 关';
     this.makeButton(root, btnText, 0, -526, 340, 74, () => {
       AudioManager.play('tap');
-      this.startLevel(targetIdx);
+      this.startLevel(targetLevel - 1);
     });
   }
 
-  // ===================== 4. 关卡内 HUD / 箱子 / 3D 磁贴棋盘 / 陪伴猫 / 暂存槽 =====================
+  // ===================== 4. 游玩页（纯手绘无框物品 + 轻盈 HUD） =====================
 
-  /** 第 1~7 关右下角陪伴小猫（可撸猫互动，让玩家从第 1 关第 1 秒就能见到活生生的小猫！） */
   private drawCompanionCat(root: Node) {
-    const cx = 290;
+    const cx = 288;
     const cy = -316;
-    const n = this.makeNode('companionCat', root, cx, cy, 76, 76);
+    const n = this.makeNode('companionCat', root, cx, cy, 78, 78);
     const sf = this.catFrames['cow_idle'] || this.catFrames['idle'];
     if (sf) {
-      const art = this.makeNode('art', n, 0, 0, 70, 70);
+      const art = this.makeNode('art', n, 0, 0, 72, 72);
       const sp = art.addComponent(Sprite);
       sp.sizeMode = Sprite.SizeMode.CUSTOM;
       sp.spriteFrame = sf;
       const t = art.getComponent(UITransform);
-      if (t) t.setContentSize(70, 70);
+      if (t) t.setContentSize(72, 72);
     }
     n.on(Node.EventType.TOUCH_END, (ev: EventTouch) => {
       ev.propagationStopped = true;
@@ -2739,44 +2583,43 @@ export class GameView extends Component {
       vibrateLight(SaveManager.get().hapticOn, 'light');
       this.companionPopT = 0.35;
       this.burstParticles({ x: cx, y: cy + 20 }, 4);
-      this.spawnFloatText(cx - 24, cy + 48, '奥利奥 喵~', [226, 114, 118]);
+      this.spawnFloatText(cx - 24, cy + 48, '奥利奥 喵~', COLOR.coral);
     });
     this.companionCatNode = n;
   }
 
   private drawHeader(root: Node, level: LevelData, state: GameState) {
-    const titleY = this.safeTopY(606);
-    const titleStr = this.isDailyMode ? level.name : '第 ' + level.id + ' 关  ' + level.name;
-    this.makeLabel(root, titleStr, 78, titleY, 29, this.isDailyMode ? [184, 116, 42] : COLOR.text, 430);
+    const titleY = this.safeTopY(604);
+    const titleStr = this.isDailyMode ? level.name : '第 ' + level.id + ' 关 · ' + level.name;
+    this.makeStickerLabel(root, titleStr, 74, titleY, 27, COLOR.text, COLOR.cream, 4, 430);
 
     const total = state.items.length;
     const done = total - state.remaining;
     const pct = total > 0 ? done / total : 0;
 
-    const barW = 240;
-    const barH = 14;
-    const barY = titleY - 46;
-    const barX = -86;
+    const barW = 228;
+    const barH = 12;
+    const barY = titleY - 42;
+    const barX = -82;
     const bar = this.makeNode('progressBar', root, barX, barY, barW, barH);
     const bg = bar.addComponent(Graphics);
-    bg.fillColor = rgb(COLOR.wood, 95);
-    bg.roundRect(-barW / 2, -barH / 2, barW, barH, 7);
+    bg.fillColor = rgb(COLOR.cream, 220);
+    bg.roundRect(-barW / 2, -barH / 2, barW, barH, 6);
     bg.fill();
     if (pct > 0) {
-      bg.fillColor = rgb([114, 166, 108]);
-      bg.roundRect(-barW / 2, -barH / 2, Math.max(14, barW * pct), barH, 7);
+      bg.fillColor = rgb(COLOR.sage);
+      bg.roundRect(-barW / 2, -barH / 2, Math.max(12, barW * pct), barH, 6);
       bg.fill();
     }
-    this.makeLabel(root, '剩余 ' + state.remaining + ' 件', barX + barW / 2 + 78, barY, 22, COLOR.brown, 150);
+    this.makeStickerLabel(root, '剩 ' + state.remaining + ' 件', barX + barW / 2 + 64, barY, 20, COLOR.text, COLOR.cream, 3, 130);
 
     if (this.cat && level.cat.enabled) {
-      const catText = this.cat.isGone ? '猫咪已乖巧' : '猫捣乱 剩' + this.cat.quotaLeft + '次';
-      this.makeLabel(root, catText, 246, barY, 19, this.cat.isGone ? [104, 154, 98] : [206, 98, 68], 170);
+      const catText = this.cat.isGone ? '猫咪乖巧啦' : '猫捣乱 剩' + this.cat.quotaLeft + '次';
+      this.makeStickerLabel(root, catText, 242, barY, 18, this.cat.isGone ? COLOR.sage : COLOR.coral, COLOR.cream, 3, 170);
     } else if (!this.isDailyMode) {
       const best = SaveManager.getBestStars(level.id);
       if (best > 0) {
-        this.makeLabel(root, '最好', 214, barY, 19, COLOR.wood, 60);
-        this.drawStarRow(root, 268, barY + 1, 8, best, 3);
+        this.drawStarRow(root, 260, barY + 1, 9, best, 3);
       }
     }
   }
@@ -2789,51 +2632,55 @@ export class GameView extends Component {
       const cx = -totalW / 2 + BIN_W / 2 + p * (BIN_W + gap);
       const e = q.positions[p];
       const n = this.makeNode('bin' + p, root, cx, BIN_Y, BIN_W, BIN_H);
-      const g = n.addComponent(Graphics);
       if (e < 0) {
-        g.strokeColor = rgb(COLOR.wood, 120);
-        g.lineWidth = 4;
-        g.roundRect(-BIN_W / 2, -BIN_H / 2, BIN_W, BIN_H, 18);
+        const g = n.addComponent(Graphics);
+        g.strokeColor = rgb(COLOR.wood, 110);
+        g.lineWidth = 3;
+        g.roundRect(-BIN_W / 2 + 24, -BIN_H / 2 + 12, BIN_W - 48, BIN_H - 24, 20);
         g.stroke();
         continue;
       }
       const spec = q.specs[e];
       const bf = this.binFrames[spec.category];
       if (bf) {
-        const art = this.makeNode('binArt', n, 0, 8, BIN_H - 6, BIN_H - 6);
+        // 柔和底影（不用厚重箱架框）
+        const sh = this.makeNode('binShadow', n, 0, -BIN_H / 2 + 18, 128, 22);
+        const sg = sh.addComponent(Graphics);
+        sg.fillColor = new Color(110, 74, 48, 44);
+        sg.ellipse(0, 0, 58, 10);
+        sg.fill();
+
+        const art = this.makeNode('binArt', n, 0, 8, BIN_H - 2, BIN_H - 2);
         const sp = art.addComponent(Sprite);
         sp.sizeMode = Sprite.SizeMode.CUSTOM;
         sp.spriteFrame = bf;
         const t = art.getComponent(UITransform);
-        if (t) t.setContentSize(BIN_H - 6, BIN_H - 6);
+        if (t) t.setContentSize(BIN_H - 2, BIN_H - 2);
 
-        const pill = this.makeNode('count', n, 0, -BIN_H / 2 + 16, 122, 30);
+        const pill = this.makeNode('count', n, 0, -BIN_H / 2 + 10, 106, 26);
         const pg = pill.addComponent(Graphics);
-        pg.fillColor = rgb(COLOR.cream, 246);
-        pg.roundRect(-61, -15, 122, 30, 15);
+        pg.fillColor = rgb(COLOR.cream, 248);
+        pg.roundRect(-53, -13, 106, 26, 13);
         pg.fill();
-        pg.strokeColor = rgb(COLOR.brown, 145);
-        pg.lineWidth = 2;
-        pg.roundRect(-61, -15, 122, 30, 15);
+        pg.strokeColor = rgb(COLOR.wood, 130);
+        pg.lineWidth = 1.5;
+        pg.roundRect(-53, -13, 106, 26, 13);
         pg.stroke();
         const ratio = spec.capacity > 0 ? clamp(q.fills[e] / spec.capacity, 0, 1) : 0;
         if (ratio > 0) {
-          pg.fillColor = rgb([128, 178, 120], 185);
-          pg.roundRect(-57, -11, Math.max(18, 114 * ratio), 22, 11);
+          pg.fillColor = rgb(COLOR.sage, 165);
+          pg.roundRect(-49, -9, Math.max(16, 98 * ratio), 18, 9);
           pg.fill();
         }
-        this.makeLabel(pill, q.fills[e] + ' / ' + spec.capacity, 0, 0, 19, COLOR.text, 110);
+        this.makeLabel(pill, q.fills[e] + ' / ' + spec.capacity, 0, 0, 17, COLOR.text, 96);
       } else {
         const st = styleOf(spec.category);
+        const g = n.addComponent(Graphics);
         g.fillColor = rgb(st.color);
-        g.roundRect(-BIN_W / 2, -BIN_H / 2, BIN_W, BIN_H, 18);
+        g.roundRect(-BIN_W / 2, -BIN_H / 2, BIN_W, BIN_H, 20);
         g.fill();
-        g.strokeColor = rgb(COLOR.brown);
-        g.lineWidth = 5;
-        g.roundRect(-BIN_W / 2, -BIN_H / 2, BIN_W, BIN_H, 18);
-        g.stroke();
-        this.makeLabel(n, st.name, 0, 28, 32, COLOR.text, BIN_W - 12);
-        this.makeLabel(n, q.fills[e] + ' / ' + spec.capacity, 0, -22, 30, COLOR.text, BIN_W - 12);
+        this.makeLabel(n, st.name, 0, 24, 28, COLOR.cream, BIN_W - 12);
+        this.makeLabel(n, q.fills[e] + ' / ' + spec.capacity, 0, -22, 24, COLOR.cream, BIN_W - 12);
       }
     }
 
@@ -2846,16 +2693,16 @@ export class GameView extends Component {
   }
 
   private drawQueuedBins(root: Node, q: BinQueue, queued: number[]) {
-    const PILL_W = 180;
-    const PILL_H = 34;
-    const GAP = 14;
-    const CAP_W = 58;
-    const CAP_GAP = 10;
-    const rowY = BIN_Y - BIN_H / 2 - 28;
+    const PILL_W = 162;
+    const PILL_H = 30;
+    const GAP = 12;
+    const CAP_W = 56;
+    const CAP_GAP = 8;
+    const rowY = BIN_Y - BIN_H / 2 - 26;
 
     const pillsW = queued.length * PILL_W + (queued.length - 1) * GAP;
     const startX = -(CAP_W + CAP_GAP + pillsW) / 2;
-    this.makeLabel(root, '接下来', startX + CAP_W / 2, rowY, 18, COLOR.brown, CAP_W + 10);
+    this.makeStickerLabel(root, '接下来', startX + CAP_W / 2, rowY, 17, COLOR.brown, COLOR.cream, 3, CAP_W + 10);
 
     for (let k = 0; k < queued.length; k++) {
       const e = queued[k];
@@ -2864,19 +2711,18 @@ export class GameView extends Component {
       const cx = startX + CAP_W + CAP_GAP + PILL_W / 2 + k * (PILL_W + GAP);
       const n = this.makeNode('queue' + k, root, cx, rowY, PILL_W, PILL_H);
       const g = n.addComponent(Graphics);
-      g.fillColor = rgb(COLOR.cream, 225);
+      g.fillColor = rgb(COLOR.cream, 232);
       g.roundRect(-PILL_W / 2, -PILL_H / 2, PILL_W, PILL_H, PILL_H / 2);
       g.fill();
-      g.strokeColor = rgb(st.color, 220);
-      g.lineWidth = 2.5;
+      g.strokeColor = rgb(COLOR.wood, 95);
+      g.lineWidth = 1.5;
       g.roundRect(-PILL_W / 2, -PILL_H / 2, PILL_W, PILL_H, PILL_H / 2);
       g.stroke();
-      // 左侧分类色圆点
       g.fillColor = rgb(st.color);
-      g.circle(-PILL_W / 2 + 18, 0, 7);
+      g.circle(-PILL_W / 2 + 16, 0, 6);
       g.fill();
       const short = st.name.replace('箱', '');
-      this.makeLabel(n, short + ' ' + q.fills[e] + '/' + spec.capacity, 8, 0, 20, COLOR.text, PILL_W - 36);
+      this.makeLabel(n, short + ' ' + q.fills[e] + '/' + spec.capacity, 8, 0, 17, COLOR.text, PILL_W - 32);
     }
   }
 
@@ -2932,10 +2778,10 @@ export class GameView extends Component {
   }
 
   /**
-   * 立体手绘奶油磁贴风物品绘制（绝不把两个 UIRenderer 挂在同一节点）：
-   * 1. base 子节点画：分层地面阴影 + 3D 底部木质厚边 + 象牙白卡片底 + 底部 4px 分类色条；
-   * 2. art  子节点贴：透明手绘物品 PNG（缩到 84% 留出精致白边，绝不挤边）；
-   * 3. overlay 子节点画：可收高亮边 / 压暗遮罩 / 打架冷灰遮罩 / 金星关键物品徽章。
+   * 彻底告别方框！透明手绘物品直接落在地毯上：
+   * - 底层：极柔和椭圆地面接触影 (+ 可直收时的暖阳微光圈)；
+   * - 中层：原始水彩透明 PNG，被压住时直接用 Sprite.color 柔和压暗并缩至 0.94，完全保留物品自然轮廓；
+   * - 顶层：仅关键物品右上角一枚小巧金星。
    */
   private drawItemBody(
     n: Node,
@@ -2951,94 +2797,70 @@ export class GameView extends Component {
     layer = 0,
     matchableCue = false,
   ) {
-    const st = styleOf(category);
-
-    // 1. 立体磁贴底座（阴影 + 3D 厚边 + 暖象牙卡片面 + 底部分类色提示条）
-    const base = this.makeNode('tileBase', n, 0, 0, w, h);
-    const bg = base.addComponent(Graphics);
-    if (withShadow) {
-      const sdy = -5 - Math.min(3, layer) * 2;
-      bg.fillColor = new Color(72, 50, 30, blocked ? 34 : 68);
-      bg.roundRect(-w / 2 + 2, -h / 2 + sdy, w, h, 18);
-      bg.fill();
+    // 1. 有机柔和底影 / 光晕（无方形边框！）
+    if (withShadow || matchableCue || readyHighlight) {
+      const under = this.makeNode('under', n, 0, 0, w, h);
+      const ug = under.addComponent(Graphics);
+      if (readyHighlight) {
+        ug.fillColor = new Color(142, 206, 146, 82);
+        ug.circle(0, 0, Math.min(w, h) * 0.46);
+        ug.fill();
+      } else if (matchableCue) {
+        ug.fillColor = new Color(255, 236, 178, 86);
+        ug.circle(0, -2, Math.min(w, h) * 0.45);
+        ug.fill();
+      }
+      if (withShadow) {
+        const sdy = -h * 0.34 - Math.min(2, layer) * 2;
+        ug.fillColor = new Color(108, 72, 46, blocked ? 28 : 54);
+        ug.ellipse(3, sdy, w * 0.35, h * 0.14);
+        ug.fill();
+      }
     }
-    // 3D 底部厚度边
-    bg.fillColor = blocked ? new Color(172, 156, 138, 255) : new Color(216, 194, 162, 255);
-    bg.roundRect(-w / 2, -h / 2 - 4, w, h, 17);
-    bg.fill();
-    // 象牙白正面
-    bg.fillColor = blocked ? new Color(224, 214, 198, 255) : new Color(255, 252, 245, 255);
-    bg.roundRect(-w / 2, -h / 2, w, h, 16);
-    bg.fill();
-    // 底部 5px 柔和分类色条（帮助色觉快速分类，不抢手绘画主体）
-    bg.fillColor = rgb(st.color, blocked ? 130 : 215);
-    bg.roundRect(-w / 2 + 12, -h / 2 + 4, w - 24, 5, 2.5);
-    bg.fill();
 
-    // 2. 手绘贴图
+    // 2. 透明手绘贴图直出 + 有机变暗（绝不盖黑方块！）
     const sf = this.spriteOf(type);
+    const drawScale = blocked ? 0.93 : 1.0;
+    const dw = Math.round(w * drawScale);
+    const dh = Math.round(h * drawScale);
+
     if (sf) {
-      const artSz = Math.round(Math.min(w, h) * 0.8);
-      const art = this.makeNode('art', n, 0, 3, artSz, artSz);
+      const art = this.makeNode('art', n, 0, 0, dw, dh);
       const sp = art.addComponent(Sprite);
       sp.sizeMode = Sprite.SizeMode.CUSTOM;
       sp.spriteFrame = sf;
+      if (blocked) sp.color = new Color(142, 126, 114, 222);
+      else if (locked) sp.color = new Color(188, 180, 172, 218);
+      else sp.color = new Color(255, 255, 255, 255);
       const t = art.getComponent(UITransform);
-      if (t) t.setContentSize(artSz, artSz);
+      if (t) t.setContentSize(dw, dh);
     } else {
-      this.makeLabel(n, ITEM_NAME[type] || type, 0, 2, 24, COLOR.text, w);
+      const base = this.makeNode('fallback', n, 0, 0, dw, dh);
+      const g = base.addComponent(Graphics);
+      g.fillColor = rgb(styleOf(category).color, blocked ? 140 : 235);
+      g.circle(0, 0, dw * 0.42);
+      g.fill();
+      this.makeLabel(n, ITEM_NAME[type] || type, 0, 0, 22, COLOR.text, dw);
     }
 
-    // 3. 顶层状态遮罩与边框
-    const ov = this.makeNode('overlay', n, 0, 0, w, h);
-    const g = ov.addComponent(Graphics);
-    if (readyHighlight) {
-      g.strokeColor = new Color(86, 168, 86, 250);
-      g.lineWidth = 5;
-      g.roundRect(-w / 2, -h / 2, w, h, 16);
-      g.stroke();
-    } else if (matchableCue) {
-      g.strokeColor = new Color(110, 174, 102, 215);
-      g.lineWidth = 3.5;
-      g.roundRect(-w / 2, -h / 2, w, h, 16);
-      g.stroke();
-    } else {
-      g.strokeColor = rgb(COLOR.brown, blocked ? 105 : 155);
-      g.lineWidth = 2.2;
-      g.roundRect(-w / 2, -h / 2, w, h, 16);
-      g.stroke();
+    // 3. 关键物品右上角小巧金星
+    if (isKey) {
+      const badge = this.makeNode('keyStar', n, w * 0.32, h * 0.32, 24, 24);
+      const kg = badge.addComponent(Graphics);
+      kg.fillColor = rgb([248, 194, 58]);
+      kg.strokeColor = rgb(COLOR.cream, 240);
+      kg.lineWidth = 2;
+      this.starPoints(kg, 0, 0, 10);
+      kg.fill();
+      kg.stroke();
     }
-    if (blocked) {
-      g.fillColor = new Color(56, 40, 26, 132);
-      g.roundRect(-w / 2, -h / 2, w, h, 16);
-      g.fill();
-    }
-    if (locked) {
-      g.fillColor = new Color(120, 112, 104, 100);
-      g.roundRect(-w / 2, -h / 2, w, h, 16);
-      g.fill();
-    }
-    if (isKey) this.drawKeyMark(g, w, h);
-  }
-
-  /** 关键物品右上角金星徽章（被压住时依然闪耀醒目） */
-  private drawKeyMark(g: Graphics, w: number, h: number) {
-    const kx = w / 2 - 15;
-    const ky = h / 2 - 15;
-    g.fillColor = rgb([244, 186, 56]);
-    g.circle(kx, ky, 11);
-    g.fill();
-    g.strokeColor = rgb(COLOR.cream);
-    g.lineWidth = 2.5;
-    g.circle(kx, ky, 11);
-    g.stroke();
   }
 
   private slotLayout(): { size: number; gap: number; cap: number } {
     const cap = this.state ? this.state.slots.capacity : 5;
-    if (cap <= 5) return { size: SLOT_SIZE, gap: 14, cap };
+    if (cap <= 5) return { size: SLOT_SIZE, gap: 16, cap };
     const gap = 12;
-    const size = Math.floor((636 - (cap - 1) * gap) / cap);
+    const size = Math.floor((624 - (cap - 1) * gap) / cap);
     return { size, gap, cap };
   }
 
@@ -3048,44 +2870,52 @@ export class GameView extends Component {
     const size = L.size;
     const gap = L.gap;
     const totalW = cap * size + (cap - 1) * gap;
-    const labelY = SLOT_Y + size / 2 + 28;
+    const labelY = SLOT_Y + size / 2 + 26;
 
     const used = state.slots.used;
     const danger = used >= cap - 1;
     const labelColor: [number, number, number] = used >= cap
-      ? [196, 72, 58]
+      ? COLOR.coral
       : danger
-        ? [212, 122, 48]
+        ? COLOR.honey
         : COLOR.brown;
-    this.makeLabel(root, '暂存槽  ' + used + ' / ' + cap + (used >= cap ? '（已满!）' : ''), 0, labelY, 22, labelColor, 340);
+    this.makeLabel(root, '暂存槽  ' + used + ' / ' + cap + (used >= cap ? '（已满）' : ''), 0, labelY, 20, labelColor, 340);
 
     const fightLocked = !!this.cat && this.cat.isInputLocked;
 
     for (let s = 0; s < cap; s++) {
       const cx = -totalW / 2 + size / 2 + s * (size + gap);
       const n = this.makeNode('slot' + s, root, cx, SLOT_Y, size, size);
+      // 柔和凹陷米杏口袋（无厚黑框）
+      const pocket = this.makeNode('pocket', n, 0, 0, size, size);
+      const pg = pocket.addComponent(Graphics);
       const idx = state.slots.slots[s];
-      if (idx < 0) {
-        // 凹陷木质空槽质感
-        const g = n.addComponent(Graphics);
-        g.fillColor = new Color(192, 164, 128, 95);
-        g.roundRect(-size / 2, -size / 2, size, size, 16);
-        g.fill();
-        g.strokeColor = danger ? new Color(216, 124, 72, 200) : rgb(COLOR.wood, 210);
-        g.lineWidth = 3;
-        g.roundRect(-size / 2, -size / 2, size, size, 16);
-        g.stroke();
-      } else {
-        const spec = state.items[idx];
-        const canPlace = state.bins.canAccept(spec.category);
-        this.drawItemBody(n, spec.category, spec.type, size, size, !canPlace, spec.key === true, fightLocked, canPlace && !fightLocked, false);
-        if (canPlace && !fightLocked) {
-          const tag = this.makeNode('readyTag', n, 0, -size / 2 + 12, 58, 22);
+      const spec = idx >= 0 ? state.items[idx] : null;
+      const canPlace = !!(spec && state.bins.canAccept(spec.category) && !fightLocked);
+      pg.fillColor = canPlace ? new Color(230, 246, 228, 225) : new Color(242, 229, 208, 195);
+      pg.roundRect(-size / 2, -size / 2, size, size, 20);
+      pg.fill();
+      if (canPlace) {
+        pg.strokeColor = rgb(COLOR.sage, 230);
+        pg.lineWidth = 2.5;
+        pg.roundRect(-size / 2, -size / 2, size, size, 20);
+        pg.stroke();
+      } else if (danger && idx < 0) {
+        pg.strokeColor = rgb(COLOR.coral, 130);
+        pg.lineWidth = 1.5;
+        pg.roundRect(-size / 2, -size / 2, size, size, 20);
+        pg.stroke();
+      }
+
+      if (spec) {
+        this.drawItemBody(n, spec.category, spec.type, size * 0.88, size * 0.88, !canPlace, spec.key === true, fightLocked, false, false);
+        if (canPlace) {
+          const tag = this.makeNode('readyTag', n, 0, -size / 2 + 10, 48, 20);
           const tg = tag.addComponent(Graphics);
-          tg.fillColor = new Color(86, 168, 86, 245);
-          tg.roundRect(-29, -11, 58, 22, 11);
+          tg.fillColor = rgb(COLOR.sage);
+          tg.roundRect(-24, -10, 48, 20, 10);
           tg.fill();
-          this.makeLabel(tag, '可收', 0, 0, 14, COLOR.cream, 54);
+          this.makeLabel(tag, '可收', 0, 0, 13, COLOR.cream, 46);
         }
         n.on(Node.EventType.TOUCH_END, (ev: EventTouch) => {
           ev.propagationStopped = true;
@@ -3094,21 +2924,20 @@ export class GameView extends Component {
       }
     }
 
-    // 底部三件套策略工具栏：撤回 / 智能提示 / 整理洗牌 (+ 看广告加槽)
     if (state.status === 'playing' && !fightLocked) {
       const showAd = state.canGrantTemporarySlots() && this.canShowAdEntry() && !this.adLoading;
-      const undoText = '撤回 (' + state.undosLeft + ')';
-      const hintText = '提示 (' + this.hintsLeft + ')';
-      const shufText = '整理 (' + state.shufflesLeft + ')';
+      const undoText = '撤回 ' + state.undosLeft;
+      const hintText = '提示 ' + this.hintsLeft;
+      const shufText = '整理 ' + state.shufflesLeft;
       if (showAd) {
-        this.makeMiniButton(root, undoText, -242, ASSIST_Y, 150, 40, () => this.onTapUndo());
-        this.makeMiniButton(root, hintText, -82, ASSIST_Y, 150, 40, () => this.onTapSmartHint());
-        this.makeMiniButton(root, shufText, 78, ASSIST_Y, 150, 40, () => this.onTapShuffle());
-        this.makeMiniButton(root, '广告+1格', 238, ASSIST_Y, 150, 40, () => this.onWatchAd());
+        this.makeMiniButton(root, undoText, -234, ASSIST_Y, 144, 38, () => this.onTapUndo());
+        this.makeMiniButton(root, hintText, -78, ASSIST_Y, 144, 38, () => this.onTapSmartHint());
+        this.makeMiniButton(root, shufText, 78, ASSIST_Y, 144, 38, () => this.onTapShuffle());
+        this.makeMiniButton(root, '广告+1格', 234, ASSIST_Y, 144, 38, () => this.onWatchAd(), [254, 236, 198], COLOR.caramel);
       } else {
-        this.makeMiniButton(root, undoText, -206, ASSIST_Y, 184, 42, () => this.onTapUndo());
-        this.makeMiniButton(root, hintText, 0, ASSIST_Y, 184, 42, () => this.onTapSmartHint());
-        this.makeMiniButton(root, shufText, 206, ASSIST_Y, 184, 42, () => this.onTapShuffle());
+        this.makeMiniButton(root, undoText, -196, ASSIST_Y, 174, 40, () => this.onTapUndo());
+        this.makeMiniButton(root, hintText, 0, ASSIST_Y, 174, 40, () => this.onTapSmartHint());
+        this.makeMiniButton(root, shufText, 196, ASSIST_Y, 174, 40, () => this.onTapShuffle());
       }
     }
   }
@@ -3121,55 +2950,26 @@ export class GameView extends Component {
     const maskH = vis.h + 200;
     const mask = this.makeNode('mask', root, 0, 0, maskW, maskH);
     const mg = mask.addComponent(Graphics);
-    mg.fillColor = new Color(40, 30, 20, 158);
+    mg.fillColor = new Color(64, 46, 34, 130);
     mg.rect(-maskW / 2, -maskH / 2, maskW, maskH);
     mg.fill();
     mask.on(Node.EventType.TOUCH_END, (ev: EventTouch) => {
       ev.propagationStopped = true;
     });
 
-    const panel = this.makeNode('panel', root, 0, 30, 584, 520);
-    const g = panel.addComponent(Graphics);
-    g.fillColor = rgb(COLOR.cream);
-    g.roundRect(-292, -260, 584, 520, 28);
-    g.fill();
-    g.strokeColor = rgb(COLOR.wood);
-    g.lineWidth = 6;
-    g.roundRect(-292, -260, 584, 520, 28);
-    g.stroke();
+    const panel = this.makeNode('panel', root, 0, 26, 568, 504);
+    this.drawSoftCardGraphics(panel, 568, 504, 32, [255, 253, 248], 255, COLOR.wood, 95);
 
     if (won) {
       const stars = state.stars();
-      this.makeLabel(panel, this.isDailyMode ? '今日挑战完成！' : '整理完成！', 0, 184, 46, COLOR.text, 520);
-      this.drawStarRow(panel, 0, 106, 26, stars, 3);
-      this.makeLabel(
-        panel,
-        '操作 ' + state.moveCount + ' 次 · 暂存槽峰值 ' + state.peakSlots + ' 格',
-        0,
-        36,
-        23,
-        COLOR.brown,
-        540,
-      );
+      this.makeLabel(panel, this.isDailyMode ? '今日客厅完成！' : '整理完成！', 0, 178, 42, COLOR.text, 500);
+      this.drawStarRow(panel, 0, 102, 26, stars, 3);
+      this.makeLabel(panel, '操作 ' + state.moveCount + ' 次 · 暂存槽峰值 ' + state.peakSlots + ' 格', 0, 34, 21, COLOR.brown, 520);
 
       if (this.isDailyMode) {
-        this.makeLabel(
-          panel,
-          '每日打卡连续第 ' + SaveManager.get().dailyStreak + ' 天！明天再来整理新客厅~',
-          0,
-          -14,
-          20,
-          [98, 148, 94],
-          540,
-        );
-        this.makeButton(panel, '返回首页', -132, -112, 224, 78, () => {
-          AudioManager.play('tap');
-          this.showHome();
-        });
-        this.makeButton(panel, '再玩一次', 132, -112, 224, 78, () => {
-          AudioManager.play('tap');
-          this.startDailyChallenge();
-        });
+        this.makeLabel(panel, '每日打卡连续第 ' + SaveManager.get().dailyStreak + ' 天！明天见~', 0, -14, 19, COLOR.sage, 520);
+        this.makeButton(panel, '返回首页', -128, -108, 216, 74, () => { AudioManager.play('tap'); this.showHome(); });
+        this.makeButton(panel, '再玩一次', 128, -108, 216, 74, () => { AudioManager.play('tap'); this.startDailyChallenge(); });
       } else {
         const three = state.level.stars.three;
         let starTip = '完美三星，房间一尘不染！';
@@ -3179,67 +2979,72 @@ export class GameView extends Component {
           if (state.mischiefCount > three.maxMischief) reasons.push('不被猫捣乱');
           starTip = '三星条件：' + (reasons.length > 0 ? reasons.join(' 且 ') : '更少占用暂存槽');
         }
-        this.makeLabel(panel, starTip, 0, -14, 20, stars === 3 ? [98, 148, 94] : COLOR.wood, 540);
+        this.makeLabel(panel, starTip, 0, -14, 19, stars === 3 ? COLOR.sage : COLOR.brown, 520);
 
-        const hasNext = this.levelIndex + 1 < this.levels.length;
-        if (hasNext) {
-          this.makeButton(panel, '下一关', -132, -108, 224, 78, () => {
-            AudioManager.play('tap');
-            this.startLevel(this.levelIndex + 1);
-          });
-          this.makeButton(panel, '重玩', 132, -108, 224, 78, () => {
-            AudioManager.play('tap');
-            this.startLevel(this.levelIndex);
-          });
+        if (this.levelIndex + 1 < this.levels.length) {
+          this.makeButton(panel, '下一关', -128, -104, 216, 74, () => { AudioManager.play('tap'); this.startLevel(this.levelIndex + 1); });
+          this.makeMiniButton(panel, '重玩本关', 128, -104, 216, 74, () => { AudioManager.play('tap'); this.startLevel(this.levelIndex); });
         } else {
-          this.makeLabel(panel, '已通关全部主线关卡！', 0, -56, 26, [98, 148, 94], 520);
-          this.makeButton(panel, '每日挑战', -132, -124, 224, 76, () => {
-            AudioManager.play('tap');
-            this.startDailyChallenge();
-          });
-          this.makeButton(panel, '重玩本关', 132, -124, 224, 76, () => {
-            AudioManager.play('tap');
-            this.startLevel(this.levelIndex);
-          });
+          this.makeLabel(panel, '已通关全部主线关卡！', 0, -54, 24, COLOR.sage, 500);
+          this.makeButton(panel, '每日客厅', -128, -120, 216, 72, () => { AudioManager.play('tap'); this.startDailyChallenge(); });
+          this.makeMiniButton(panel, '重玩本关', 128, -120, 216, 72, () => { AudioManager.play('tap'); this.startLevel(this.levelIndex); });
         }
       }
-      this.makeMiniButton(panel, '返回首页', -105, -204, 174, 44, () => {
-        AudioManager.play('tap');
-        this.showHome();
-      });
-      this.makeMiniButton(panel, '选关页', 105, -204, 174, 44, () => {
-        AudioManager.play('tap');
-        this.showLevelSelect();
-      });
+      this.makeMiniButton(panel, '返回首页', -100, -196, 166, 42, () => { AudioManager.play('tap'); this.showHome(); });
+      this.makeMiniButton(panel, '选关页', 100, -196, 166, 42, () => { AudioManager.play('tap'); this.showLevelSelect(); });
     } else {
-      this.makeLabel(panel, '没有地方放了', 0, 168, 48, COLOR.text, 520);
-      this.makeLabel(panel, '暂存槽已满，且暂时没有可入箱的物品', 0, 94, 23, COLOR.brown, 540);
+      this.makeLabel(panel, '没有地方放了', 0, 162, 42, COLOR.text, 500);
+      this.makeLabel(panel, '暂存槽已满，暂时没有可入箱的物品', 0, 92, 21, COLOR.brown, 520);
       if (this.adLoading) {
-        this.makeLabel(panel, '正在加载广告…', 0, -40, 26, COLOR.text, 480);
+        this.makeLabel(panel, '正在加载广告…', 0, -34, 24, COLOR.text, 460);
         return;
       }
-      this.makeButton(panel, '重玩本关', 0, -4, 300, 84, () => {
+      this.makeButton(panel, '重玩本关', 0, -2, 290, 78, () => {
         AudioManager.play('tap');
         if (this.isDailyMode) this.startDailyChallenge();
         else this.startLevel(this.levelIndex);
       });
       if (state.canRevive() && this.canShowAdEntry()) {
-        this.makeAdButton(panel, '看广告 +1 格，接着玩', 0, -110, 300, 58, () => this.onWatchAd());
+        this.makeAdButton(panel, '看广告 +1 格，接着玩', 0, -104, 290, 56, () => this.onWatchAd());
       } else if (state.bonusSlots > 0 && this.canShowAdEntry()) {
-        this.makeLabel(panel, '本关的看广告复活机会已用完', 0, -110, 20, COLOR.wood, 500);
+        this.makeLabel(panel, '本关的看广告复活机会已用完', 0, -104, 19, COLOR.wood, 480);
       }
-      this.makeMiniButton(panel, '返回首页', -105, -198, 174, 44, () => {
-        AudioManager.play('tap');
-        this.showHome();
-      });
-      this.makeMiniButton(panel, '选关页', 105, -198, 174, 44, () => {
-        AudioManager.play('tap');
-        this.showLevelSelect();
-      });
+      this.makeMiniButton(panel, '返回首页', -100, -192, 166, 42, () => { AudioManager.play('tap'); this.showHome(); });
+      this.makeMiniButton(panel, '选关页', 100, -192, 166, 42, () => { AudioManager.play('tap'); this.showLevelSelect(); });
     }
   }
 
-  // ===================== 节点与立体控件工具 =====================
+  // ===================== 柔美手绘 UI 绘制工具 =====================
+
+  /** 轻盈奶白卡片：双层柔和暖影 + 纸面圆角 + 1.5px 极细温润边线（彻底告别粗棕框） */
+  private drawSoftCardGraphics(
+    node: Node,
+    w: number,
+    h: number,
+    r: number,
+    fill: [number, number, number],
+    fillAlpha = 250,
+    border: [number, number, number] = COLOR.wood,
+    borderAlpha = 95,
+    borderW = 1.5,
+  ) {
+    const g = node.addComponent(Graphics);
+    g.fillColor = new Color(110, 72, 44, 22);
+    g.roundRect(-w / 2 - 2, -h / 2 - 9, w + 4, h + 4, r + 2);
+    g.fill();
+    g.fillColor = new Color(110, 72, 44, 34);
+    g.roundRect(-w / 2, -h / 2 - 4, w, h, r);
+    g.fill();
+    g.fillColor = rgb(fill, fillAlpha);
+    g.roundRect(-w / 2, -h / 2, w, h, r);
+    g.fill();
+    if (borderAlpha > 0) {
+      g.strokeColor = rgb(border, borderAlpha);
+      g.lineWidth = borderW;
+      g.roundRect(-w / 2, -h / 2, w, h, r);
+      g.stroke();
+    }
+  }
 
   private clearChildren(parent: Node) {
     for (const child of parent.children.slice()) {
@@ -3278,20 +3083,39 @@ export class GameView extends Component {
     return n;
   }
 
-  private makeMiniButton(parent: Node, text: string, x: number, y: number, w: number, h: number, onClick: () => void): Node {
+  /** 绘本贴纸描边字：暖白描边让标题直接浮在风景画上依然极清晰 */
+  private makeStickerLabel(
+    parent: Node,
+    text: string,
+    x: number,
+    y: number,
+    size: number,
+    color: [number, number, number],
+    outlineColor: [number, number, number],
+    outlineW = 4,
+    maxWidth = 600,
+  ): Node {
+    const n = this.makeLabel(parent, text, x, y, size, color, maxWidth);
+    const ol = n.addComponent(LabelOutline);
+    ol.color = rgb(outlineColor);
+    ol.width = outlineW;
+    return n;
+  }
+
+  private makeMiniButton(
+    parent: Node,
+    text: string,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    onClick: () => void,
+    fill: [number, number, number] = [255, 252, 246],
+    textCol: [number, number, number] = COLOR.text,
+  ): Node {
     const n = this.makeNode('miniBtn', parent, x, y, w, h);
-    const g = n.addComponent(Graphics);
-    g.fillColor = rgb(COLOR.brown, 44);
-    g.roundRect(-w / 2, -h / 2 - 3, w, h, h / 2);
-    g.fill();
-    g.fillColor = rgb([247, 238, 218]);
-    g.roundRect(-w / 2, -h / 2, w, h, h / 2);
-    g.fill();
-    g.strokeColor = rgb(COLOR.wood, 220);
-    g.lineWidth = 2.5;
-    g.roundRect(-w / 2, -h / 2, w, h, h / 2);
-    g.stroke();
-    this.makeLabel(n, text, 0, 0, 18, COLOR.brown, w - 8);
+    this.drawSoftCardGraphics(n, w, h, h / 2, fill, 240, COLOR.wood, 105, 1.5);
+    this.makeLabel(n, text, 0, 0, 18, textCol, w - 10);
     n.on(Node.EventType.TOUCH_START, () => n.setScale(this.tmpVec.set(0.95, 0.95, 1)));
     n.on(Node.EventType.TOUCH_CANCEL, () => n.setScale(this.tmpVec.set(1, 1, 1)));
     n.on(Node.EventType.TOUCH_END, (ev: EventTouch) => {
@@ -3304,15 +3128,8 @@ export class GameView extends Component {
 
   private makeAdButton(parent: Node, text: string, x: number, y: number, w: number, h: number, onClick: () => void): Node {
     const n = this.makeNode('adBtn', parent, x, y, w, h);
-    const g = n.addComponent(Graphics);
-    g.fillColor = rgb(COLOR.cream, 235);
-    g.roundRect(-w / 2, -h / 2, w, h, 18);
-    g.fill();
-    g.strokeColor = rgb(COLOR.brown);
-    g.lineWidth = 3;
-    g.roundRect(-w / 2, -h / 2, w, h, 18);
-    g.stroke();
-    this.makeLabel(n, text, 0, 0, 24, COLOR.brown, w - 12);
+    this.drawSoftCardGraphics(n, w, h, h / 2, [255, 248, 232], 250, COLOR.honey, 210, 2);
+    this.makeLabel(n, text, 0, 0, 22, COLOR.caramel, w - 12);
     n.on(Node.EventType.TOUCH_START, () => n.setScale(this.tmpVec.set(0.96, 0.96, 1)));
     n.on(Node.EventType.TOUCH_CANCEL, () => n.setScale(this.tmpVec.set(1, 1, 1)));
     n.on(Node.EventType.TOUCH_END, (ev: EventTouch) => {
@@ -3323,21 +3140,28 @@ export class GameView extends Component {
     return n;
   }
 
+  /** 蜂蜜暖橘饱满胶囊主按钮（柔和焦糖底座 + 顶部微高光 + 纯白字，无硬黑边框） */
   private makeButton(parent: Node, text: string, x: number, y: number, w: number, h: number, onClick: () => void): Node {
     const n = this.makeNode('btn', parent, x, y, w, h);
     const g = n.addComponent(Graphics);
-    // 3D 立体按键底座
-    g.fillColor = rgb([112, 134, 110]);
-    g.roundRect(-w / 2, -h / 2 - 6, w, h, 22);
+    // 柔扩散暖影
+    g.fillColor = new Color(186, 102, 34, 48);
+    g.roundRect(-w / 2, -h / 2 - 9, w, h, h / 2);
     g.fill();
-    g.fillColor = rgb(COLOR.sage);
-    g.roundRect(-w / 2, -h / 2, w, h, 22);
+    // 焦糖底托
+    g.fillColor = rgb(COLOR.caramel);
+    g.roundRect(-w / 2, -h / 2 - 5, w, h, h / 2);
     g.fill();
-    g.strokeColor = rgb(COLOR.brown);
-    g.lineWidth = 4;
-    g.roundRect(-w / 2, -h / 2, w, h, 22);
-    g.stroke();
-    this.makeLabel(n, text, 0, 0, 32, COLOR.text, w - 16);
+    // 蜂蜜暖橘主体
+    g.fillColor = rgb(COLOR.honey);
+    g.roundRect(-w / 2, -h / 2, w, h, h / 2);
+    g.fill();
+    // 顶部柔和奶油高光条
+    g.fillColor = new Color(255, 245, 224, 72);
+    g.roundRect(-w / 2 + 18, 6, w - 36, h * 0.34, h * 0.18);
+    g.fill();
+
+    this.makeLabel(n, text, 0, 1, 29, [255, 253, 249], w - 20);
     n.on(Node.EventType.TOUCH_START, () => n.setScale(this.tmpVec.set(0.96, 0.96, 1)));
     n.on(Node.EventType.TOUCH_CANCEL, () => n.setScale(this.tmpVec.set(1, 1, 1)));
     n.on(Node.EventType.TOUCH_END, (ev: EventTouch) => {

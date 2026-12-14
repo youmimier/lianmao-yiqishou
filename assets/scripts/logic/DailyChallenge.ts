@@ -22,6 +22,8 @@ const POOL: { category: string; types: string[] }[] = [
 
 /** 每日挑战的固定关卡 ID（与主线 1~13 关区分开） */
 export const DAILY_LEVEL_ID = 9001;
+/** 无尽客厅挑战的基础关卡 ID（9101, 9102, ...） */
+export const ENDLESS_LEVEL_BASE_ID = 9100;
 
 /** 取当前本地日期键，格式 YYYY-MM-DD */
 export function todayDateKey(now = new Date()): string {
@@ -162,6 +164,118 @@ export function buildDailyLevel(dateKey = todayDateKey()): LevelData {
   }
   // 极端兜底：不叠层，必定合法可解
   const fallback = buildCandidate(dateKey, 999);
+  for (const it of fallback.items) {
+    it.layer = 0;
+    delete it.key;
+  }
+  return fallback;
+}
+
+/** 构造无尽客厅挑战候选关卡：随轮次递增物品数、分类数、叠层与猫咪捣乱节奏 */
+function buildEndlessCandidate(round: number, salt: number): LevelData {
+  const r = Math.max(1, Math.floor(round));
+  const rng = makeSeededRng('endless:r' + r + ':' + salt);
+
+  const catCount = r === 1 ? 4 : r <= 3 ? 5 : 6;
+  const cats = shuffleInPlace(POOL.slice(), rng).slice(0, catCount);
+  const perCat = 6; // 每类 6 件 -> 24 / 30 / 36 件
+  const bins: BinSpec[] = [];
+  for (const c of cats) bins.push({ category: c.category, capacity: 3 });
+  for (const c of shuffleInPlace(cats.slice(), rng)) bins.push({ category: c.category, capacity: 3 });
+
+  const totalItems = catCount * perCat;
+  const layers = r >= 4 ? 3 : 2;
+  const pileCount = Math.ceil(totalItems / layers);
+
+  const spots: { x: number; y: number }[] = [];
+  const xs = [92, 206, 320, 434, 548];
+  const ys = [132, 318, 504];
+  for (const y of ys) {
+    for (const x of xs) {
+      const jx = Math.round((rng() - 0.5) * 16);
+      const jy = Math.round((rng() - 0.5) * 18);
+      spots.push({ x: Math.max(78, Math.min(562, x + jx)), y: Math.max(78, Math.min(562, y + jy)) });
+    }
+  }
+  shuffleInPlace(spots, rng);
+
+  const rawItems: { category: string; type: string }[] = [];
+  for (const c of cats) {
+    for (let k = 0; k < perCat; k++) {
+      rawItems.push({ category: c.category, type: c.types[k % c.types.length] });
+    }
+  }
+  shuffleInPlace(rawItems, rng);
+
+  const firstCat = bins[0].category;
+  const items: ItemSpec[] = [];
+  let keyCount = 0;
+  let idx = 0;
+
+  for (let s = 0; s < Math.min(pileCount, spots.length) && idx < rawItems.length; s++) {
+    const base = spots[s];
+    const stackH = Math.min(layers, rawItems.length - idx);
+    for (let lv = 0; lv < stackH; lv++) {
+      const raw = rawItems[idx++];
+      const isKey = lv < stackH - 1 && raw.category === firstCat && keyCount < 4;
+      if (isKey) keyCount += 1;
+      const ox = lv === 0 ? 0 : (s % 2 === 0 ? 1 : -1) * 13 * lv;
+      const oy = lv === 0 ? 0 : -11 * lv;
+      items.push({
+        id: 'e' + String(idx).padStart(2, '0'),
+        type: raw.type,
+        category: raw.category,
+        x: Math.max(55, Math.min(585, base.x + ox)),
+        y: Math.max(55, Math.min(585, base.y + oy)),
+        w: 100,
+        h: 100,
+        layer: lv,
+        ...(isKey ? { key: true } : {}),
+      });
+    }
+  }
+
+  const enableCat = r >= 2;
+  const maxMischief = Math.min(4, Math.max(1, Math.floor((r + 1) / 2)));
+
+  return {
+    id: ENDLESS_LEVEL_BASE_ID + r,
+    name: `无尽客厅 · 第 ${r} 轮`,
+    theme: 'livingroom',
+    slotCapacity: 5,
+    visibleBins: 3,
+    bins,
+    items,
+    cat: enableCat
+      ? {
+          enabled: true,
+          intervalMin: Math.max(16, 25 - r),
+          intervalMax: Math.max(24, 34 - r),
+          maxMischief,
+          walkSeconds: Math.max(1.4, 2.0 - r * 0.08),
+          catfightEnabled: r >= 3,
+          catfightTriggerMin: 42,
+          catfightTriggerMax: 65,
+        }
+      : { enabled: false },
+    stars: {
+      two: { maxMischief, maxPeakSlots: 5 },
+      three: { maxMischief: 0, maxPeakSlots: 3 },
+    },
+  };
+}
+
+/**
+ * 生成无尽客厅第 round 轮关卡（1 起），双校验保证 100% 合法可通关。
+ */
+export function buildEndlessLevel(round: number): LevelData {
+  for (let salt = 0; salt < 20; salt++) {
+    const lv = buildEndlessCandidate(round, salt);
+    if (validateLevel(lv).length > 0) continue;
+    const res = solveLevel(lv, 30000);
+    if (res.verdict === 'solvable') return lv;
+  }
+  const fallback = buildEndlessCandidate(round, 999);
   for (const it of fallback.items) {
     it.layer = 0;
     delete it.key;

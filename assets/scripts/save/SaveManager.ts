@@ -49,6 +49,18 @@ export interface SaveData {
   dailyDoneDate: string;
   /** 每日挑战连续打卡天数 */
   dailyStreak: number;
+  /** 单机小鱼干数量（喂猫、解锁客厅小物） */
+  fish: number;
+  /** 每只猫的亲密度经验 */
+  catBond: { [catId: string]: number };
+  /** 已领取奖励的成就 ID 列表 */
+  claimedAchievements: string[];
+  /** 已解锁的客厅装饰小物 ID 列表 */
+  unlockedDecors: string[];
+  /** 历史最高连续入箱连击 */
+  maxCombo: number;
+  /** 无尽挑战历史最高通过轮次 */
+  endlessBestRound: number;
 }
 
 /** 一份全新的存档 */
@@ -65,6 +77,12 @@ function defaultData(): SaveData {
     catsPetted: 0,
     dailyDoneDate: '',
     dailyStreak: 0,
+    fish: 30,
+    catBond: { cow: 0, tux: 0, grey: 0, silver: 0 },
+    claimedAchievements: [],
+    unlockedDecors: [],
+    maxCombo: 0,
+    endlessBestRound: 0,
   };
 }
 
@@ -128,6 +146,21 @@ function sanitize(raw: unknown): SaveData {
   if (typeof r.catsPetted === 'number' && isFinite(r.catsPetted)) out.catsPetted = Math.max(0, Math.floor(r.catsPetted));
   if (typeof r.dailyDoneDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.dailyDoneDate)) out.dailyDoneDate = r.dailyDoneDate;
   if (typeof r.dailyStreak === 'number' && isFinite(r.dailyStreak)) out.dailyStreak = Math.max(0, Math.floor(r.dailyStreak));
+  if (typeof r.fish === 'number' && isFinite(r.fish)) out.fish = Math.max(0, Math.floor(r.fish));
+  if (typeof r.maxCombo === 'number' && isFinite(r.maxCombo)) out.maxCombo = Math.max(0, Math.floor(r.maxCombo));
+  if (typeof r.endlessBestRound === 'number' && isFinite(r.endlessBestRound)) out.endlessBestRound = Math.max(0, Math.floor(r.endlessBestRound));
+  if (r.catBond && typeof r.catBond === 'object') {
+    for (const cid of ['cow', 'tux', 'grey', 'silver']) {
+      const v = Number((r.catBond as Record<string, unknown>)[cid]);
+      if (isFinite(v) && v >= 0) out.catBond[cid] = Math.floor(v);
+    }
+  }
+  if (Array.isArray(r.claimedAchievements)) {
+    out.claimedAchievements = r.claimedAchievements.filter((x): x is string => typeof x === 'string' && x.length > 0);
+  }
+  if (Array.isArray(r.unlockedDecors)) {
+    out.unlockedDecors = r.unlockedDecors.filter((x): x is string => typeof x === 'string' && x.length > 0);
+  }
   if (typeof r.volume === 'number' && isFinite(r.volume)) {
     // 老存档没有这个字段时保留默认 0.7;有但越界(被改过)就夹回 0~1
     out.volume = Math.max(0, Math.min(1, r.volume));
@@ -278,6 +311,90 @@ class SaveManagerImpl {
   /** 当日每日挑战是否已完成 */
   isDailyDone(dateKey: string): boolean {
     return this.get().dailyDoneDate === dateKey;
+  }
+
+  /** 获得小鱼干 */
+  addFish(amount: number): void {
+    const n = Math.floor(Number(amount));
+    if (!isFinite(n) || n <= 0) return;
+    this.get().fish += n;
+    this.flush();
+  }
+
+  /** 消耗小鱼干（余额不足返回 false） */
+  spendFish(amount: number): boolean {
+    const n = Math.floor(Number(amount));
+    if (!isFinite(n) || n <= 0) return false;
+    const d = this.get();
+    if (d.fish < n) return false;
+    d.fish -= n;
+    this.flush();
+    return true;
+  }
+
+  /** 增加指定猫咪的亲密度经验，返回最新经验值 */
+  addCatBond(catId: string, xp: number): number {
+    const n = Math.floor(Number(xp));
+    const d = this.get();
+    const cur = d.catBond[catId] || 0;
+    if (!isFinite(n) || n <= 0) return cur;
+    d.catBond[catId] = cur + n;
+    this.flush();
+    return d.catBond[catId];
+  }
+
+  getCatBond(catId: string): number {
+    return this.get().catBond[catId] || 0;
+  }
+
+  /** 领取成就奖励，已领过返回 false */
+  claimAchievement(id: string, rewardFish: number): boolean {
+    const d = this.get();
+    if (d.claimedAchievements.includes(id)) return false;
+    d.claimedAchievements.push(id);
+    if (rewardFish > 0) d.fish += Math.floor(rewardFish);
+    this.flush();
+    return true;
+  }
+
+  /** 解锁客厅小物装饰 */
+  unlockDecor(id: string, costFish: number): boolean {
+    const d = this.get();
+    if (d.unlockedDecors.includes(id)) return false;
+    if (d.fish < costFish) return false;
+    d.fish -= costFish;
+    d.unlockedDecors.push(id);
+    this.flush();
+    return true;
+  }
+
+  recordMaxCombo(streak: number): void {
+    const n = Math.floor(Number(streak));
+    const d = this.get();
+    if (isFinite(n) && n > d.maxCombo) {
+      d.maxCombo = n;
+      this.flush();
+    }
+  }
+
+  recordEndlessRound(round: number): void {
+    const n = Math.floor(Number(round));
+    const d = this.get();
+    if (isFinite(n) && n > d.endlessBestRound) {
+      d.endlessBestRound = n;
+      this.flush();
+    }
+  }
+
+  getThreeStarCount(): number {
+    const levels = this.get().levels;
+    let n = 0;
+    for (const k of Object.keys(levels)) if ((levels[k].stars || 0) >= 3) n += 1;
+    return n;
+  }
+
+  getClearedCount(): number {
+    return Object.keys(this.get().levels).length;
   }
 
   /** 音量 0~1。越界的值直接夹住,免得写进存档一个非法值 */

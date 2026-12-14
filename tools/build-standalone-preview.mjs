@@ -23,6 +23,7 @@ const MODULE_ORDER = [
   'logic/LevelValidator.ts',
   'logic/Solver.ts',
   'logic/CatCatalog.ts',
+  'logic/ContentSystem.ts',
   'logic/DailyChallenge.ts',
   'logic/cat/CatTypes.ts',
   'logic/cat/CatSafety.ts',

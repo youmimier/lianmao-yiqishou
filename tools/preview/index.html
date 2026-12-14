@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>连猫一起收 · 日系水彩绘本风试玩预览</title>
+  <title>连猫一起收 · 第五轮活体猫咪与特效内容大升级预览</title>
   <style>
     * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
     body {
@@ -20,16 +20,16 @@
     }
     .toolbar {
       width: 100%;
-      max-width: 1020px;
-      background: rgba(255, 253, 248, 0.88);
-      border: 1px solid rgba(212, 178, 140, 0.42);
+      max-width: 1060px;
+      background: rgba(255, 253, 248, 0.9);
+      border: 1px solid rgba(212, 178, 140, 0.44);
       border-radius: 20px;
       padding: 10px 16px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: center;
-      gap: 8px;
+      gap: 7px;
       box-shadow: 0 10px 28px rgba(116, 78, 46, 0.08);
       backdrop-filter: blur(10px);
     }
@@ -45,7 +45,7 @@
       color: #6b4935;
       border: 1px solid rgba(212, 178, 140, 0.55);
       border-radius: 999px;
-      padding: 6px 13px;
+      padding: 6px 12px;
       font-size: 12px;
       font-weight: 600;
       cursor: pointer;
@@ -64,6 +64,11 @@
       font-weight: 700;
       box-shadow: 0 4px 12px rgba(232, 142, 61, 0.32);
     }
+    .tb-btn.accent {
+      background: #fef1dc;
+      color: #c26a22;
+      border-color: rgba(238, 154, 72, 0.6);
+    }
     .tb-select option { color: #5b3a29; background: #fffdf8; }
     .stage-wrap {
       display: flex;
@@ -71,7 +76,7 @@
       justify-content: center;
       gap: 24px;
       width: 100%;
-      max-width: 1020px;
+      max-width: 1060px;
     }
     .phone-shell {
       position: relative;
@@ -124,8 +129,8 @@
     }
     .wx-capsule .sep { width: 1px; height: 14px; background: rgba(91, 58, 41, 0.16); }
     .side-notes {
-      max-width: 332px;
-      background: rgba(255, 253, 248, 0.9);
+      max-width: 342px;
+      background: rgba(255, 253, 248, 0.92);
       border: 1px solid rgba(212, 178, 140, 0.42);
       border-radius: 22px;
       padding: 18px 18px 16px;
@@ -138,9 +143,6 @@
       margin: 0 0 10px;
       font-size: 15px;
       color: #5b3a29;
-      display: flex;
-      align-items: center;
-      gap: 6px;
     }
     .side-notes ul { margin: 0; padding-left: 18px; }
     .side-notes li { margin-bottom: 7px; }
@@ -164,15 +166,17 @@
 </head>
 <body>
   <div class="toolbar">
-    <span class="toolbar-title">🐾 绘本风验收台</span>
-    <button class="tb-btn active" id="btnRatio169">16:9 常规屏</button>
-    <button class="tb-btn" id="btnRatioTall">19.5:9 全面屏</button>
+    <span class="toolbar-title">🐾 第五轮验收台</span>
+    <button class="tb-btn active" id="btnRatio169">16:9 屏</button>
+    <button class="tb-btn" id="btnRatioTall">19.5:9 屏</button>
     <select class="tb-select" id="selLevel"></select>
-    <button class="tb-btn" id="btnGoHome">回主界面</button>
+    <button class="tb-btn" id="btnGoHome">回首页</button>
     <button class="tb-btn" id="btnTriggerMischief">触发猫捣乱</button>
-    <button class="tb-btn" id="btnTriggerFight">触发四猫大暴走</button>
-    <button class="tb-btn" id="btnToggleAd">测试广告: 开</button>
-    <button class="tb-btn" id="btnShowSplash">回合规启动页</button>
+    <button class="tb-btn" id="btnTriggerFight">触发四猫暴走</button>
+    <button class="tb-btn accent" id="btnAddFish">+100 小鱼干</button>
+    <button class="tb-btn accent" id="btnUnlockAll">解锁全4猫</button>
+    <button class="tb-btn" id="btnToggleAd">广告: 开</button>
+    <button class="tb-btn" id="btnShowSplash">启动页</button>
   </div>
 
   <div class="stage-wrap">
@@ -186,12 +190,12 @@
     </div>
 
     <div class="side-notes">
-      <h3>🎨 第四轮 · 日系水彩绘本风重制</h3>
+      <h3>✨ 第五轮 · 猫咪精致度 + 特效 + 内容全面大改</h3>
       <ul>
-        <li><span class="badge">去方框</span>彻底移除物品背后的丑白方框与黑遮罩！透明手绘原画直接落在地毯上，配柔和椭圆投影，被压住时沿真实轮廓自然变暗。</li>
-        <li><span class="badge">透客厅</span>去掉厚重遮罩和死板大框，让阳光客厅完整透出来；4 只水彩小猫直接趴在地毯上，<b>每只都能点开撸！</b></li>
-        <li><span class="badge">轻卡片</span>全部页面改用奶白纸面 + 柔扩散暖阴影 + 1.5px 极细饼干边 + 蜂蜜暖橘圆润主按钮，告别 4px 粗棕线框。</li>
-        <li><span class="badge">三件套</span>保留 <b>撤回 / 智能提示 / 安全洗牌</b>、<b>每日客厅</b>、<b>猫咪图鉴</b> 与 9 个原创音效 + 八音盒轻音乐。</li>
+        <li><span class="badge">活体猫</span>全猫升级 <b>94px 大尺寸</b> + 有机肚皮呼吸 + 移动朝向翻转 + 弹跳步态 + <b>地毯小猫脚印</b> + 打盹 Zzz + 撸猫翻肚皮/耍毛线 + 性格对话气泡！</li>
+        <li><span class="badge">大特效</span>点击暖波纹 + 物品弧线旋转星尘拖尾 + 箱子果冻挤压 + <b>满箱礼花彩带冲击波</b> + 解锁微光 + 四猫暴走漫画打斗烟云 + 阳光微尘！</li>
+        <li><span class="badge">深内容</span>新增 <b>小鱼干经济</b>、<b>猫咪亲密度 Lv.1~5 & 私密日记</b>、<b>4姿势猫舍喂鱼互动</b>、<b>12 项领奖成就</b>、<b>4 件可摆进首页客厅的装饰小物</b>、<b>3 章节故事</b> 与 <b>无尽客厅模式</b>！</li>
+        <li><span class="badge">快捷测</span>点上方「+100 小鱼干 / 解锁全4猫」可立刻体验喂猫、看日记、摆客厅和四猫暴走！</li>
       </ul>
     </div>
   </div>
@@ -201,8 +205,21 @@
     import { itemW, itemH, ROOM_WIDTH, ROOM_HEIGHT } from '/scripts/logic/Types.ts';
     import { getSmartHint, makeSafeSolvableCheck, shuffleBoardSafely } from '/scripts/logic/Solver.ts';
     import { CatSystem } from '/scripts/logic/cat/CatSystem.ts';
-    import { CAT_PROFILES, isCatUnlocked, rankForStars } from '/scripts/logic/CatCatalog.ts';
-    import { buildDailyLevel, todayDateKey } from '/scripts/logic/DailyChallenge.ts';
+    import { CAT_PROFILES, catBondInfo, getCatProfile, isCatUnlocked, pickCatLine, rankForStars } from '/scripts/logic/CatCatalog.ts';
+    import {
+      ACHIEVEMENTS,
+      FEED_BOND_XP,
+      FEED_FISH_COST,
+      PET_BOND_XP,
+      ROOM_DECORS,
+      SHOO_FISH_REWARD,
+      WIN_BOND_XP,
+      chapterOfLevel,
+      computeWinFishReward,
+      countClaimableAchievements,
+      storyOfLevel,
+    } from '/scripts/logic/ContentSystem.ts';
+    import { buildDailyLevel, buildEndlessLevel, todayDateKey } from '/scripts/logic/DailyChallenge.ts';
     import { COLOR, ITEM_NAME, CATEGORY_STYLE, styleOf } from '/scripts/ui/Palette.ts';
     import { GAME_CONFIG } from '/scripts/config/GameConfig.ts';
 
@@ -223,18 +240,19 @@
     const BIN_W = 200;
     const BIN_H = 128;
     const SLOT_SIZE = 100;
-    const CAT_RADIUS = 24;
-    const CAT_DRAW_SIZE = 74;
+    const CAT_RADIUS = 26;
+    const CAT_DRAW_SIZE = 94;
     const LEVELS_PER_PAGE = 8;
+    const ACHIEVE_PER_PAGE = 4;
     const MAX_HINTS = 3;
     const PREVIEW_CAT_IDS = ['cow', 'tux', 'grey', 'silver'];
 
     const LEVEL_TIPS = {
-      1: '轻点地毯上的物品收进对应箱子，也可以点右下角小猫撸一撸~',
+      1: '轻点地毯上的物品收进对应箱子，点右下角奥利奥还能撸猫加亲密度~',
       2: '暂时没有对应箱子时，物品会先放进底部暂存槽',
       3: '箱子装满自动换新，底部「撤回 / 提示 / 整理」随时可用',
-      4: '颜色变暗的物品被压在下面，先收走上面的物品就能拿啦',
-      8: '四只小猫来巡逻啦！它们走近或抬爪时，快点猫把它们赶走！',
+      4: '变暗的物品被压在下面，先收走上层物品即可解锁！',
+      8: '四只小猫巡逻啦！抬爪前快点它们赶走，还能赢小鱼干！',
     };
 
     const CARD_ART = {
@@ -258,19 +276,60 @@
       '最后一间屋子': [{ kind: 'cat', key: 'silver_face' }],
     };
 
-    // ===== 本地存档 =====
-    const SAVE_KEY = 'lianmao_preview_save_v4';
+    // ===== 本地存档（含小鱼干、亲密度、成就、客厅小物、无尽最高轮） =====
+    const SAVE_KEY = 'lianmao_preview_save_v5';
     const save = (() => {
-      const def = { unlockedLevel: 1, levels: {}, soundOn: true, musicOn: true, hapticOn: true, volume: 0.7, catsShooed: 0, catsPetted: 0, dailyDoneDate: '', dailyStreak: 0 };
+      const def = {
+        unlockedLevel: 1,
+        levels: {},
+        soundOn: true,
+        musicOn: true,
+        hapticOn: true,
+        volume: 0.7,
+        catsShooed: 0,
+        catsPetted: 0,
+        dailyDoneDate: '',
+        dailyStreak: 0,
+        fish: 30,
+        catBond: { cow: 0, tux: 0, grey: 0, silver: 0 },
+        claimedAchievements: [],
+        unlockedDecors: [],
+        maxCombo: 0,
+        endlessBestRound: 0,
+      };
       try {
-        const raw = JSON.parse(localStorage.getItem(SAVE_KEY) || localStorage.getItem('lianmao_preview_save_v3') || 'null');
-        if (raw && typeof raw === 'object') return { ...def, ...raw };
+        const raw = JSON.parse(localStorage.getItem(SAVE_KEY) || localStorage.getItem('lianmao_preview_save_v4') || 'null');
+        if (raw && typeof raw === 'object') {
+          return {
+            ...def,
+            ...raw,
+            catBond: { ...def.catBond, ...(raw.catBond || {}) },
+            claimedAchievements: Array.isArray(raw.claimedAchievements) ? raw.claimedAchievements : [],
+            unlockedDecors: Array.isArray(raw.unlockedDecors) ? raw.unlockedDecors : [],
+          };
+        }
       } catch {}
       return def;
     })();
     function flushSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {} }
     function getBestStars(id) { return (save.levels[String(id)] && save.levels[String(id)].stars) || 0; }
     function getTotalStars() { return Object.values(save.levels).reduce((s, r) => s + (r.stars || 0), 0); }
+    function getThreeStarCount() { return Object.values(save.levels).filter((r) => (r.stars || 0) >= 3).length; }
+    function getAchievementStats() {
+      return {
+        unlockedLevel: save.unlockedLevel,
+        totalStars: getTotalStars(),
+        clearedCount: Object.keys(save.levels).length,
+        threeStarCount: getThreeStarCount(),
+        catsShooed: save.catsShooed,
+        catsPetted: save.catsPetted,
+        dailyStreak: save.dailyStreak,
+        maxCombo: save.maxCombo,
+        endlessBestRound: save.endlessBestRound,
+        catBond: save.catBond,
+        unlockedDecors: save.unlockedDecors,
+      };
+    }
     function recordWin(id, stars, moves) {
       const k = String(id);
       const old = save.levels[k];
@@ -314,7 +373,7 @@
           const gain = ac.createGain();
           osc.type = 'sine';
           osc.frequency.setValueAtTime(hz, now);
-          const v = 0.05 * save.volume;
+          const v = 0.048 * save.volume;
           gain.gain.setValueAtTime(0.0001, now);
           gain.gain.exponentialRampToValueAtTime(v, now + 0.03);
           gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.62);
@@ -359,7 +418,7 @@
       } catch {}
     }
 
-    // ===== 图片资源 + 离屏轮廓着色缓存（Safari/Chrome 通用，绝无黑方框） =====
+    // ===== 图片资源 + 离屏轮廓着色缓存（Safari/Chrome 通用） =====
     const imgs = { items: {}, bins: {}, cat: {}, bg: null };
     const tintCache = new WeakMap();
     function getTintedImage(img, fillRgba) {
@@ -435,6 +494,16 @@
     function smoothStep(t) { const x = clamp(t, 0, 1); return x * x * (3 - 2 * x); }
     function rgba(c, a = 1) { return `rgba(${c[0]},${c[1]},${c[2]},${a})`; }
 
+    // ===== 阳光尘埃微粒（营造温暖阳光客厅氛围） =====
+    const sunMotes = Array.from({ length: 18 }, (_, i) => ({
+      x: -330 + ((i * 197) % 660),
+      y: -520 + ((i * 271) % 1040),
+      r: 2.2 + (i % 4) * 1.1,
+      vx: 5 + (i % 3) * 3,
+      vy: 9 + (i % 5) * 3.5,
+      phase: i * 0.9,
+    }));
+
     // ===== 游戏状态 =====
     let levels = [];
     let screen = 'splash';
@@ -442,8 +511,15 @@
     let splashElapsed = 0;
     let uiClock = 0;
     let selectPage = 0;
+    let galleryTab = 'cats'; // cats | achievements | decor
+    let achievePage = 0;
+    const catPoseIdx = { cow: 0, tux: 0, grey: 0, silver: 0 };
+    const catCardPop = { cow: 0, tux: 0, grey: 0, silver: 0 };
     let levelIndex = 0;
     let isDailyMode = false;
+    let isEndlessMode = false;
+    let endlessRound = 1;
+    let lastWinFish = 0;
     let dailyDateKey = '';
     let state = null;
     let cat = null;
@@ -456,10 +532,19 @@
     let catfightFlying = [];
     let catfightFlyTimer = 0;
     let nudgeKind = '', nudgeT = 0, nudgeDir = 1, nudgeCatIdx = 0;
+    let companionCatId = 'cow';
     let companionPopT = 0;
-    const homePetPop = { tux: 0, cow: 0, grey: 0, silver: 0 };
+    let companionSpeech = '', companionSpeechT = 0;
+    const homePetState = {
+      tux:    { popT: 0, speech: '', speechT: 0 },
+      cow:    { popT: 0, speech: '', speechT: 0 },
+      grey:   { popT: 0, speech: '', speechT: 0 },
+      silver: { popT: 0, speech: '', speechT: 0 },
+    };
+    const decorPop = {};
     let winElapsed = 0;
     let streak = 0;
+    let comboBanner = { text: '', t: 0, dur: 0.9 };
     let hintsLeft = MAX_HINTS;
     let hintMove = null, hintBeaconTimer = 0;
     let hintText = '', hintTimer = 0;
@@ -467,14 +552,14 @@
     let shakeT = 0, shakeDur = 0, shakeAmp = 0, shakeOffset = { x: 0, y: 0 };
     let lastBinEntries = [];
     const binPopT = {};
-    const binShakeT = {};
-    const fxs = [], floatTexts = [], particles = [];
+    const binSquashT = {};
+    const fxs = [], floatTexts = [], particles = [], ripples = [], pawPrints = [], zzzList = [];
     let hitBoxes = [];
 
-    function flashHint(txt, sec = 2.2) { hintText = txt; hintTimer = sec; }
+    function flashHint(txt, sec = 2.4) { hintText = txt; hintTimer = sec; }
     function catHomeAt(i, n) {
       const k = Math.max(1, n), w = ROOM_MAX_X - ROOM_MIN_X;
-      return { x: clamp(ROOM_MIN_X + (w * (i + 0.5)) / k, ROOM_MIN_X + CAT_RADIUS, ROOM_MAX_X - CAT_RADIUS), y: ROOM_MIN_Y + CAT_RADIUS + 8 };
+      return { x: clamp(ROOM_MIN_X + (w * (i + 0.5)) / k, ROOM_MIN_X + CAT_RADIUS, ROOM_MAX_X - CAT_RADIUS), y: ROOM_MIN_Y + CAT_RADIUS + 10 };
     }
     function slotLayout() {
       const cap = state ? state.slots.capacity : 5;
@@ -490,55 +575,86 @@
       const L = slotLayout(), totalW = L.cap * L.size + (L.cap - 1) * L.gap;
       return { x: -totalW / 2 + L.size / 2 + s * (L.size + L.gap), y: SLOT_Y };
     }
-    function spawnFloat(x, y, text, color) { floatTexts.push({ x, y, text, color, t: 0, dur: 0.85 }); }
-    function burstStars(at, count = 5, kind = 'star') {
+
+    // ===== 动作与特效发射器 =====
+    function spawnFloat(x, y, text, color) { floatTexts.push({ x, y, text, color, t: 0, dur: 0.9 }); }
+    function spawnRipple(x, y, maxR = 54, color = [238, 154, 72]) {
+      ripples.push({ x, y, maxR, color, t: 0, dur: 0.34 });
+    }
+    function spawnPawPrint(x, y, angle) {
+      pawPrints.push({ x, y, angle, t: 0, dur: 1.15 });
+      if (pawPrints.length > 26) pawPrints.shift();
+    }
+    function spawnZzz(x, y) {
+      zzzList.push({ x, y, t: 0, dur: 1.8 });
+    }
+    function burstParticles(at, count = 6, kind = 'star') {
+      const confettiPalette = ['#f5b841', '#ee7c86', '#82ba86', '#82b6d9', '#f29e52', '#d7a8e0'];
       for (let i = 0; i < count; i++) {
+        const ang = (Math.PI * 2 * i) / Math.max(1, count) + (Math.random() - 0.5) * 0.6;
+        const spd = kind === 'confetti' ? 140 + Math.random() * 210 : kind === 'dust' ? 50 + Math.random() * 90 : 120 + Math.random() * 170;
         particles.push({
           kind,
-          x: at.x + (Math.random() - 0.5) * 90,
-          y: at.y + (Math.random() - 0.5) * 24,
-          vx: (Math.random() - 0.5) * 250,
-          vy: 145 + Math.random() * 145,
-          t: 0, dur: 0.54, scale: 0.62 + Math.random() * 0.44,
+          x: at.x + (Math.random() - 0.5) * (kind === 'confetti' ? 70 : 40),
+          y: at.y + (Math.random() - 0.5) * 20,
+          vx: Math.cos(ang) * spd * (kind === 'confetti' ? 1.1 : 0.85),
+          vy: kind === 'confetti' ? 170 + Math.random() * 190 : kind === 'dust' ? 35 + Math.random() * 75 : 130 + Math.random() * 140,
+          t: 0,
+          dur: kind === 'confetti' ? 1.05 + Math.random() * 0.45 : kind === 'dust' ? 0.46 : 0.58 + Math.random() * 0.2,
+          scale: 0.65 + Math.random() * 0.45,
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 10,
+          color: confettiPalette[i % confettiPalette.length],
+          gravity: kind === 'dust' ? 80 : kind === 'confetti' ? 420 : kind === 'note' || kind === 'heart' ? 140 : 820,
         });
       }
     }
     function celebrateWin() {
       winElapsed = 0;
-      for (let i = 0; i < 4; i++) burstStars({ x: -210 + i * 140, y: 270 }, 7, 'star');
+      for (let i = 0; i < 4; i++) {
+        burstParticles({ x: -210 + i * 140, y: 260 }, 9, 'confetti');
+        burstParticles({ x: -180 + i * 120, y: 220 }, 5, 'star');
+      }
     }
 
     function showHome() {
-      screen = 'home'; showSettings = false; confirmReset = false; hintText = ''; hintMove = null; fxs.length = 0;
+      screen = 'home'; showSettings = false; confirmReset = false; hintText = ''; hintMove = null; fxs.length = 0; pawPrints.length = 0;
     }
     function showLevelSelect() {
       screen = 'select'; showSettings = false; confirmReset = false; hintText = ''; hintMove = null; fxs.length = 0;
       const unlocked = Math.min(Math.max(1, save.unlockedLevel), Math.max(1, levels.length));
       selectPage = Math.floor((unlocked - 1) / LEVELS_PER_PAGE);
     }
-    function showGallery() {
+    function showGallery(tab = 'cats') {
+      galleryTab = tab;
       screen = 'gallery'; showSettings = false; confirmReset = false; hintText = ''; hintMove = null; fxs.length = 0;
     }
     function startDailyChallenge() {
       dailyDateKey = todayDateKey();
-      isDailyMode = true;
+      isDailyMode = true; isEndlessMode = false;
       startLevelData(buildDailyLevel(dailyDateKey));
+    }
+    function startEndlessChallenge(round = 1) {
+      isDailyMode = false; isEndlessMode = true; endlessRound = Math.max(1, Math.floor(round)); dailyDateKey = '';
+      startLevelData(buildEndlessLevel(endlessRound));
     }
     function startLevel(idx) {
       if (idx < 0 || idx >= levels.length) return;
-      isDailyMode = false; dailyDateKey = ''; levelIndex = idx;
+      isDailyMode = false; isEndlessMode = false; dailyDateKey = ''; levelIndex = idx;
       document.getElementById('selLevel').value = String(idx);
       startLevelData(levels[idx]);
     }
     function startLevelData(lv) {
       screen = 'play';
       state = new GameState(lv);
-      streak = 0; hintsLeft = MAX_HINTS; hintMove = null; hintBeaconTimer = 0; winElapsed = 0;
+      streak = 0; lastWinFish = 0; hintsLeft = MAX_HINTS; hintMove = null; hintBeaconTimer = 0; winElapsed = 0;
       lastBinEntries = state.bins.positions.slice();
-      fxs.length = 0; floatTexts.length = 0; particles.length = 0;
+      fxs.length = 0; floatTexts.length = 0; particles.length = 0; ripples.length = 0; pawPrints.length = 0;
       showSettings = false; confirmReset = false;
       catClock = 0; lastCatState = 'IDLE'; catAnchor = null; fightPhase = 'none'; fightT = 0;
-      catfightFlying = []; catfightFlyTimer = 0; nudgeKind = ''; nudgeT = 0; companionPopT = 0;
+      catfightFlying = []; catfightFlyTimer = 0; nudgeKind = ''; nudgeT = 0;
+      companionCatId = isDailyMode || isEndlessMode ? 'cow' : storyOfLevel(lv.id).leadCat;
+      companionPopT = 0; companionSpeech = ''; companionSpeechT = 0;
 
       cat = state.level.cat && state.level.cat.enabled
         ? new CatSystem({ host: state, config: state.level.cat, rng: () => Math.random(), canStillWin: makeSafeSolvableCheck() })
@@ -548,23 +664,35 @@
         const ids = cat.cats && cat.cats.length ? cat.cats : ['cow'];
         for (let i = 0; i < ids.length; i++) {
           const home = catHomeAt(i, ids.length);
-          catViews.push({ id: ids[i], pos: { ...home }, home, from: { ...home }, bob: i * 1.7 });
+          catViews.push({
+            id: ids[i], pos: { ...home }, home, from: { ...home }, bob: i * 1.7,
+            dirX: i % 2 === 0 ? 1 : -1, lastX: home.x, lastY: home.y, pawTimer: 0,
+            speech: '', speechT: 0,
+          });
         }
       }
-      if (isDailyMode) flashHint('今日客厅挑战：通关可累计每日打卡连胜！', 3.4);
-      else if (LEVEL_TIPS[state.level.id]) flashHint(LEVEL_TIPS[state.level.id], 3.8);
-      else hintText = '';
+      if (isDailyMode) flashHint('今日客厅挑战：通关可累计连胜并赢 +40 小鱼干！', 3.6);
+      else if (isEndlessMode) flashHint(`无尽客厅第 ${endlessRound} 轮：难度递增，看看你能连闯几关！`, 3.6);
+      else flashHint(LEVEL_TIPS[state.level.id] || storyOfLevel(state.level.id).intro, 3.8);
     }
 
     function detectBinSwaps() {
       const cur = state.bins.positions;
-      for (let p = 0; p < cur.length; p++) if (cur[p] !== lastBinEntries[p] && cur[p] >= 0) binPopT[p] = 0.26;
+      for (let p = 0; p < cur.length; p++) if (cur[p] !== lastBinEntries[p] && cur[p] >= 0) binPopT[p] = 0.3;
       lastBinEntries = cur.slice();
     }
 
     function handleWinRecord() {
+      const stars = state.stars();
+      const isFirstClear = !isDailyMode && !isEndlessMode && getBestStars(state.level.id) === 0;
+      const earned = computeWinFishReward({ stars, isFirstClear, isDaily: isDailyMode, isEndless: isEndlessMode, endlessRound });
+      lastWinFish = earned;
+      save.fish += earned;
+      save.catBond[companionCatId] = (save.catBond[companionCatId] || 0) + WIN_BOND_XP;
       if (isDailyMode) recordDailyWin(dailyDateKey || todayDateKey());
-      else recordWin(state.level.id, state.stars(), state.moveCount);
+      else if (isEndlessMode) { if (endlessRound > save.endlessBestRound) save.endlessBestRound = endlessRound; flushSave(); }
+      else recordWin(state.level.id, stars, state.moveCount);
+      flushSave();
     }
 
     function onTapItem(i) {
@@ -576,22 +704,33 @@
       const r = state.tapItem(i);
       if (!r.ok) {
         playSfx('tap');
+        spawnRipple(from.x, from.y, 44, [234, 128, 108]);
+        burstParticles(from, 3, 'dust');
         if (r.reason === 'blocked') {
           flashHint('被压住了，先收走压在上面的物品');
-          fxs.push({ kind: 'pop', type: spec.type, category: spec.category, size, from, to: from, t: 0, dur: 0.15, binIndex: -1, binCompleted: false });
+          fxs.push({ kind: 'wiggle', type: spec.type, category: spec.category, size, from, to: from, t: 0, dur: 0.22, binIndex: -1, binCompleted: false, spinDir: 1, trailT: 0 });
         } else if (r.reason === 'slot-full') {
           flashHint('「' + (ITEM_NAME[spec.type] || '这件') + '」没对应箱子，且暂存槽已满');
-          fxs.push({ kind: 'pop', type: spec.type, category: spec.category, size, from, to: from, t: 0, dur: 0.15, binIndex: -1, binCompleted: false });
+          fxs.push({ kind: 'wiggle', type: spec.type, category: spec.category, size, from, to: from, t: 0, dur: 0.22, binIndex: -1, binCompleted: false, spinDir: 1, trailT: 0 });
         }
         if (cat) cat.nudge('curious');
         return;
       }
       hintMove = null;
+      spawnRipple(from.x, from.y, 56, r.kind === 'bin' ? [238, 154, 72] : [212, 178, 140]);
       streak = r.kind === 'bin' ? streak + 1 : 0;
-      if (cat) cat.nudge('happy');
-      else if (r.kind === 'bin' && (r.binCompleted || streak >= 3)) companionPopT = 0.35;
+      if (streak > save.maxCombo) { save.maxCombo = streak; flushSave(); }
+      if (r.kind === 'bin' && streak >= 4 && streak % 2 === 0) { save.fish += 2; flushSave(); }
 
-      const pitch = r.kind === 'bin' ? Math.min(1.45, 1 + Math.max(0, streak - 1) * 0.06) : 1;
+      if (cat) cat.nudge('happy');
+      else if (r.kind === 'bin' && (r.binCompleted || streak >= 3)) {
+        companionPopT = 0.44;
+        companionSpeech = pickCatLine(companionCatId, 'cheer', streak + state.moveCount);
+        companionSpeechT = 2.0;
+        burstParticles({ x: 280, y: -280 }, 4, 'star');
+      }
+
+      const pitch = r.kind === 'bin' ? Math.min(1.48, 1 + Math.max(0, streak - 1) * 0.06) : 1;
       if (r.status === 'won') { handleWinRecord(); playSfx('win'); celebrateWin(); }
       else if (r.status === 'lost') playSfx('fail');
       else if (r.binCompleted) playSfx('binfull');
@@ -600,14 +739,20 @@
 
       detectBinSwaps();
       const to = r.kind === 'bin' ? binScreenPos(r.target) : slotScreenPos(r.target);
-      fxs.push({ kind: 'fly', type: spec.type, category: spec.category, size, from, to, t: 0, dur: 0.25, binIndex: r.kind === 'bin' ? r.target : -1, binCompleted: !!r.binCompleted });
+      fxs.push({
+        kind: 'fly', type: spec.type, category: spec.category, size, from, to,
+        t: 0, dur: 0.26, binIndex: r.kind === 'bin' ? r.target : -1, binCompleted: !!r.binCompleted,
+        spinDir: to.x >= from.x ? 1 : -1, trailT: 0,
+      });
       if (r.kind === 'bin' && streak >= 3) {
-        spawnFloat(to.x, to.y + 44, streak >= 6 ? '收纳之神 ×' + streak + '!' : '连收 ×' + streak + '!', [218, 122, 46]);
+        const tag = streak >= 6 ? `超神连收 ×${streak}!` : `连收 ×${streak}!`;
+        comboBanner = { text: streak >= 4 && streak % 2 === 0 ? `${tag} +2🐟` : tag, t: 0, dur: 0.95 };
       }
       if (r.unlocked && r.unlocked.length && state.status === 'playing') {
         for (const u of r.unlocked) {
           const us = state.items[u], up = roomToDesign(us.x, us.y);
-          fxs.push({ kind: 'pop', type: us.type, category: us.category, size: itemW(us) * ROOM_SCALE * ITEM_DRAW_SCALE, from: up, to: up, t: 0, dur: 0.15, binIndex: -1, binCompleted: false });
+          fxs.push({ kind: 'pop', type: us.type, category: us.category, size: itemW(us) * ROOM_SCALE * ITEM_DRAW_SCALE, from: up, to: up, t: 0, dur: 0.18, binIndex: -1, binCompleted: false, spinDir: 1, trailT: 0 });
+          burstParticles(up, 3, 'sparkle');
         }
       }
     }
@@ -621,16 +766,25 @@
       const r = state.tapSlot(s);
       if (!r.ok) {
         playSfx('tap');
+        spawnRipple(from.x, from.y, 42, [234, 128, 108]);
         if (r.reason === 'no-bin') flashHint('需要等「' + styleOf(spec.category).name + '」出现才能收进去');
-        fxs.push({ kind: 'pop', type: spec.type, category: spec.category, size, from, to: from, t: 0, dur: 0.15, binIndex: -1, binCompleted: false });
+        fxs.push({ kind: 'wiggle', type: spec.type, category: spec.category, size, from, to: from, t: 0, dur: 0.22, binIndex: -1, binCompleted: false, spinDir: 1, trailT: 0 });
         if (cat) cat.nudge('curious');
         return;
       }
-      hintMove = null; streak += 1;
+      hintMove = null;
+      spawnRipple(from.x, from.y, 54, [130, 186, 134]);
+      streak += 1;
+      if (streak > save.maxCombo) { save.maxCombo = streak; flushSave(); }
+      if (streak >= 4 && streak % 2 === 0) { save.fish += 2; flushSave(); }
       if (cat) cat.nudge('happy');
-      else if (r.binCompleted || streak >= 3) companionPopT = 0.35;
+      else if (r.binCompleted || streak >= 3) {
+        companionPopT = 0.44;
+        companionSpeech = pickCatLine(companionCatId, 'cheer', streak);
+        companionSpeechT = 2.0;
+      }
 
-      const pitch = Math.min(1.45, 1 + Math.max(0, streak - 1) * 0.06);
+      const pitch = Math.min(1.48, 1 + Math.max(0, streak - 1) * 0.06);
       if (r.status === 'won') { handleWinRecord(); playSfx('win'); celebrateWin(); }
       else if (r.binCompleted) playSfx('binfull');
       else if (streak >= 3) playSfx('combo', pitch);
@@ -638,8 +792,12 @@
 
       detectBinSwaps();
       const to = binScreenPos(r.target);
-      fxs.push({ kind: 'fly', type: spec.type, category: spec.category, size, from, to, t: 0, dur: 0.25, binIndex: r.target, binCompleted: !!r.binCompleted });
-      if (streak >= 3) spawnFloat(to.x, to.y + 44, '连收 ×' + streak + '!', [218, 122, 46]);
+      fxs.push({
+        kind: 'fly', type: spec.type, category: spec.category, size, from, to,
+        t: 0, dur: 0.26, binIndex: r.target, binCompleted: !!r.binCompleted,
+        spinDir: to.x >= from.x ? 1 : -1, trailT: 0,
+      });
+      if (streak >= 3) comboBanner = { text: streak >= 4 && streak % 2 === 0 ? `连收 ×${streak}! +2🐟` : `连收 ×${streak}!`, t: 0, dur: 0.95 };
     }
 
     function onTapUndo() {
@@ -652,7 +810,8 @@
       const spec = state.items[restored];
       if (spec && state.itemStatus[restored] === 'board') {
         const p = roomToDesign(spec.x, spec.y);
-        fxs.push({ kind: 'pop', type: spec.type, category: spec.category, size: itemW(spec) * ROOM_SCALE * ITEM_DRAW_SCALE, from: p, to: p, t: 0, dur: 0.16, binIndex: -1, binCompleted: false });
+        spawnRipple(p.x, p.y, 52, COLOR.brown);
+        fxs.push({ kind: 'pop', type: spec.type, category: spec.category, size: itemW(spec) * ROOM_SCALE * ITEM_DRAW_SCALE, from: p, to: p, t: 0, dur: 0.18, binIndex: -1, binCompleted: false, spinDir: 1, trailT: 0 });
         spawnFloat(p.x, p.y + 42, '已撤回', COLOR.brown);
       }
       flashHint('已撤回上一步（剩余 ' + state.undosLeft + ' 次）');
@@ -680,15 +839,21 @@
       const moves = shuffleBoardSafely(state);
       if (!moves.length) { playSfx('tap'); flashHint('当前布局已经很合适啦'); return; }
       playSfx('combo');
+      spawnRipple(0, 10, 190, [130, 186, 134]);
+      burstParticles({ x: 0, y: 10 }, 12, 'sparkle');
       catfightFlying = [];
       for (const m of moves) {
         const spec = state.items[m.itemIndex];
         if (!spec) continue;
-        fxs.push({ kind: 'fly', type: spec.type, category: spec.category, size: itemW(spec) * ROOM_SCALE * ITEM_DRAW_SCALE, from: roomToDesign(m.from.x, m.from.y), to: roomToDesign(m.to.x, m.to.y), t: 0, dur: 0.26, binIndex: -1, binCompleted: false });
+        fxs.push({
+          kind: 'fly', type: spec.type, category: spec.category, size: itemW(spec) * ROOM_SCALE * ITEM_DRAW_SCALE,
+          from: roomToDesign(m.from.x, m.from.y), to: roomToDesign(m.to.x, m.to.y),
+          t: 0, dur: 0.28, binIndex: -1, binCompleted: false, spinDir: 1, trailT: 0,
+        });
         catfightFlying.push(m.itemIndex);
       }
-      catfightFlyTimer = 0.29;
-      spawnFloat(0, 20, '整理洗牌！', [96, 162, 102]);
+      catfightFlyTimer = 0.31;
+      spawnFloat(0, 32, '微风整理！', [96, 162, 102]);
       flashHint('已重新整理地毯，把需要的物品翻到上层啦！');
     }
 
@@ -697,6 +862,8 @@
       const wasLost = state.status === 'lost';
       if (state.grantTemporarySlots(1)) {
         playSfx('win');
+        spawnRipple(0, SLOT_Y, 120, [130, 186, 134]);
+        burstParticles({ x: 0, y: SLOT_Y }, 10, 'confetti');
         flashHint((wasLost ? '复活成功！多一格继续整理' : '获得临时暂存槽 +1') + '（网页预览模拟）');
         spawnFloat(0, SLOT_Y + 70, '+1 暂存槽!', [104, 162, 108]);
       } else flashHint('当前局面加一格也解不开，建议重玩本关');
@@ -707,24 +874,34 @@
       const r = cat.tap();
       if (r.cancelled) {
         playSfx('cat');
-        save.catsShooed += 1; flushSave();
+        save.catsShooed += 1;
+        save.fish += SHOO_FISH_REWARD;
+        flushSave();
         const active = catViews[clamp(Math.floor(cat.activeCat), 0, Math.max(0, catViews.length - 1))];
-        if (active) spawnFloat(active.pos.x, active.pos.y + 46, '赶走啦!', [230, 118, 94]);
-        flashHint(r.catfight ? '拦住猫咪打架啦！' : '成功赶走猫咪！本关还剩 ' + cat.quotaLeft + ' 次捣乱机会');
+        if (active) {
+          spawnRipple(active.pos.x, active.pos.y, 76, [234, 128, 108]);
+          burstParticles(active.pos, 7, 'dust');
+          burstParticles(active.pos, 5, 'star');
+          const line = pickCatLine(active.id, 'shoo', save.catsShooed);
+          active.speech = line;
+          active.speechT = 1.6;
+          spawnFloat(active.pos.x, active.pos.y + 62, `+${SHOO_FISH_REWARD} 小鱼干!`, [226, 138, 46]);
+        }
+        flashHint(r.catfight ? `成功拦住四猫暴走！赢 +${SHOO_FISH_REWARD} 小鱼干` : `赶走小猫 +${SHOO_FISH_REWARD} 鱼干！本关还剩 ${cat.quotaLeft} 次`);
         return true;
       }
       if (r.reason === 'too-late') { playSfx('cat'); flashHint('已经来不及拦住啦'); return true; }
       return false;
     }
 
-    // ===== 猫咪更新 =====
+    // ===== 猫咪状态与活体动作更新 =====
     function fightRingPos(i, n) {
       const ang = (Math.PI * 2 * i) / Math.max(1, n) - Math.PI / 2;
-      return { x: Math.cos(ang) * 62, y: ROOM_MIN_Y + 90 + Math.sin(ang) * 42 };
+      return { x: Math.cos(ang) * 66, y: ROOM_MIN_Y + 120 + Math.sin(ang) * 44 };
     }
     function fightChaosPos(i) {
       const w = ROOM_MAX_X - ROOM_MIN_X, h = ROOM_MAX_Y - ROOM_MIN_Y;
-      const fx = [0.12, 0.88, 0.22, 0.78], fy = [0.18, 0.28, 0.82, 0.72];
+      const fx = [0.14, 0.86, 0.24, 0.76], fy = [0.22, 0.30, 0.78, 0.70];
       return { x: ROOM_MIN_X + w * fx[i % 4], y: ROOM_MIN_Y + h * fy[i % 4] };
     }
     function catTarget() {
@@ -732,7 +909,7 @@
       const i = cat.targetItem;
       if (i >= 0 && state.items[i]) {
         const spec = state.items[i], p = roomToDesign(spec.x, spec.y);
-        const off = (itemW(spec) * ROOM_SCALE * ITEM_DRAW_SCALE) / 2 + CAT_RADIUS - 6;
+        const off = (itemW(spec) * ROOM_SCALE * ITEM_DRAW_SCALE) / 2 + CAT_RADIUS - 4;
         catAnchor = { x: clamp(p.x - off, loX, hiX), y: clamp(p.y - off, loY, hiY) };
         return catAnchor;
       }
@@ -744,42 +921,62 @@
       if (!cat || !state || state.status !== 'playing' || showSettings) return;
       cat.update(dt);
       for (const e of cat.drainEvents()) {
-        if (e.type === 'mischief') { playSfx('cat'); hintMove = null; flashHint('哎呀！猫咪把一件物品扒拉走了'); }
-        else if (e.type === 'nudge') { nudgeKind = e.kind; nudgeT = 0; if (e.kind === 'curious') nudgeDir = -nudgeDir; nudgeCatIdx = Math.floor(Math.random() * Math.max(1, catViews.length)); }
-        else if (e.type === 'CATFIGHT_WARN') { fightPhase = 'warn'; fightT = 0; playSfx('cat'); flashHint('猫咪要打架了！快点任意一只猫拦下来！', 3.0); }
-        else if (e.type === 'CATFIGHT_FALLBACK') flashHint('猫咪只弄乱了一点点', 2.0);
+        if (e.type === 'mischief') {
+          playSfx('cat'); hintMove = null;
+          const active = catViews[clamp(Math.floor(cat.activeCat), 0, Math.max(0, catViews.length - 1))];
+          if (active) burstParticles(active.pos, 8, 'dust');
+          flashHint('哎呀！调皮小猫把一件物品扒拉走了');
+        } else if (e.type === 'nudge') {
+          nudgeKind = e.kind; nudgeT = 0;
+          if (e.kind === 'curious') nudgeDir = -nudgeDir;
+          nudgeCatIdx = Math.floor(Math.random() * Math.max(1, catViews.length));
+        } else if (e.type === 'CATFIGHT_WARN') {
+          fightPhase = 'warn'; fightT = 0; playSfx('cat');
+          flashHint('警报！四只猫要打起来了，快点任意一只猫拦下来！', 3.2);
+        } else if (e.type === 'CATFIGHT_FALLBACK') flashHint('猫咪只弄乱了一点点', 2.0);
         else if (e.type === 'CATFIGHT_START') {
           fightPhase = 'fight'; fightT = 0; hintMove = null; playSfx('cat');
-          shakeAmp = 6; shakeDur = 0.35; shakeT = 0; catfightFlying = [];
+          shakeAmp = 8; shakeDur = 0.42; shakeT = 0; catfightFlying = [];
+          burstParticles({ x: 0, y: ROOM_MIN_Y + 130 }, 16, 'dust');
+          burstParticles({ x: 0, y: ROOM_MIN_Y + 130 }, 10, 'star');
           for (const m of e.items) {
             const spec = state.items[m.itemIndex];
             if (!spec) continue;
-            fxs.push({ kind: 'fly', type: spec.type, category: spec.category, size: itemW(spec) * ROOM_SCALE * ITEM_DRAW_SCALE, from: roomToDesign(m.from.x, m.from.y), to: roomToDesign(m.to.x, m.to.y), t: 0, dur: 0.25, binIndex: -1, binCompleted: false });
+            fxs.push({
+              kind: 'fly', type: spec.type, category: spec.category, size: itemW(spec) * ROOM_SCALE * ITEM_DRAW_SCALE,
+              from: roomToDesign(m.from.x, m.from.y), to: roomToDesign(m.to.x, m.to.y),
+              t: 0, dur: 0.28, binIndex: -1, binCompleted: false, spinDir: 1, trailT: 0,
+            });
             catfightFlying.push(m.itemIndex);
           }
-          catfightFlyTimer = 0.28;
+          catfightFlyTimer = 0.31;
         } else if (e.type === 'CATFIGHT_END') {
           fightPhase = 'return'; fightT = 0;
           for (const v of catViews) v.from = { ...v.pos };
           catfightFlying = []; catfightFlyTimer = 0;
-          flashHint(e.cancelled ? '拦住啦，猫咪散开了' : '猫咪打了一架，物品位置变乱了！');
+          flashHint(e.cancelled ? '拦住啦，猫咪乖乖散开了' : '四猫打了一架，客厅物品位置变乱了！');
         }
       }
       if (cat.isGone) return;
       catClock += dt;
       if (fightPhase !== 'none') fightT += dt;
-      if (nudgeKind) { nudgeT += dt; if (nudgeT >= (nudgeKind === 'happy' ? 0.3 : 0.4)) { nudgeKind = ''; nudgeT = 0; } }
+      if (nudgeKind) { nudgeT += dt; if (nudgeT >= (nudgeKind === 'happy' ? 0.35 : 0.45)) { nudgeKind = ''; nudgeT = 0; } }
       const hasActive = cat.activeCat >= 0 && cat.state !== 'IDLE';
       const activeIdx = hasActive ? clamp(Math.floor(cat.activeCat), 0, catViews.length - 1) : -1;
       if (cat.state !== lastCatState) {
         if (activeIdx >= 0 && (cat.state === 'WALK' || cat.state === 'RUN_AWAY')) catViews[activeIdx].from = { ...catViews[activeIdx].pos };
-        if (cat.state === 'WALK') flashHint('猫咪盯上东西了！快点它赶走！', 2.2);
+        if (cat.state === 'WALK' && activeIdx >= 0) {
+          catViews[activeIdx].speech = pickCatLine(catViews[activeIdx].id, 'mischief', Math.floor(catClock));
+          catViews[activeIdx].speechT = 2.0;
+          flashHint(`${getCatProfile(catViews[activeIdx].id).name} 盯上东西了！快点它赶走！`, 2.4);
+        }
         if (cat.state === 'IDLE') catAnchor = null;
         lastCatState = cat.state;
       }
       const target = catTarget();
       for (let i = 0; i < catViews.length; i++) {
         const v = catViews[i], isActive = i === activeIdx;
+        if (v.speechT > 0) v.speechT = Math.max(0, v.speechT - dt);
         let px = v.home.x, py = v.home.y;
         if (fightPhase === 'warn') {
           const ring = fightRingPos(i, catViews.length), k = smoothStep(Math.min(1, fightT / 0.45));
@@ -788,7 +985,7 @@
           const ring = fightRingPos(i, catViews.length), ch = fightChaosPos(i), e = smoothStep(Math.min(1, fightT / 0.35));
           px = ring.x + (ch.x - ring.x) * e; py = ring.y + (ch.y - ring.y) * e;
           const tail = fightT - 0.35;
-          if (tail > 0) { const ramp = Math.min(1, tail / 0.12); px += Math.sin(tail * 42 + v.bob) * 5 * ramp; py += Math.cos(tail * 37 + v.bob) * 4 * ramp; }
+          if (tail > 0) { const ramp = Math.min(1, tail / 0.12); px += Math.sin(tail * 42 + v.bob) * 6 * ramp; py += Math.cos(tail * 37 + v.bob) * 5 * ramp; }
         } else if (fightPhase === 'return') {
           const k = smoothStep(Math.min(1, fightT / 0.45));
           px = v.from.x + (v.home.x - v.from.x) * k; py = v.from.y + (v.home.y - v.from.y) * k;
@@ -798,6 +995,17 @@
           else if (cat.state === 'RUN_AWAY') { px = v.from.x + (v.home.x - v.from.x) * cat.progress; py = v.from.y + (v.home.y - v.from.y) * cat.progress; }
           else if (cat.state !== 'IDLE') { px = target.x; py = target.y; }
         }
+        const dx = px - v.lastX, dy = py - v.lastY;
+        const moved = Math.hypot(dx, dy);
+        if (Math.abs(dx) > 0.35) v.dirX = dx >= 0 ? 1 : -1;
+        if (moved > 1.2) {
+          v.pawTimer += dt;
+          if (v.pawTimer >= 0.16) {
+            v.pawTimer = 0;
+            spawnPawPrint(v.lastX, v.lastY - 22, Math.atan2(-dy, dx));
+          }
+        }
+        v.lastX = px; v.lastY = py;
         v.pos.x = px; v.pos.y = py;
       }
     }
@@ -819,7 +1027,6 @@
       if (fill) { ctx.fillStyle = fill; ctx.fill(); }
       if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
     }
-    /** 轻盈奶白绘本纸卡：柔扩散暖阴影 + 1.5px 极细饼干边 */
     function drawSoftCard(dx, dy, w, h, r = 28, fill = '#fffdf8', border = 'rgba(212,178,140,0.42)', shadowBlur = 22, shadowY = 8) {
       const p = toCanvas(dx, dy);
       ctx.save();
@@ -838,7 +1045,6 @@
         ctx.stroke();
       }
     }
-    /** 柔和椭圆接触阴影（地毯上的物品/猫/箱子专用） */
     function drawContactShadow(dx, dy, rx, ry, alpha = 0.2) {
       const p = toCanvas(dx, dy);
       ctx.save();
@@ -857,24 +1063,80 @@
       const startY = p.y - ((lines.length - 1) * lh) / 2;
       lines.forEach((line, idx) => ctx.fillText(line, p.x, startY + idx * lh));
     }
-    /** 绘本贴纸描边字（直接浮在阳光客厅上，无需笨重标题框） */
     function drawStickerText(text, dx, dy, size, fill = COLOR.text, strokeColor = '#fffdf8', strokeWidth = 11) {
       const p = toCanvas(dx, dy);
       ctx.save();
       ctx.font = `800 ${size}px "PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.lineJoin = 'round';
-      ctx.miterLimit = 2;
-      ctx.shadowColor = 'rgba(116, 78, 46, 0.22)';
-      ctx.shadowBlur = 12;
-      ctx.shadowOffsetY = 4;
-      ctx.lineWidth = strokeWidth;
-      ctx.strokeStyle = strokeColor;
-      ctx.strokeText(text, p.x, p.y);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.lineJoin = 'round'; ctx.miterLimit = 2;
+      ctx.shadowColor = 'rgba(116, 78, 46, 0.22)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 4;
+      ctx.lineWidth = strokeWidth; ctx.strokeStyle = strokeColor; ctx.strokeText(text, p.x, p.y);
       ctx.shadowColor = 'transparent';
       ctx.fillStyle = Array.isArray(fill) ? rgba(fill) : fill;
       ctx.fillText(text, p.x, p.y);
+      ctx.restore();
+    }
+    /** 精致手绘猫咪对话气泡（带底部小三角，不遮脸） */
+    function drawSpeechBubble(dx, dy, text, borderCol = 'rgba(212,178,140,0.65)', textCol = COLOR.text) {
+      if (!text) return;
+      const p = toCanvas(dx, dy);
+      ctx.save();
+      ctx.font = '700 16px "PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif';
+      const tw = ctx.measureText(text).width;
+      const bw = Math.max(76, Math.min(248, tw + 26));
+      const bh = 34;
+      const bx = clamp(p.x, bw / 2 + 12, visW - bw / 2 - 12);
+      const by = clamp(p.y, bh / 2 + 16, visH - bh / 2 - 16);
+      ctx.shadowColor = 'rgba(116, 78, 46, 0.16)';
+      ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
+      roundRectPath(bx - bw / 2, by - bh / 2, bw, bh, 17);
+      ctx.fillStyle = 'rgba(255, 253, 248, 0.96)';
+      ctx.fill();
+      ctx.shadowColor = 'transparent';
+      ctx.strokeStyle = borderCol; ctx.lineWidth = 1.6; ctx.stroke();
+      // 底部小尾巴三角
+      const tx = clamp(p.x, bx - bw / 2 + 18, bx + bw / 2 - 18);
+      ctx.beginPath();
+      ctx.moveTo(tx - 6, by + bh / 2 - 1);
+      ctx.lineTo(tx, by + bh / 2 + 7);
+      ctx.lineTo(tx + 6, by + bh / 2 - 1);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(255, 253, 248, 0.96)';
+      ctx.fill();
+      ctx.fillStyle = Array.isArray(textCol) ? rgba(textCol) : textCol;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(text, bx, by + 1);
+      ctx.restore();
+    }
+    /** 手绘可爱小猫爪印（用于地毯行走轨迹） */
+    function drawPawStamp(cx, cy, r, angle, alpha) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(angle);
+      ctx.fillStyle = `rgba(142, 98, 68, ${alpha})`;
+      ctx.beginPath(); ctx.ellipse(0, 2, r * 0.65, r * 0.52, 0, 0, Math.PI * 2); ctx.fill();
+      const toes = [[-0.65, -0.55], [-0.22, -0.82], [0.22, -0.82], [0.65, -0.55]];
+      for (const [ox, oy] of toes) {
+        ctx.beginPath(); ctx.arc(ox * r, oy * r, r * 0.27, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+    /** 手绘小鱼干图标 */
+    function drawFishIcon(cx, cy, sz = 11) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.fillStyle = '#e89541';
+      ctx.beginPath();
+      ctx.ellipse(-2, 0, sz * 0.72, sz * 0.44, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(sz * 0.42, 0);
+      ctx.lineTo(sz * 0.95, -sz * 0.42);
+      ctx.lineTo(sz * 0.95, sz * 0.42);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#fffdf8';
+      ctx.beginPath(); ctx.arc(-sz * 0.38, -sz * 0.1, sz * 0.13, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
     }
     function drawStar(cx, cy, r, fill, stroke) {
@@ -887,6 +1149,17 @@
       ctx.closePath();
       if (fill) { ctx.fillStyle = fill; ctx.fill(); }
       if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke(); }
+    }
+    function drawFourStar(cx, cy, r, fill) {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - r);
+      ctx.quadraticCurveTo(cx + r * 0.15, cy - r * 0.15, cx + r, cy);
+      ctx.quadraticCurveTo(cx + r * 0.15, cy + r * 0.15, cx, cy + r);
+      ctx.quadraticCurveTo(cx - r * 0.15, cy + r * 0.15, cx - r, cy);
+      ctx.quadraticCurveTo(cx - r * 0.15, cy - r * 0.15, cx, cy - r);
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
     }
     function drawHeart(cx, cy, r, fill) {
       ctx.save();
@@ -905,37 +1178,29 @@
         const x = p.x + (i - (total - 1) / 2) * gap;
         const delay = i * 0.15;
         const lit = i < got && animT >= delay;
-        const pop = lit && animT - delay < 0.32 ? 1 + 0.34 * Math.sin(Math.PI * ((animT - delay) / 0.32)) : 1;
+        const pop = lit && animT - delay < 0.34 ? 1 + 0.36 * Math.sin(Math.PI * ((animT - delay) / 0.34)) : 1;
         drawStar(x, p.y, r * pop, lit ? '#f6c244' : '#ece2d2', lit ? '#d99326' : 'rgba(180,152,126,0.45)');
       }
     }
     function addHit(dx, dy, w, h, onClick) { hitBoxes.push({ x1: dx - w / 2, y1: dy - h / 2, x2: dx + w / 2, y2: dy + h / 2, onClick }); }
 
-    /** 轻盈磨砂奶白药丸小按钮 */
     function drawPillBtn(text, dx, dy, w, h, onClick, fill = 'rgba(255,253,248,0.94)', textColor = COLOR.text, border = 'rgba(212,178,140,0.48)', fontSize = 18) {
       const p = toCanvas(dx, dy);
       ctx.save();
-      ctx.shadowColor = 'rgba(116, 78, 46, 0.11)';
-      ctx.shadowBlur = 10;
-      ctx.shadowOffsetY = 3;
+      ctx.shadowColor = 'rgba(116, 78, 46, 0.11)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
       roundRectPath(p.x - w / 2, p.y - h / 2, w, h, h / 2);
-      ctx.fillStyle = fill;
-      ctx.fill();
+      ctx.fillStyle = fill; ctx.fill();
       ctx.restore();
       if (border) {
         roundRectPath(p.x - w / 2, p.y - h / 2, w, h, h / 2);
-        ctx.strokeStyle = border;
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
+        ctx.strokeStyle = border; ctx.lineWidth = 1.5; ctx.stroke();
       }
       drawText(text, dx, dy, fontSize, textColor, '700');
       addHit(dx, dy, w, h, onClick);
     }
 
-    /** 蜂蜜暖橘果冻胶囊主按钮（零粗棕边框，光泽通透） */
     function drawPrimaryPill(text, dx, dy, w, h, onClick, variant = 'honey', scale = 1, fontSize = 28) {
-      const cp = toCanvas(dx, dy);
-      const r = h / 2;
+      const cp = toCanvas(dx, dy), r = h / 2;
       const themes = {
         honey: { top: '#f6b95c', bot: '#e78d3c', cushion: '#c86f24', shadow: 'rgba(220,124,42,0.34)', text: '#ffffff' },
         mint:  { top: '#8fcf93', bot: '#6fb876', cushion: '#54965b', shadow: 'rgba(104,174,110,0.32)', text: '#ffffff' },
@@ -943,39 +1208,26 @@
       };
       const th = themes[variant] || themes.honey;
       ctx.save();
-      ctx.translate(cp.x, cp.y);
-      ctx.scale(scale, scale);
-      ctx.translate(-cp.x, -cp.y);
-
-      // 柔和投影 + Q弹底垫
+      ctx.translate(cp.x, cp.y); ctx.scale(scale, scale); ctx.translate(-cp.x, -cp.y);
       ctx.save();
-      ctx.shadowColor = th.shadow;
-      ctx.shadowBlur = 18;
-      ctx.shadowOffsetY = 8;
+      ctx.shadowColor = th.shadow; ctx.shadowBlur = 18; ctx.shadowOffsetY = 8;
       roundRectPath(cp.x - w / 2, cp.y - h / 2 + 4, w, h, r);
-      ctx.fillStyle = th.cushion;
-      ctx.fill();
+      ctx.fillStyle = th.cushion; ctx.fill();
       ctx.restore();
 
-      // 渐变主体
       const grad = ctx.createLinearGradient(0, cp.y - h / 2, 0, cp.y + h / 2);
-      grad.addColorStop(0, th.top);
-      grad.addColorStop(1, th.bot);
+      grad.addColorStop(0, th.top); grad.addColorStop(1, th.bot);
       roundRectPath(cp.x - w / 2, cp.y - h / 2, w, h, r);
-      ctx.fillStyle = grad;
-      ctx.fill();
+      ctx.fillStyle = grad; ctx.fill();
 
-      // 柔和顶部高光带
       roundRectPath(cp.x - w / 2 + 16, cp.y - h / 2 + 5, w - 32, h * 0.34, h * 0.17);
       ctx.fillStyle = variant === 'soft' ? 'rgba(255,255,255,0.65)' : 'rgba(255,255,255,0.24)';
       ctx.fill();
-
       drawText(text, dx, dy + 1, fontSize, th.text, '800');
       ctx.restore();
       addHit(dx, dy, w, h, onClick);
     }
 
-    /** 阳光客厅背景：让 room.jpg 完整呼吸，只用羽化云雾托起顶/底界面 */
     function drawBg(kind) {
       ctx.fillStyle = '#fffbf4';
       ctx.fillRect(0, 0, visW, visH);
@@ -985,86 +1237,81 @@
         ctx.drawImage(imgs.bg, (visW - bw) / 2, (visH - bh) / 2, bw, bh);
       }
       if (kind === 'home') {
-        // 顶部柔和阳光白雾渐变（让标题清晰，同时客厅窗户和地毯完全通透）
         const topG = ctx.createLinearGradient(0, 0, 0, visH * 0.32);
         topG.addColorStop(0, 'rgba(255,250,242,0.82)');
         topG.addColorStop(0.65, 'rgba(255,250,242,0.34)');
         topG.addColorStop(1, 'rgba(255,250,242,0)');
-        ctx.fillStyle = topG;
-        ctx.fillRect(0, 0, visW, visH * 0.32);
+        ctx.fillStyle = topG; ctx.fillRect(0, 0, visW, visH * 0.32);
 
         const botG = ctx.createLinearGradient(0, visH * 0.66, 0, visH);
         botG.addColorStop(0, 'rgba(255,248,238,0)');
         botG.addColorStop(0.55, 'rgba(255,248,238,0.52)');
         botG.addColorStop(1, 'rgba(255,248,238,0.9)');
-        ctx.fillStyle = botG;
-        ctx.fillRect(0, visH * 0.66, visW, visH * 0.34);
+        ctx.fillStyle = botG; ctx.fillRect(0, visH * 0.66, visW, visH * 0.34);
       } else if (kind === 'select') {
-        ctx.fillStyle = 'rgba(255, 250, 242, 0.86)';
+        ctx.fillStyle = 'rgba(255, 250, 242, 0.88)';
         ctx.fillRect(0, 0, visW, visH);
       } else if (kind === 'play') {
-        // 顶部羽化奶油云雾（取代旧版厚重不透明大矩形）
         const topG = ctx.createLinearGradient(0, 0, 0, visH * 0.34);
         topG.addColorStop(0, 'rgba(255,250,242,0.92)');
         topG.addColorStop(0.68, 'rgba(255,250,242,0.68)');
         topG.addColorStop(1, 'rgba(255,250,242,0)');
-        ctx.fillStyle = topG;
-        ctx.fillRect(0, 0, visW, visH * 0.34);
+        ctx.fillStyle = topG; ctx.fillRect(0, 0, visW, visH * 0.34);
 
-        // 底部轻盈奶油漂浮托盘
         drawSoftCard(0, -472, 672, 232, 30, 'rgba(255,252,246,0.93)', 'rgba(212,178,140,0.4)', 24, 10);
+      }
+      // 阳光微尘粒子（home & play）
+      if (kind === 'home' || kind === 'play') {
+        ctx.save();
+        for (const m of sunMotes) {
+          const mp = toCanvas(m.x, m.y);
+          const a = 0.16 + 0.16 * Math.sin(uiClock * 1.8 + m.phase);
+          ctx.fillStyle = `rgba(255, 244, 206, ${a})`;
+          ctx.beginPath(); ctx.arc(mp.x, mp.y, m.r, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
       }
     }
 
-    /**
-     * 核心重制：透明手绘 PNG 物品直接落在地毯/托盘上！
-     * 零白色方框、零黑色方遮罩，只用柔椭圆接触阴影 + 轮廓级自然变暗 + 暖金微光！
-     */
-    function drawItem(dx, dy, w, h, spec, blocked, locked, readyHighlight, withShadow, matchable) {
+    function drawItem(dx, dy, w, h, spec, blocked, locked, readyHighlight, withShadow, matchable, angleRad = 0) {
       const p = toCanvas(dx, dy);
       const artSz = Math.round(Math.min(w, h) * (blocked ? 0.92 : 1.0));
 
-      // 1. 可直收暖光晕 / 暂存槽可收薄荷微光（柔和径向光晕，绝不是生硬绿方框）
       if (readyHighlight) {
         const g = ctx.createRadialGradient(p.x, p.y, artSz * 0.1, p.x, p.y, artSz * 0.62);
-        g.addColorStop(0, 'rgba(130, 198, 136, 0.38)');
-        g.addColorStop(1, 'rgba(130, 198, 136, 0)');
-        ctx.fillStyle = g;
-        ctx.beginPath(); ctx.arc(p.x, p.y, artSz * 0.62, 0, Math.PI * 2); ctx.fill();
+        g.addColorStop(0, 'rgba(130, 198, 136, 0.4)'); g.addColorStop(1, 'rgba(130, 198, 136, 0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, artSz * 0.62, 0, Math.PI * 2); ctx.fill();
       } else if (matchable) {
+        const pulse = 0.3 + 0.08 * Math.sin(uiClock * 3.8);
         const g = ctx.createRadialGradient(p.x, p.y + 4, artSz * 0.08, p.x, p.y + 4, artSz * 0.56);
-        g.addColorStop(0, 'rgba(255, 224, 132, 0.34)');
-        g.addColorStop(1, 'rgba(255, 224, 132, 0)');
-        ctx.fillStyle = g;
-        ctx.beginPath(); ctx.arc(p.x, p.y + 4, artSz * 0.56, 0, Math.PI * 2); ctx.fill();
+        g.addColorStop(0, `rgba(255, 224, 132, ${pulse})`); g.addColorStop(1, 'rgba(255, 224, 132, 0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y + 4, artSz * 0.56, 0, Math.PI * 2); ctx.fill();
       }
 
-      // 2. 柔椭圆接触阴影
       if (withShadow) {
         const depthShift = Math.min(3, spec.layer || 0) * 1.5;
-        drawContactShadow(dx + 2, dy - artSz * 0.36 - depthShift, artSz * 0.36, artSz * 0.13, blocked ? 0.12 : 0.22);
+        drawContactShadow(dx + 2, dy - artSz * 0.36 - depthShift, artSz * 0.35, artSz * 0.12, blocked ? 0.11 : 0.21);
       }
 
-      // 3. 原画 PNG 本体（被压住时沿真实轮廓自然着色变暗，无方遮罩）
       const rawIm = imgs.items[spec.type];
       if (rawIm) {
         const im = blocked ? getTintedImage(rawIm, 'rgba(68, 48, 34, 0.44)') : rawIm;
         ctx.save();
+        ctx.translate(p.x, p.y);
+        if (angleRad) ctx.rotate(angleRad);
         if (locked) ctx.globalAlpha = 0.62;
         else if (blocked) ctx.globalAlpha = 0.88;
-        ctx.drawImage(im, p.x - artSz / 2, p.y - artSz / 2, artSz, artSz);
+        ctx.drawImage(im, -artSz / 2, -artSz / 2, artSz, artSz);
         ctx.restore();
       } else {
         drawSoftCard(dx, dy, artSz * 0.85, artSz * 0.85, 16, '#fffdf8', 'rgba(212,178,140,0.5)', 8, 3);
         drawText(ITEM_NAME[spec.type] || spec.type, dx, dy, 20, COLOR.text);
       }
 
-      // 4. 关键物品小巧暖金星标
       if (spec.key) {
         const sx = p.x + artSz * 0.33, sy = p.y - artSz * 0.33;
         ctx.save();
-        ctx.shadowColor = 'rgba(204,118,46,0.35)';
-        ctx.shadowBlur = 6;
+        ctx.shadowColor = 'rgba(204,118,46,0.35)'; ctx.shadowBlur = 6;
         ctx.beginPath(); ctx.arc(sx, sy, 11, 0, Math.PI * 2);
         ctx.fillStyle = '#f5b841'; ctx.fill();
         ctx.lineWidth = 2; ctx.strokeStyle = '#fffdf8'; ctx.stroke();
@@ -1073,17 +1320,17 @@
       }
     }
 
-    // ===== 1. 合规启动页（清爽绘本卡片） =====
+    // ===== 1. 合规启动页 =====
     function renderSplash() {
       ctx.fillStyle = '#fffbf4';
       ctx.fillRect(0, 0, visW, visH);
-
-      // 顶部可爱纸箱奶牛猫徽章
       const catIm = imgs.cat.tux_idle || imgs.cat.idle;
       if (catIm) {
-        drawContactShadow(0, 466, 52, 16, 0.14);
-        const cp = toCanvas(0, 514 + Math.sin(uiClock * 2.4) * 4);
-        ctx.drawImage(catIm, cp.x - 62, cp.y - 62, 124, 124);
+        const cp = toCanvas(0, 514 + Math.sin(uiClock * 2.4) * 3);
+        const b = Math.sin(uiClock * 2.6) * 0.03;
+        ctx.save(); ctx.translate(cp.x, cp.y); ctx.scale(1 + b, 1 - b);
+        ctx.drawImage(catIm, -66, -66, 132, 132);
+        ctx.restore();
       }
       drawText(GAME_CONFIG.gameName, 0, 396, 54, COLOR.text, '800');
       drawText('日系水彩治愈收纳 · 适龄提示 ' + GAME_CONFIG.ageRating, 0, 336, 20, COLOR.brown, '600');
@@ -1098,11 +1345,11 @@
       drawText('游戏类型：' + GAME_CONFIG.publishInfo, 0, -158, 19, COLOR.brown, '500');
       drawText('版本号：v' + GAME_CONFIG.version + '  ·  适龄提示：' + GAME_CONFIG.ageRating, 0, -196, 18, COLOR.wood, '600');
 
-      if (assetsReady) drawPrimaryPill('开始整理', 0, -346, 330, 84, () => { playSfx('tap'); showHome(); }, 'honey', 1, 28);
-      else drawText('正在准备阳光客厅，请稍候…', 0, -346, 22, COLOR.brown);
+      if (assetsReady) drawPrimaryPill('进入阳光客厅', 0, -346, 330, 84, () => { playSfx('tap'); showHome(); }, 'honey', 1, 28);
+      else drawText('正在铺开阳光地毯，请稍候…', 0, -346, 22, COLOR.brown);
     }
 
-    // ===== 2. 全新通透治愈首页（客厅全露 + 贴纸标题 + 4猫趴地毯任撸 + 悬浮底栏） =====
+    // ===== 2. 全新活体猫咪治愈首页 =====
     function renderHome() {
       drawBg('home');
       const totalStars = getTotalStars(), maxStars = Math.max(1, levels.length) * 3;
@@ -1110,144 +1357,367 @@
       const today = todayDateKey(), dailyDone = save.dailyDoneDate === today;
       const topSafeY = Math.min(596, visH / 2 - (tallMode ? 120 : 62));
 
-      // 顶部：左侧设置药丸 + 中央段位星级胶囊
-      drawPillBtn('设置', -288, topSafeY, 102, 42, () => { playSfx('tap'); showSettings = true; confirmReset = false; }, 'rgba(255,253,248,0.92)', COLOR.text, 'rgba(212,178,140,0.45)', 18);
+      // 顶栏：设置 + 段位星级 + 小鱼干余额
+      drawPillBtn('设置', -292, topSafeY, 96, 42, () => { playSfx('tap'); showSettings = true; confirmReset = false; }, 'rgba(255,253,248,0.92)', COLOR.text, 'rgba(212,178,140,0.45)', 17);
 
-      drawSoftCard(16, topSafeY, 376, 44, 22, 'rgba(255,253,248,0.92)', 'rgba(212,178,140,0.42)', 12, 4);
-      const starP = toCanvas(-146, topSafeY);
-      drawStar(starP.x, starP.y, 10, '#f5b841', '#d99326');
-      drawText(`${rank.title}  ·  ${totalStars} / ${maxStars}`, 26, topSafeY, 19, COLOR.text, '700');
+      drawSoftCard(-44, topSafeY, 344, 42, 21, 'rgba(255,253,248,0.92)', 'rgba(212,178,140,0.42)', 12, 4);
+      const sp = toCanvas(-194, topSafeY);
+      drawStar(sp.x, sp.y, 9.5, '#f5b841', '#d99326');
+      drawText(`${rank.title} · ${totalStars}/${maxStars}`, -32, topSafeY, 18, COLOR.text, '700');
 
-      // 绘本白边贴纸标题（无死板标题框，直接融入阳光客厅）
+      drawSoftCard(214, topSafeY, 146, 42, 21, 'rgba(255,247,228,0.95)', 'rgba(238,154,72,0.52)', 12, 4);
+      const fp = toCanvas(164, topSafeY);
+      drawFishIcon(fp.x, fp.y, 11);
+      drawText(String(save.fish), 226, topSafeY, 19, [196, 110, 36], '800');
+      addHit(214, topSafeY, 146, 42, () => { playSfx('tap'); showGallery('cats'); });
+
+      // 绘本白边贴纸标题
       drawStickerText(GAME_CONFIG.gameName, 0, 448, 70, COLOR.text, '#fffdf8', 14);
-      drawSoftCard(0, 376, 408, 40, 20, 'rgba(255,253,248,0.86)', 'rgba(212,178,140,0.34)', 10, 3);
-      drawText('把凌乱客厅和调皮小猫，一起收进箱子', 0, 376, 19, COLOR.brown, '600');
+      drawSoftCard(0, 376, 412, 38, 19, 'rgba(255,253,248,0.88)', 'rgba(212,178,140,0.34)', 10, 3);
+      drawText('把凌乱客厅和调皮小猫，一起收进箱子', 0, 376, 18, COLOR.brown, '600');
 
-      // 4 只水彩猫直接趴在阳光地毯上（全部可撸！）
+      // 已解锁的客厅小物（实景摆在阳光客厅，点开弹跳冒光！）
+      for (const dec of ROOM_DECORS) {
+        if (!save.unlockedDecors.includes(dec.id)) continue;
+        const im = dec.iconKind === 'item' ? imgs.items[dec.iconKey] : imgs.bins[dec.iconKey];
+        if (!im) continue;
+        const pt = decorPop[dec.id] || 0;
+        const sc = pt > 0 ? 1 + 0.24 * Math.sin(Math.PI * (1 - pt / 0.32)) : 1;
+        drawContactShadow(dec.homeX, dec.homeY - dec.homeSize * 0.34, dec.homeSize * 0.34, 9, 0.16);
+        const dp = toCanvas(dec.homeX, dec.homeY);
+        ctx.save(); ctx.translate(dp.x, dp.y); ctx.scale(sc, sc);
+        ctx.drawImage(im, -dec.homeSize / 2, -dec.homeSize / 2, dec.homeSize, dec.homeSize);
+        ctx.restore();
+        addHit(dec.homeX, dec.homeY, dec.homeSize, dec.homeSize, () => {
+          decorPop[dec.id] = 0.32;
+          playSfx('drop');
+          spawnRipple(dec.homeX, dec.homeY, 46, [238, 154, 72]);
+          burstParticles({ x: dec.homeX, y: dec.homeY + 12 }, 5, 'sparkle');
+          spawnFloat(dec.homeX, dec.homeY + 42, dec.name, [204, 118, 46]);
+        });
+      }
+
+      // 4只活体水彩猫趴在阳光地毯上（有机肚皮呼吸 + 打盹 Zzz + 撸猫翻肚皮/耍毛线/跳起 + 对话气泡！）
       const rugCats = [
-        { id: 'cow',    name: '奥利奥', x: -176, y: 120, sz: 132, phase: 0.4 },
-        { id: 'grey',   name: '团子',   x: 184,  y: 128, sz: 124, phase: 1.7 },
-        { id: 'tux',    name: '煤球',   x: -10,  y: 44,  sz: 178, phase: 0.0 },
-        { id: 'silver', name: '银宝',   x: 174,  y: -26, sz: 118, phase: 2.9 },
+        { id: 'cow',    x: -176, y: 122, sz: 140, phase: 0.4, funPose: 'walk' },
+        { id: 'grey',   x: 184,  y: 128, sz: 132, phase: 1.7, funPose: 'mischief' },
+        { id: 'tux',    x: -6,   y: 44,  sz: 184, phase: 0.0, funPose: 'mischief' },
+        { id: 'silver', x: 170,  y: -28, sz: 126, phase: 2.9, funPose: 'mischief' },
       ];
       rugCats.forEach((c) => {
-        const popT = homePetPop[c.id] || 0;
-        const bob = Math.sin(uiClock * 2.4 + c.phase) * 4;
-        const sc = popT > 0 ? 1 + 0.16 * Math.sin(Math.PI * (1 - popT / 0.34)) : 1;
-        drawContactShadow(c.x, c.y - c.sz * 0.34, c.sz * 0.34, c.sz * 0.11, 0.2);
-        const im = imgs.cat[c.id + '_idle'] || imgs.cat.idle;
-        const cp = toCanvas(c.x, c.y + bob);
+        const hs = homePetState[c.id];
+        const popT = hs.popT;
+        const breathe = Math.sin(uiClock * 2.5 + c.phase);
+        let sx = 1 + 0.032 * breathe, sy = 1 - 0.032 * breathe, dy = Math.sin(uiClock * 1.9 + c.phase) * 2.5, rot = 0;
+        if (popT > 0) {
+          const u = 1 - popT / 0.46;
+          const j = Math.sin(u * Math.PI * 2) * (1 - u);
+          sx = 1 + 0.24 * j;
+          sy = 1 - 0.16 * j + 0.16 * Math.sin(Math.PI * u);
+          dy += Math.sin(Math.PI * u) * 22;
+          rot = Math.sin(u * Math.PI * 3) * 0.08 * (1 - u);
+        }
+        const pose = popT > 0.08 ? c.funPose : 'idle';
+        const im = imgs.cat[c.id + '_' + pose] || imgs.cat[c.id + '_idle'] || imgs.cat.idle;
+        const cp = toCanvas(c.x, c.y + dy);
         if (im) {
           ctx.save();
           ctx.translate(cp.x, cp.y);
-          ctx.scale(sc, sc);
+          ctx.rotate(rot);
+          ctx.scale(sx, sy);
           ctx.drawImage(im, -c.sz / 2, -c.sz / 2, c.sz, c.sz);
           ctx.restore();
         }
+        if (hs.speechT > 0 && hs.speech) {
+          drawSpeechBubble(c.x, c.y + c.sz * 0.48 + dy, hs.speech, 'rgba(234,128,108,0.55)', [196, 86, 74]);
+        }
         addHit(c.x, c.y, c.sz * 0.88, c.sz * 0.88, () => {
-          save.catsPetted += 1; flushSave();
-          homePetPop[c.id] = 0.34;
-          playSfx('pet');
-          burstStars({ x: c.x, y: c.y + 34 }, 6, 'heart');
-          spawnFloat(c.x, c.y + 62, c.name + ' 喵~', [232, 114, 122]);
+          save.catsPetted += 1;
+          save.catBond[c.id] = (save.catBond[c.id] || 0) + PET_BOND_XP;
+          flushSave();
+          hs.popT = 0.46;
+          hs.speech = pickCatLine(c.id, 'pet', save.catsPetted);
+          hs.speechT = 2.0;
+          playSfx('pet', 0.96 + (save.catsPetted % 5) * 0.04);
+          spawnRipple(c.x, c.y, 72, [234, 128, 108]);
+          burstParticles({ x: c.x, y: c.y + 34 }, 6, 'heart');
+          burstParticles({ x: c.x, y: c.y + 28 }, 3, 'note');
+          spawnFloat(c.x, c.y + 84, `+${PET_BOND_XP} 亲密度`, [232, 114, 122]);
         });
       });
 
+      // 飘浮 Zzz
+      for (const z of zzzList) {
+        const u = z.t / z.dur, zp = toCanvas(z.x + Math.sin(u * 4) * 10, z.y + u * 48);
+        ctx.save(); ctx.globalAlpha = Math.sin(Math.PI * u) * 0.72;
+        ctx.fillStyle = '#9e826c'; ctx.font = `700 ${Math.round(14 + u * 7)}px "PingFang SC",sans-serif`;
+        ctx.fillText('Z', zp.x, zp.y); ctx.restore();
+      }
+
       // 轻巧撸猫提示小胶囊
-      drawSoftCard(0, -108, 306, 36, 18, 'rgba(255,253,248,0.88)', 'rgba(212,178,140,0.34)', 8, 3);
-      drawText(`点点客厅小猫撸一撸 · 已撸 ${save.catsPetted} 次`, 0, -108, 17, COLOR.brown, '600');
+      drawSoftCard(0, -112, 344, 34, 17, 'rgba(255,253,248,0.88)', 'rgba(212,178,140,0.34)', 8, 3);
+      drawText(`点小猫看翻肚皮/耍毛线 · 已撸 ${save.catsPetted} 次`, 0, -112, 16, COLOR.brown, '600');
 
       // 蜂蜜暖橘呼吸主按钮
       const targetLv = Math.min(Math.max(1, save.unlockedLevel), Math.max(1, levels.length));
-      const ctaText = save.unlockedLevel > levels.length ? `重温第 ${levels.length} 关` : save.unlockedLevel === 1 ? '开始第 1 关' : `继续第 ${targetLv} 关`;
+      const ctaText = save.unlockedLevel > levels.length ? `重温第 ${levels.length} 关` : save.unlockedLevel === 1 ? '开始整理 · 第 1 关' : `继续整理 · 第 ${targetLv} 关`;
       const pulse = 1 + 0.022 * Math.sin(uiClock * 3.0);
-      drawPrimaryPill(ctaText, 0, -214, 424, 92, () => { playSfx('tap'); startLevel(targetLv - 1); }, 'honey', pulse, 32);
+      drawPrimaryPill(ctaText, 0, -214, 434, 90, () => { playSfx('tap'); startLevel(targetLv - 1); }, 'honey', pulse, 30);
 
-      // 底部轻盈磨砂奶白 3 列悬浮底栏
-      const dockY = -396, dockW = 636, dockH = 144;
+      // 底部轻盈磨砂奶白 4 列悬浮底栏
+      const dockY = -396, dockW = 668, dockH = 142;
       drawSoftCard(0, dockY, dockW, dockH, 32, 'rgba(255,253,248,0.95)', 'rgba(212,178,140,0.38)', 24, 10);
-      // 两条极淡分割线
-      [-106, 106].forEach((sx) => {
-        const sp = toCanvas(sx, dockY);
-        ctx.beginPath();
-        ctx.moveTo(sp.x, sp.y - 42);
-        ctx.lineTo(sp.x, sp.y + 42);
-        ctx.strokeStyle = 'rgba(212,178,140,0.32)';
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
+      [-167, 0, 167].forEach((sx) => {
+        const lp = toCanvas(sx, dockY);
+        ctx.beginPath(); ctx.moveTo(lp.x, lp.y - 40); ctx.lineTo(lp.x, lp.y + 40);
+        ctx.strokeStyle = 'rgba(212,178,140,0.28)'; ctx.lineWidth = 1.4; ctx.stroke();
       });
 
-      const unlockedCats = CAT_PROFILES.filter((p) => isCatUnlocked(p, save.unlockedLevel)).length;
       const clearedLevels = Object.keys(save.levels).length;
+      const claimable = countClaimableAchievements(getAchievementStats(), save.claimedAchievements);
       const dockItems = [
-        { x: -212, title: '选关', sub: `${clearedLevels} / ${levels.length} 关`, icon: imgs.bins.book, onClick: showLevelSelect, badge: false },
-        { x: 0,    title: '每日客厅', sub: dailyDone ? `连胜 ${save.dailyStreak} 天` : '今日新挑战', icon: imgs.items.bear, onClick: startDailyChallenge, badge: !dailyDone },
-        { x: 212,  title: '猫咪图鉴', sub: `${unlockedCats} / ${CAT_PROFILES.length} 只`, icon: imgs.cat.silver_face, onClick: showGallery, badge: false },
+        { x: -250, title: '选关', sub: `${clearedLevels}/${levels.length} 关`, icon: imgs.bins.book, onClick: showLevelSelect, badge: false },
+        { x: -83,  title: '每日客厅', sub: dailyDone ? `连胜${save.dailyStreak}天` : '赢40鱼干', icon: imgs.items.bear, onClick: startDailyChallenge, badge: !dailyDone },
+        { x: 83,   title: '无尽挑战', sub: save.endlessBestRound > 0 ? `最高${save.endlessBestRound}轮` : '无限客厅', icon: imgs.bins.cloth, onClick: () => startEndlessChallenge(1), badge: false },
+        { x: 250,  title: '猫舍成就', sub: claimable > 0 ? `${claimable}项可领` : '喂猫日记', icon: imgs.cat.silver_face, onClick: () => showGallery(claimable > 0 ? 'achievements' : 'cats'), badge: claimable > 0 },
       ];
       dockItems.forEach((d) => {
-        if (d.icon) {
-          const ip = toCanvas(d.x, dockY + 28);
-          ctx.drawImage(d.icon, ip.x - 31, ip.y - 31, 62, 62);
-        }
+        if (d.icon) { const ip = toCanvas(d.x, dockY + 26); ctx.drawImage(d.icon, ip.x - 29, ip.y - 29, 58, 58); }
         if (d.badge) {
-          const bp = toCanvas(d.x + 28, dockY + 52);
+          const bp = toCanvas(d.x + 26, dockY + 50);
           ctx.beginPath(); ctx.arc(bp.x, bp.y, 7, 0, Math.PI * 2);
           ctx.fillStyle = '#ea7b66'; ctx.fill();
           ctx.lineWidth = 2; ctx.strokeStyle = '#fffdf8'; ctx.stroke();
         }
-        drawText(d.title, d.x, dockY - 22, 22, COLOR.text, '800');
-        drawText(d.sub, d.x, dockY - 48, 15, d.badge ? [204, 118, 46] : COLOR.brown, '600');
-        addHit(d.x, dockY, 206, dockH, () => { playSfx('tap'); d.onClick(); });
+        drawText(d.title, d.x, dockY - 22, 20, COLOR.text, '800');
+        drawText(d.sub, d.x, dockY - 46, 14, d.badge ? [204, 118, 46] : COLOR.brown, '600');
+        addHit(d.x, dockY, 160, dockH, () => { playSfx('tap'); d.onClick(); });
       });
 
-      drawText('单机治愈 · 无内购 · 随时暂停', 0, -514, 18, 'rgba(148,112,86,0.85)', '600');
+      drawText('单机治愈 · 无内购 · 攒小鱼干喂猫解锁私密日记', 0, -514, 17, 'rgba(148,112,86,0.88)', '600');
     }
 
-    // ===== 3. 猫咪图鉴页（柔卡手绘风） =====
+    // ===== 3. 猫舍互动 · 成就勋章 · 客厅小物中心 =====
     function renderGallery() {
       drawBg('select');
       const topSafeY = Math.min(596, visH / 2 - (tallMode ? 120 : 62));
-      drawPillBtn('← 首页', -284, topSafeY, 114, 42, () => { playSfx('tap'); showHome(); });
-      drawText('猫咪图鉴', 0, topSafeY, 38, COLOR.text, '800');
-      drawText(`已驱赶 ${save.catsShooed} 次  ·  已撸猫 ${save.catsPetted} 次`, 0, topSafeY - 52, 20, COLOR.brown, '600');
+      drawPillBtn('← 首页', -286, topSafeY, 110, 42, () => { playSfx('tap'); showHome(); });
+      drawText('猫舍与成就', -14, topSafeY, 34, COLOR.text, '800');
 
-      const cardW = 636, cardH = 216, gapY = 20, startY = 382;
+      drawSoftCard(222, topSafeY, 150, 40, 20, 'rgba(255,247,228,0.96)', 'rgba(238,154,72,0.52)', 10, 3);
+      const fp = toCanvas(170, topSafeY);
+      drawFishIcon(fp.x, fp.y, 11);
+      drawText(String(save.fish), 234, topSafeY, 19, [196, 110, 36], '800');
+
+      // 三页签
+      const stats = getAchievementStats();
+      const claimable = countClaimableAchievements(stats, save.claimedAchievements);
+      const tabY = topSafeY - 62;
+      const tabs = [
+        { id: 'cats', x: -210, label: '猫咪小窝' },
+        { id: 'achievements', x: 0, label: claimable > 0 ? `成就 (${claimable})` : '成就勋章' },
+        { id: 'decor', x: 210, label: '客厅小物' },
+      ];
+      tabs.forEach((t) => {
+        const active = galleryTab === t.id;
+        drawPillBtn(
+          t.label, t.x, tabY, 192, 42,
+          () => { playSfx('tap'); galleryTab = t.id; },
+          active ? '#ee9a48' : '#fffdf8',
+          active ? '#ffffff' : COLOR.text,
+          active ? '#d88232' : 'rgba(212,178,140,0.45)',
+          17,
+        );
+      });
+
+      if (galleryTab === 'cats') renderCatHouseTab();
+      else if (galleryTab === 'achievements') renderAchievementsTab(stats);
+      else renderDecorTab();
+    }
+
+    function renderCatHouseTab() {
+      const poses = ['idle', 'walk', 'mischief', 'runaway'];
+      const poseNames = ['发呆', '奔跑', '捣蛋', '溜走'];
+      const cardW = 642, cardH = 224, gapY = 18, startY = 362;
+
       CAT_PROFILES.forEach((p, i) => {
         const unlocked = isCatUnlocked(p, save.unlockedLevel);
         const cy = startY - i * (cardH + gapY);
-        drawSoftCard(0, cy, cardW, cardH, 28, unlocked ? '#fffdf8' : '#f2ece2', unlocked ? rgba(p.accent, 0.45) : 'rgba(196,184,170,0.4)', 18, 6);
+        const bond = catBondInfo(save.catBond[p.id] || 0);
+        const poseIdx = (catPoseIdx[p.id] || 0) % poses.length;
+        const poseKey = poses[poseIdx];
 
-        // 柔和圆形小窝底座
-        const fp = toCanvas(-220, cy);
-        ctx.beginPath(); ctx.arc(fp.x, fp.y, 64, 0, Math.PI * 2);
-        ctx.fillStyle = unlocked ? rgba(p.accent, 0.16) : 'rgba(180,170,158,0.18)';
-        ctx.fill();
+        drawSoftCard(0, cy, cardW, cardH, 28, unlocked ? '#fffdf8' : '#f2ece2', unlocked ? rgba(p.accent, 0.42) : 'rgba(196,184,170,0.4)', 18, 6);
 
-        const rawIm = imgs.cat[p.id + '_idle'] || imgs.cat.idle;
+        const hp = toCanvas(-222, cy + 12);
+        ctx.beginPath(); ctx.arc(hp.x, hp.y, 62, 0, Math.PI * 2);
+        ctx.fillStyle = unlocked ? rgba(p.accent, 0.14) : 'rgba(180,170,158,0.18)'; ctx.fill();
+
+        const rawIm = imgs.cat[p.id + '_' + poseKey] || imgs.cat[p.id + '_idle'] || imgs.cat.idle;
         if (rawIm) {
           const im = unlocked ? rawIm : getTintedImage(rawIm, 'rgba(108, 96, 86, 0.72)');
-          ctx.drawImage(im, fp.x - 56, fp.y - 56, 112, 112);
+          const pt = catCardPop[p.id] || 0;
+          const b = unlocked ? Math.sin(uiClock * 2.6 + i * 1.4) * 0.032 : 0;
+          const jump = pt > 0 ? Math.sin(Math.PI * (1 - pt / 0.42)) * 12 : 0;
+          const sc = pt > 0 ? 1 + 0.18 * Math.sin(Math.PI * (1 - pt / 0.42)) : 1;
+          ctx.save(); ctx.translate(hp.x, hp.y - jump); ctx.scale(sc * (1 + b), sc * (1 - b));
+          ctx.drawImage(im, -58, -58, 116, 116);
+          ctx.restore();
         }
+
         if (unlocked) {
-          drawText(p.name, -130, cy + 62, 26, COLOR.text, '800', 'left');
-          drawText(p.breed, -130 + p.name.length * 28 + 10, cy + 61, 18, COLOR.wood, '700', 'left');
-          const bio1 = p.bio.slice(0, 21), bio2 = p.bio.slice(21);
-          drawText(bio1 + (bio2 ? '\n' + bio2 : ''), -130, cy + 8, 18, COLOR.brown, '500', 'left', 26);
-          drawText('最爱：' + p.favorite, -130, cy - 58, 17, COLOR.wood, '600', 'left');
-          drawPillBtn('撸一撸 ♥', 236, cy - 58, 118, 42, () => {
-            save.catsPetted += 1; flushSave();
+          drawPillBtn('姿势: ' + poseNames[poseIdx], -222, cy - 74, 126, 32, () => {
+            playSfx('tap');
+            catPoseIdx[p.id] = (poseIdx + 1) % poses.length;
+            catCardPop[p.id] = 0.42;
+          }, '#fbf3e4', COLOR.brown, 'rgba(212,178,140,0.5)', 14);
+
+          drawText(`${p.name} · Lv.${bond.level} ${bond.title}`, -134, cy + 74, 22, COLOR.text, '800', 'left');
+          drawText(bond.isMax ? '满级羁绊' : `${bond.xp}/${bond.nextXp}`, 296, cy + 74, 15, COLOR.wood, '700', 'right');
+
+          // 亲密度进度条
+          drawRoundRect(82, cy + 44, 424, 11, 5.5, '#f2e5d0', null);
+          const bw = Math.max(12, 424 * bond.progress);
+          drawRoundRect(82 - 212 + bw / 2, cy + 44, bw, 11, 5.5, '#ea806c', null);
+
+          // 展示当前亲密度已解锁的最新私密日记
+          const latestDiary = p.diaries.filter((d) => bond.level >= d.minLevel).slice(-1)[0];
+          const dTitle = latestDiary ? `日记「${latestDiary.title}」：` : '';
+          const fullTxt = dTitle + (latestDiary ? latestDiary.text : p.bio);
+          const l1 = fullTxt.slice(0, 24), l2 = fullTxt.slice(24, 48);
+          drawText(l1 + (l2 ? '\n' + l2 : ''), -134, cy - 4, 16, COLOR.brown, '500', 'left', 23);
+
+          drawPillBtn(`撸一撸 +${PET_BOND_XP}`, -52, cy - 72, 148, 40, () => {
+            save.catsPetted += 1;
+            save.catBond[p.id] = (save.catBond[p.id] || 0) + PET_BOND_XP;
+            flushSave();
+            catCardPop[p.id] = 0.42;
             playSfx('pet');
-            burstStars({ x: -220, y: cy + 20 }, 6, 'heart');
-            spawnFloat(-220, cy + 56, p.name + ' 喵~', [232, 114, 122]);
-          }, '#fdf0ec', [214, 96, 86], 'rgba(234,128,108,0.42)', 17);
+            burstParticles({ x: -222, y: cy + 20 }, 6, 'heart');
+            spawnFloat(-120, cy + 62, pickCatLine(p.id, 'pet', save.catsPetted), [232, 114, 122]);
+          }, '#fdf0ec', [214, 96, 86], 'rgba(234,128,108,0.45)', 16);
+
+          drawPillBtn(`喂小鱼干 -${FEED_FISH_COST}`, 142, cy - 72, 184, 40, () => {
+            if (save.fish < FEED_FISH_COST) {
+              playSfx('tap');
+              flashHint('小鱼干不够啦！通关、赶猫、每日挑战或领成就都能赢小鱼干~');
+              return;
+            }
+            save.fish -= FEED_FISH_COST;
+            save.catBond[p.id] = (save.catBond[p.id] || 0) + FEED_BOND_XP;
+            flushSave();
+            catCardPop[p.id] = 0.42;
+            playSfx('combo', 1.15);
+            spawnRipple(-222, cy + 12, 66, [238, 154, 72]);
+            burstParticles({ x: -222, y: cy + 20 }, 8, 'confetti');
+            burstParticles({ x: -222, y: cy + 20 }, 5, 'heart');
+            spawnFloat(-80, cy + 62, pickCatLine(p.id, 'feed', save.fish), [218, 122, 42]);
+            flashHint(`${p.name} 吃得超开心！亲密度 +${FEED_BOND_XP}`);
+          }, '#fef0d6', [196, 110, 36], 'rgba(238,154,72,0.55)', 16);
         } else {
-          drawText('神秘小猫', -130, cy + 26, 25, '#8c8074', '800', 'left');
-          drawText(`通关至第 ${p.unlockLevel} 关即可结识它`, -130, cy - 22, 19, '#a69a8e', '600', 'left');
+          drawText('神秘小猫', -130, cy + 28, 24, '#8c8074', '800', 'left');
+          drawText(`通关至第 ${p.unlockLevel} 关即可解锁猫舍档案与日记`, -130, cy - 22, 18, '#a69a8e', '600', 'left');
         }
       });
     }
 
-    // ===== 4. 轻盈 2 列选关页 =====
+    function renderAchievementsTab(stats) {
+      const totalPages = Math.max(1, Math.ceil(ACHIEVEMENTS.length / ACHIEVE_PER_PAGE));
+      achievePage = clamp(achievePage, 0, totalPages - 1);
+      const slice = ACHIEVEMENTS.slice(achievePage * ACHIEVE_PER_PAGE, achievePage * ACHIEVE_PER_PAGE + ACHIEVE_PER_PAGE);
+      const cardW = 638, cardH = 192, gapY = 20, startY = 368;
+
+      slice.forEach((a, i) => {
+        const cy = startY - i * (cardH + gapY);
+        const cur = Math.min(a.target, a.valueOf(stats));
+        const done = cur >= a.target;
+        const claimed = save.claimedAchievements.includes(a.id);
+
+        drawSoftCard(0, cy, cardW, cardH, 26, claimed ? '#f5efe6' : '#fffdf8', done && !claimed ? 'rgba(238,154,72,0.85)' : 'rgba(212,178,140,0.42)', done && !claimed ? 22 : 14, 6);
+        if (done && !claimed) drawRoundRect(0, cy, cardW, cardH, 26, null, 'rgba(238,154,72,0.85)', 2.4);
+
+        const im = a.iconKind === 'item' ? imgs.items[a.iconKey] : a.iconKind === 'bin' ? imgs.bins[a.iconKey] : imgs.cat[a.iconKey];
+        if (im) {
+          const ip = toCanvas(-242, cy);
+          ctx.drawImage(im, ip.x - 38, ip.y - 38, 76, 76);
+        }
+
+        drawText(a.title, -172, cy + 46, 23, COLOR.text, '800', 'left');
+        drawText(a.desc, -172, cy + 6, 17, COLOR.brown, '500', 'left');
+
+        drawRoundRect(-46, cy - 42, 248, 12, 6, '#f0e2cc', null);
+        if (cur > 0) {
+          const fw = Math.max(12, 248 * (cur / a.target));
+          drawRoundRect(-46 - 124 + fw / 2, cy - 42, fw, 12, 6, done ? '#82ba86' : '#ee9a48', null);
+        }
+        drawText(`${cur}/${a.target}`, 94, cy - 42, 16, COLOR.brown, '700', 'left');
+
+        if (claimed) {
+          drawRoundRect(230, cy, 112, 38, 19, '#e8f5e9', null);
+          drawText('已领取', 230, cy, 17, [76, 146, 82], '800');
+        } else if (done) {
+          drawPrimaryPill(`领 +${a.rewardFish}鱼`, 224, cy, 146, 50, () => {
+            if (!save.claimedAchievements.includes(a.id)) {
+              save.claimedAchievements.push(a.id);
+              save.fish += a.rewardFish;
+              flushSave();
+              playSfx('win');
+              burstParticles({ x: 224, y: cy + 12 }, 12, 'confetti');
+              spawnFloat(0, cy + 44, `+${a.rewardFish} 小鱼干!`, [226, 138, 46]);
+            }
+          }, 'honey', 1, 18);
+        } else {
+          drawText(`奖 ${a.rewardFish} 鱼干`, 230, cy, 17, COLOR.wood, '700');
+        }
+      });
+
+      const pageY = -496;
+      if (achievePage > 0) drawPillBtn('← 上一页', -168, pageY, 134, 42, () => { playSfx('tap'); achievePage -= 1; });
+      drawText(`第 ${achievePage + 1} / ${totalPages} 页`, 0, pageY, 19, COLOR.brown, '700');
+      if (achievePage + 1 < totalPages) drawPillBtn('下一页 →', 168, pageY, 134, 42, () => { playSfx('tap'); achievePage += 1; });
+    }
+
+    function renderDecorTab() {
+      drawText('用小鱼干兑换后，小物会直接摆进你的首页阳光客厅里！', 0, 456, 18, COLOR.brown, '600');
+      const cardW = 638, cardH = 194, gapY = 20, startY = 328;
+
+      ROOM_DECORS.forEach((dec, i) => {
+        const cy = startY - i * (cardH + gapY);
+        const owned = save.unlockedDecors.includes(dec.id);
+        drawSoftCard(0, cy, cardW, cardH, 26, '#fffdf8', owned ? 'rgba(130,186,134,0.65)' : 'rgba(212,178,140,0.42)', 16, 6);
+
+        const im = dec.iconKind === 'item' ? imgs.items[dec.iconKey] : imgs.bins[dec.iconKey];
+        if (im) {
+          const ip = toCanvas(-236, cy);
+          ctx.drawImage(im, ip.x - 42, ip.y - 42, 84, 84);
+        }
+
+        drawText(dec.name, -166, cy + 32, 23, COLOR.text, '800', 'left');
+        const l1 = dec.desc.slice(0, 17), l2 = dec.desc.slice(17);
+        drawText(l1 + (l2 ? '\n' + l2 : ''), -166, cy - 22, 16, COLOR.brown, '500', 'left', 23);
+
+        if (owned) {
+          drawRoundRect(224, cy, 132, 40, 20, '#e8f5e9', null);
+          drawText('已摆放客厅', 224, cy, 17, [76, 146, 82], '800');
+        } else {
+          drawPillBtn(`兑换 ${dec.costFish}鱼干`, 220, cy, 156, 48, () => {
+            if (save.fish < dec.costFish) {
+              playSfx('tap');
+              flashHint('小鱼干不足，再去整理一局或领成就吧~');
+              return;
+            }
+            save.fish -= dec.costFish;
+            save.unlockedDecors.push(dec.id);
+            flushSave();
+            playSfx('win');
+            burstParticles({ x: 0, y: cy + 20 }, 12, 'confetti');
+            flashHint(`已解锁「${dec.name}」，快回首页阳光客厅看看吧！`);
+          }, '#fef0d6', [196, 110, 36], 'rgba(238,154,72,0.55)', 17);
+        }
+      });
+    }
+
+    // ===== 4. 章节故事选关页 =====
     function renderSelect() {
       drawBg('select');
       const totalStars = getTotalStars(), maxStars = levels.length * 3, unlockedLevel = save.unlockedLevel;
@@ -1255,13 +1725,21 @@
 
       drawPillBtn('← 首页', -284, topSafeY, 114, 42, () => { playSfx('tap'); showHome(); });
       drawText('选择关卡', 0, topSafeY, 38, COLOR.text, '800');
-      drawText(`已收集星级  ${totalStars} / ${maxStars}`, 0, topSafeY - 50, 20, COLOR.brown, '600');
+      drawText(`已收集星级  ${totalStars} / ${maxStars}`, 0, topSafeY - 46, 19, COLOR.brown, '600');
 
       const totalPages = Math.max(1, Math.ceil(levels.length / LEVELS_PER_PAGE));
       selectPage = clamp(selectPage, 0, totalPages - 1);
       const start = selectPage * LEVELS_PER_PAGE, end = Math.min(levels.length, start + LEVELS_PER_PAGE);
-      const CARD_W = 306, CARD_H = 178, GAP_X = 24, GAP_Y = 22, topY = 468;
 
+      // 故事章节条幅
+      const firstLv = levels[start];
+      if (firstLv) {
+        const ch = chapterOfLevel(firstLv.id);
+        drawSoftCard(0, topSafeY - 94, 590, 38, 19, 'rgba(255,248,234,0.95)', rgba(ch.accent, 0.52), 8, 2);
+        drawText(`${ch.title}  ·  ${ch.subtitle}`, 0, topSafeY - 94, 16, [192, 108, 38], '700');
+      }
+
+      const CARD_W = 306, CARD_H = 174, GAP_X = 24, GAP_Y = 20, topY = 446;
       for (let i = start; i < end; i++) {
         const lv = levels[i], local = i - start, r = Math.floor(local / 2), c = local % 2;
         const cx = -(2 * CARD_W + GAP_X) / 2 + CARD_W / 2 + c * (CARD_W + GAP_X);
@@ -1269,20 +1747,16 @@
         const stars = getBestStars(lv.id), unlocked = lv.id <= unlockedLevel;
         const isCurrent = lv.id === Math.min(unlockedLevel, levels.length) && stars === 0;
 
-        const fill = !unlocked ? '#f0eae0' : isCurrent ? '#fffdf8' : '#fffcf6';
+        const fill = !unlocked ? '#f0eae0' : '#fffdf8';
         const border = isCurrent ? 'rgba(238,154,72,0.85)' : stars > 0 ? 'rgba(212,178,140,0.48)' : 'rgba(196,184,170,0.36)';
         drawSoftCard(cx, cy, CARD_W, CARD_H, 26, fill, border, isCurrent ? 22 : 14, isCurrent ? 8 : 5);
-        if (isCurrent) {
-          drawRoundRect(cx, cy, CARD_W, CARD_H, 26, null, 'rgba(238,154,72,0.85)', 2.5);
-        }
+        if (isCurrent) drawRoundRect(cx, cy, CARD_W, CARD_H, 26, null, 'rgba(238,154,72,0.85)', 2.5);
 
-        // 左上数字圆章
         const badgeCX = cx - CARD_W / 2 + 44, bp = toCanvas(badgeCX, cy + 28);
         ctx.beginPath(); ctx.arc(bp.x, bp.y, 28, 0, Math.PI * 2);
         ctx.fillStyle = !unlocked ? '#c7beb2' : isCurrent ? '#ee9a48' : stars > 0 ? '#82ba86' : '#d4b28c';
         ctx.fill();
         drawText(String(lv.id), badgeCX, cy + 28, 24, '#ffffff', '800');
-
         drawText(lv.name, cx + 22, cy + 32, 22, unlocked ? COLOR.text : '#968b7e', '800');
 
         if (lv.cat && lv.cat.enabled) {
@@ -1297,7 +1771,6 @@
         } else if (unlocked) drawText('待挑战', cx + 18, cy - 32, 17, '#a89480', '600');
         else drawText('未解锁', cx + 18, cy - 32, 17, '#b0a69b', '600');
 
-        // 右下原画角标
         const artList = CARD_ART[lv.name.replace(/[!！?？。.，,、\s]+$/, '')];
         if (artList) {
           const single = artList.length === 1, sz = single ? 52 : 24;
@@ -1310,8 +1783,7 @@
             const rawIm = a.kind === 'item' ? imgs.items[a.key] : a.kind === 'bin' ? imgs.bins[a.key] : imgs.cat[a.key];
             if (rawIm && spots[idx]) {
               const sp = toCanvas(spots[idx].x, spots[idx].y);
-              ctx.save();
-              if (!unlocked) ctx.globalAlpha = 0.45;
+              ctx.save(); if (!unlocked) ctx.globalAlpha = 0.45;
               ctx.drawImage(rawIm, sp.x - sz / 2, sp.y - sz / 2, sz, sz);
               ctx.restore();
             }
@@ -1326,7 +1798,7 @@
       }
 
       if (totalPages > 1) {
-        const pageY = -418;
+        const pageY = -420;
         if (selectPage > 0) drawPillBtn('← 上一页', -168, pageY, 134, 42, () => { playSfx('tap'); selectPage -= 1; });
         drawText(`第 ${selectPage + 1} / ${totalPages} 页`, 0, pageY, 20, COLOR.brown, '700');
         if (selectPage + 1 < totalPages) drawPillBtn('下一页 →', 168, pageY, 134, 42, () => { playSfx('tap'); selectPage += 1; });
@@ -1337,7 +1809,7 @@
       drawPrimaryPill(btnText, 0, -514, 350, 78, () => { playSfx('tap'); startLevel(targetLv - 1); }, 'honey', 1, 26);
     }
 
-    // ===== 5. 游玩主画面（通透阳光客厅 + 无方框水彩原画 + 柔云托盘） =====
+    // ===== 5. 游玩主画面（活体大猫 + 脚印 + 漫画打斗云 + 果冻箱子 + 全特效） =====
     function renderPlay() {
       drawBg('play');
       ctx.save();
@@ -1347,10 +1819,9 @@
       const topSafeY = Math.min(600, visH / 2 - (tallMode ? 120 : 62));
 
       drawPillBtn('暂停', -296, topSafeY, 92, 40, () => { playSfx('tap'); showSettings = true; confirmReset = false; }, 'rgba(255,253,248,0.92)', COLOR.text, 'rgba(212,178,140,0.45)', 17);
-      drawPillBtn('重玩', -196, topSafeY, 92, 40, () => { playSfx('tap'); if (isDailyMode) startDailyChallenge(); else startLevel(levelIndex); }, 'rgba(255,253,248,0.92)', COLOR.text, 'rgba(212,178,140,0.45)', 17);
-      drawStickerText(isDailyMode ? level.name : `第 ${level.id} 关 · ${level.name}`, 78, topSafeY, 28, isDailyMode ? [204, 118, 46] : COLOR.text, '#fffdf8', 7);
+      drawPillBtn('重玩', -196, topSafeY, 92, 40, () => { playSfx('tap'); if (isDailyMode) startDailyChallenge(); else if (isEndlessMode) startEndlessChallenge(endlessRound); else startLevel(levelIndex); }, 'rgba(255,253,248,0.92)', COLOR.text, 'rgba(212,178,140,0.45)', 17);
+      drawStickerText(isDailyMode || isEndlessMode ? level.name : `第 ${level.id} 关 · ${level.name}`, 78, topSafeY, 27, isDailyMode || isEndlessMode ? [204, 118, 46] : COLOR.text, '#fffdf8', 7);
 
-      // 纤细进度胶囊条
       const total = state.items.length, done = total - state.remaining, pct = total > 0 ? done / total : 0;
       const barY = topSafeY - 46, barX = -88, barW = 240, barH = 12;
       drawRoundRect(barX, barY, barW, barH, 6, 'rgba(222,202,176,0.55)', null);
@@ -1362,41 +1833,49 @@
       if (cat && level.cat.enabled) {
         drawRoundRect(244, barY, 152, 28, 14, cat.isGone ? 'rgba(232,246,232,0.92)' : 'rgba(253,234,228,0.92)', null);
         drawText(cat.isGone ? '猫咪已乖巧' : `猫捣乱 剩${cat.quotaLeft}次`, 244, barY, 16, cat.isGone ? [84, 148, 90] : [214, 98, 74], '700');
-      } else if (!isDailyMode) {
+      } else if (!isDailyMode && !isEndlessMode) {
         const best = getBestStars(level.id);
         if (best > 0) drawStarRow(254, barY, 9, best, 3, 2.3);
       }
 
-      // 分类收纳箱（直接浮于通透顶部 + 柔和接触阴影 + 奶白计数药丸）
+      // 地毯上的可爱小猫脚印轨迹（在物品下方，自然柔和）
+      for (const pw of pawPrints) {
+        const u = pw.t / pw.dur, pp = toCanvas(pw.x, pw.y);
+        drawPawStamp(pp.x, pp.y, 8, pw.angle, 0.28 * (1 - u));
+      }
+
+      // 分类收纳箱（带果冻接物挤压与弹性换新弹出）
       const q = state.bins;
       for (let p = 0; p < q.visible; p++) {
         const pos = binScreenPos(p), e = q.positions[p];
-        const shT = binShakeT[p] || 0;
-        const shDx = shT > 0 ? Math.sin((1 - shT / 0.15) * Math.PI * 4) * 3 * (shT / 0.15) : 0;
-        const popT = binPopT[p] || 0, uPop = 1 - popT / 0.26;
-        const popScale = popT > 0 ? (uPop < 0.65 ? 0.74 + 0.33 * (uPop / 0.65) : 1.07 - 0.07 * ((uPop - 0.65) / 0.35)) : 1;
-        const cp = toCanvas(pos.x + shDx, pos.y);
-        ctx.save(); ctx.translate(cp.x, cp.y); ctx.scale(popScale, popScale); ctx.translate(-cp.x, -cp.y);
+        const sqT = binSquashT[p] || 0;
+        const sqU = sqT > 0 ? 1 - sqT / 0.22 : 1;
+        const sqWave = sqT > 0 ? Math.sin(sqU * Math.PI * 2) * (1 - sqU) : 0;
+        const popT = binPopT[p] || 0, uPop = 1 - popT / 0.3;
+        const popScale = popT > 0 ? (uPop < 0.62 ? 0.68 + 0.44 * (uPop / 0.62) : 1.12 - 0.12 * ((uPop - 0.62) / 0.38)) : 1;
+        const sx = popScale * (1 + 0.18 * sqWave), sy = popScale * (1 - 0.15 * sqWave);
+        const cp = toCanvas(pos.x, pos.y);
+        ctx.save(); ctx.translate(cp.x, cp.y); ctx.scale(sx, sy); ctx.translate(-cp.x, -cp.y);
         if (e < 0) {
-          drawRoundRect(pos.x + shDx, pos.y, BIN_W - 14, BIN_H - 12, 24, 'rgba(255,251,244,0.35)', 'rgba(212,178,140,0.45)', 2);
+          drawRoundRect(pos.x, pos.y, BIN_W - 14, BIN_H - 12, 24, 'rgba(255,251,244,0.35)', 'rgba(212,178,140,0.45)', 2);
         } else {
           const spec = q.specs[e], im = imgs.bins[spec.category];
-          drawContactShadow(pos.x + shDx, pos.y - BIN_H / 2 + 12, 58, 12, 0.16);
+          drawContactShadow(pos.x, pos.y - BIN_H / 2 + 12, 58, 12, 0.16);
           if (im) {
             ctx.drawImage(im, cp.x - (BIN_H - 4) / 2, cp.y - (BIN_H - 4) / 2 - 8, BIN_H - 4, BIN_H - 4);
-            drawSoftCard(pos.x + shDx, pos.y - BIN_H / 2 + 14, 114, 28, 14, 'rgba(255,253,248,0.95)', 'rgba(212,178,140,0.42)', 8, 2);
+            drawSoftCard(pos.x, pos.y - BIN_H / 2 + 14, 114, 28, 14, 'rgba(255,253,248,0.95)', 'rgba(212,178,140,0.42)', 8, 2);
             const ratio = spec.capacity > 0 ? clamp(q.fills[e] / spec.capacity, 0, 1) : 0;
             if (ratio > 0) {
               const fw = Math.max(18, 106 * ratio);
-              drawRoundRect(pos.x + shDx - 53 + fw / 2, pos.y - BIN_H / 2 + 14, fw, 20, 10, 'rgba(130,186,134,0.45)', null);
+              drawRoundRect(pos.x - 53 + fw / 2, pos.y - BIN_H / 2 + 14, fw, 20, 10, 'rgba(130,186,134,0.48)', null);
             }
-            drawText(`${q.fills[e]} / ${spec.capacity}`, pos.x + shDx, pos.y - BIN_H / 2 + 14, 17, COLOR.text, '800');
+            drawText(`${q.fills[e]} / ${spec.capacity}`, pos.x, pos.y - BIN_H / 2 + 14, 17, COLOR.text, '800');
           }
         }
         ctx.restore();
       }
 
-      // 接下来队列（轻盈奶白磨砂胶囊 + 柔色圆点）
+      // 接下来队列
       const queued = [];
       for (let e = 0; e < q.specs.length; e++) {
         if (q.positions.includes(e) || q.fills[e] >= q.specs[e].capacity) continue;
@@ -1416,7 +1895,7 @@
         });
       }
 
-      // 棋盘透明水彩原画物品（无方框！）
+      // 棋盘透明水彩原画物品
       const locked = !!(cat && cat.isInputLocked);
       const order = [];
       for (let i = 0; i < state.items.length; i++) if (state.itemStatus[i] === 'board' && !catfightFlying.includes(i)) order.push(i);
@@ -1429,23 +1908,40 @@
         addHit(p.x, p.y, w, h, () => onTapItem(i));
       }
 
-      // 第 1~7 关角落陪伴可撸小猫
+      // 第 1~7 关剧情主角陪伴猫（94px 大尺寸 + 有机呼吸 + 连收欢呼气泡 + 撸猫加亲密度！）
       if (!cat && state.status === 'playing') {
-        const cx = 290, cy = -314, im = imgs.cat.cow_idle || imgs.cat.idle;
-        const sc = companionPopT > 0 ? 1 + 0.22 * Math.sin(Math.PI * (1 - companionPopT / 0.35)) : 1 + 0.03 * Math.sin(uiClock * 2.8);
-        drawContactShadow(cx, cy - 28, 26, 9, 0.18);
-        const cp = toCanvas(cx, cy);
+        const cx = 280, cy = -304;
+        const prof = getCatProfile(companionCatId);
+        const pose = companionPopT > 0.1 ? (companionCatId === 'cow' ? 'walk' : 'mischief') : 'idle';
+        const im = imgs.cat[companionCatId + '_' + pose] || imgs.cat[companionCatId + '_idle'] || imgs.cat.idle;
+        const b = Math.sin(uiClock * 2.6) * 0.035;
+        let sx = 1 + b, sy = 1 - b, hopY = 0;
+        if (companionPopT > 0) {
+          const u = 1 - companionPopT / 0.44;
+          sx = 1 + 0.2 * Math.sin(Math.PI * u * 2) * (1 - u);
+          sy = 1 + 0.18 * Math.sin(Math.PI * u);
+          hopY = Math.sin(Math.PI * u) * 18;
+        }
+        const cp = toCanvas(cx, cy + hopY);
         if (im) {
-          ctx.save(); ctx.translate(cp.x, cp.y); ctx.scale(sc, sc);
-          ctx.drawImage(im, -38, -38, 76, 76);
+          ctx.save(); ctx.translate(cp.x, cp.y); ctx.scale(sx, sy);
+          ctx.drawImage(im, -48, -48, 96, 96);
           ctx.restore();
         }
-        addHit(cx, cy, 80, 80, () => {
-          save.catsPetted += 1; flushSave();
+        if (companionSpeechT > 0 && companionSpeech) {
+          drawSpeechBubble(cx - 42, cy + 64 + hopY, companionSpeech, 'rgba(238,154,72,0.6)', [186, 102, 34]);
+        }
+        addHit(cx, cy, 98, 98, () => {
+          save.catsPetted += 1;
+          save.catBond[companionCatId] = (save.catBond[companionCatId] || 0) + PET_BOND_XP;
+          flushSave();
           playSfx('pet');
-          companionPopT = 0.35;
-          burstStars({ x: cx, y: cy + 20 }, 5, 'heart');
-          spawnFloat(cx - 24, cy + 48, '奥利奥 喵~', [232, 114, 122]);
+          companionPopT = 0.44;
+          companionSpeech = pickCatLine(companionCatId, 'pet', save.catsPetted);
+          companionSpeechT = 2.0;
+          spawnRipple(cx, cy, 62, [234, 128, 108]);
+          burstParticles({ x: cx, y: cy + 20 }, 6, 'heart');
+          spawnFloat(cx - 32, cy + 56, `${prof.name} +${PET_BOND_XP}亲密`, [232, 114, 122]);
         });
       }
 
@@ -1460,23 +1956,17 @@
         }
       }
 
-      // 暂存槽：暖米色凹槽 + 透明原画直接落入（零白方框）
+      // 暂存槽
       const L = slotLayout(), labelY = SLOT_Y + L.size / 2 + 25, used = state.slots.used, danger = used >= L.cap - 1;
       const lblCol = used >= L.cap ? [214, 86, 70] : danger ? [212, 126, 48] : COLOR.brown;
       drawText(`暂存槽  ${used} / ${L.cap}${used >= L.cap ? '（已满）' : ''}`, 0, labelY, 19, lblCol, '700');
 
       for (let s = 0; s < L.cap; s++) {
         const pos = slotScreenPos(s), idx = state.slots.slots[s];
-        // 温柔凹槽底座
-        drawRoundRect(
-          pos.x, pos.y, L.size, L.size, 22,
-          idx < 0 ? '#f1e4cf' : '#f8efe0',
-          danger && idx < 0 ? 'rgba(234,128,108,0.65)' : 'rgba(212,178,140,0.42)',
-          1.5,
-        );
+        drawRoundRect(pos.x, pos.y, L.size, L.size, 22, idx < 0 ? '#f1e4cf' : '#f8efe0', danger && idx < 0 ? 'rgba(234,128,108,0.65)' : 'rgba(212,178,140,0.42)', 1.5);
         if (idx >= 0) {
           const spec = state.items[idx], canPlace = state.bins.canAccept(spec.category);
-          const bounceY = canPlace && !locked ? Math.abs(Math.sin(uiClock * 4.4 + s)) * 5 : 0;
+          const bounceY = canPlace && !locked ? Math.abs(Math.sin(uiClock * 4.4 + s)) * 6 : 0;
           drawItem(pos.x, pos.y + bounceY, L.size * 0.9, L.size * 0.9, spec, !canPlace, locked, canPlace && !locked, false, false);
           if (canPlace && !locked) {
             drawRoundRect(pos.x, pos.y + bounceY - L.size / 2 + 12, 54, 22, 11, '#76b97c', null);
@@ -1502,7 +1992,7 @@
         }
       }
 
-      // 智能提示金色脉冲环
+      // 智能提示脉冲环
       if (hintMove && hintBeaconTimer > 0 && state.status === 'playing') {
         let hp, hr = 54;
         if (hintMove.type === 'item' && state.itemStatus[hintMove.index] === 'board') {
@@ -1515,55 +2005,100 @@
         }
       }
 
-      // 捣乱猫咪渲染
+      // 四猫大暴走中央漫画打斗烟云漩涡！
+      if (cat && fightPhase === 'fight') {
+        const bp = toCanvas(0, ROOM_MIN_Y + 135);
+        ctx.save(); ctx.translate(bp.x, bp.y); ctx.rotate(catClock * 5.2);
+        for (let k = 0; k < 6; k++) {
+          const a = (Math.PI * 2 * k) / 6;
+          ctx.fillStyle = k % 2 === 0 ? 'rgba(255,248,236,0.78)' : 'rgba(246,232,208,0.72)';
+          ctx.beginPath(); ctx.arc(Math.cos(a) * 34, Math.sin(a) * 26, 26 + Math.sin(catClock * 16 + k) * 5, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+        drawStickerText('喵呜!! 暴走中!', 0, ROOM_MIN_Y + 135, 24, [224, 92, 68], '#fffdf8', 7);
+      }
+
+      // 捣乱巡逻大猫（94px + 朝向翻转 + 弹跳步态 + 有机呼吸 + 对话气泡！）
       if (cat && !cat.isGone && state.status === 'playing') {
         const hasActive = cat.activeCat >= 0 && cat.state !== 'IDLE';
         const activeIdx = hasActive ? clamp(Math.floor(cat.activeCat), 0, catViews.length - 1) : -1;
         catViews.forEach((v, i) => {
           const isActive = i === activeIdx, preparing = isActive && cat.state === 'PREPARE_MISCHIEF', alertOn = preparing || fightPhase === 'warn';
+          const isMoving = fightPhase === 'warn' || fightPhase === 'return' || (isActive && (cat.state === 'WALK' || cat.state === 'RUN_AWAY'));
           const pose = fightPhase === 'fight' ? 'mischief' : fightPhase === 'return' ? 'runaway' : isActive ? (cat.state === 'WALK' ? 'walk' : (cat.state === 'PREPARE_MISCHIEF' || cat.state === 'MISCHIEF') ? 'mischief' : cat.state === 'RUN_AWAY' ? 'runaway' : 'idle') : 'idle';
-          let yy = v.pos.y + (cat.state === 'IDLE' && fightPhase === 'none' ? Math.sin(catClock * 2.2 + v.bob) * 4 : 0);
+          const hop = isMoving ? Math.abs(Math.sin(catClock * 12 + v.bob)) * 11 : Math.sin(catClock * 2.2 + v.bob) * 3;
+          const yy = v.pos.y + hop;
           const cp = toCanvas(v.pos.x, yy);
 
-          drawContactShadow(v.pos.x, yy - 28, 25, 8, 0.2);
-
           if (alertOn) {
-            const rad = CAT_DRAW_SIZE / 2 + 14 + Math.sin(catClock * 14 + v.bob) * 4;
-            ctx.beginPath(); ctx.arc(cp.x, cp.y, rad, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(234,118,92,0.36)'; ctx.lineWidth = 7; ctx.stroke();
+            const rad = CAT_DRAW_SIZE / 2 + 12 + Math.sin(catClock * 14 + v.bob) * 4;
+            ctx.beginPath(); ctx.arc(cp.x, cp.y, rad, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(234,118,92,0.34)'; ctx.lineWidth = 7; ctx.stroke();
             const ratio = preparing ? clamp(1 - cat.progress, 0, 1) : 1;
-            ctx.beginPath(); ctx.arc(cp.x, cp.y, rad, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio); ctx.strokeStyle = 'rgba(234,118,92,0.94)'; ctx.lineWidth = 8; ctx.stroke();
+            ctx.beginPath(); ctx.arc(cp.x, cp.y, rad, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio); ctx.strokeStyle = 'rgba(234,118,92,0.95)'; ctx.lineWidth = 8; ctx.stroke();
           }
 
           const im = imgs.cat[v.id + '_' + pose] || imgs.cat[pose];
-          const sc = (alertOn ? 1.12 : 1) * (cat.state === 'IDLE' && fightPhase === 'none' && i === nudgeCatIdx && nudgeKind === 'happy' ? 1 + 0.12 * Math.sin(Math.PI * nudgeT / 0.3) : 1);
-          const jitter = fightPhase === 'fight' ? Math.sin(catClock * 34 + v.bob) * 8 : preparing ? Math.sin(catClock * 18 + v.bob) * 3 : 0;
-          ctx.save(); ctx.translate(cp.x, cp.y); ctx.rotate((jitter * 0.6 * Math.PI) / 180); ctx.scale(sc, sc);
+          const breathe = Math.sin(catClock * 2.8 + v.bob) * 0.032;
+          const baseSc = (alertOn ? 1.12 : 1) * (cat.state === 'IDLE' && fightPhase === 'none' && i === nudgeCatIdx && nudgeKind === 'happy' ? 1 + 0.16 * Math.sin(Math.PI * nudgeT / 0.35) : 1);
+          const flipX = (pose === 'walk' || pose === 'mischief') ? v.dirX : 1;
+          const lean = isMoving ? Math.sin(catClock * 12 + v.bob) * 0.1 * v.dirX : 0;
+          const jitter = fightPhase === 'fight' ? Math.sin(catClock * 36 + v.bob) * 0.16 : preparing ? Math.sin(catClock * 20 + v.bob) * 0.07 : 0;
+
+          ctx.save();
+          ctx.translate(cp.x, cp.y);
+          ctx.rotate(lean + jitter);
+          ctx.scale(baseSc * (1 + breathe) * flipX, baseSc * (1 - breathe));
           if (im) ctx.drawImage(im, -CAT_DRAW_SIZE / 2, -CAT_DRAW_SIZE / 2, CAT_DRAW_SIZE, CAT_DRAW_SIZE);
           ctx.restore();
 
-          let bTxt = '';
-          if (fightPhase === 'warn' || fightPhase === 'fight') bTxt = '!!';
-          else if (isActive && (cat.state === 'WALK' || cat.state === 'PREPARE_MISCHIEF')) bTxt = '!';
-          else if (cat.state === 'IDLE' && fightPhase === 'none' && i === nudgeCatIdx && nudgeKind === 'curious') bTxt = '?';
-          if (bTxt) {
-            drawSoftCard(v.pos.x + 28, yy + 42, 34, 30, 14, '#fffdf8', 'rgba(234,128,108,0.5)', 8, 2);
-            drawText(bTxt, v.pos.x + 28, yy + 42, 18, [224, 96, 74], '800');
+          // 逃跑时的可爱惊吓汗滴
+          if (isActive && cat.state === 'RUN_AWAY') {
+            ctx.save(); ctx.fillStyle = '#79bee6';
+            ctx.beginPath(); ctx.ellipse(cp.x + 28 * v.dirX, cp.y - 26, 4, 7, 0.3, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
           }
 
+          let bTxt = v.speechT > 0 ? v.speech : '';
+          if (fightPhase === 'warn') bTxt = '要打架啦!!';
+          else if (fightPhase === 'fight') bTxt = '喵呜!!';
+          else if (!bTxt && isActive && cat.state === 'PREPARE_MISCHIEF') bTxt = pickCatLine(v.id, 'mischief', i);
+          else if (!bTxt && cat.state === 'IDLE' && fightPhase === 'none' && i === nudgeCatIdx && nudgeKind === 'curious') bTxt = '嗯？';
+          if (bTxt) drawSpeechBubble(v.pos.x, yy + 60, bTxt, alertOn ? 'rgba(234,118,92,0.72)' : 'rgba(212,178,140,0.62)', alertOn ? [216, 86, 62] : COLOR.text);
+
           const tappable = (isActive && (cat.state === 'WALK' || cat.state === 'PREPARE_MISCHIEF' || cat.state === 'MISCHIEF')) || fightPhase === 'warn' || fightPhase === 'fight';
-          if (tappable) addHit(v.pos.x, yy, 104, 104, () => onTapCat());
+          if (tappable) addHit(v.pos.x, yy, 114, 114, () => onTapCat());
         });
       }
 
       ctx.restore();
 
-      // 飞行原画特效（透明 PNG 飞入箱子，无白方框）
+      // 飞行原画特效（弧线 + 柔和旋转 + 星尘拖尾！）
       for (const f of fxs) {
-        const p = Math.min(1, f.t / f.dur), grow = 1 + 0.1 * Math.sin(Math.PI * Math.min(1, f.t / 0.15));
-        let x = f.from.x, y = f.from.y, sc = grow;
-        if (f.kind === 'fly') { const e = p * p; x = f.from.x + (f.to.x - f.from.x) * e; y = f.from.y + (f.to.y - f.from.y) * e + Math.sin(Math.PI * p) * 34; sc = grow * (1 - 0.65 * e); }
+        const p = Math.min(1, f.t / f.dur), grow = 1 + 0.12 * Math.sin(Math.PI * Math.min(1, f.t / 0.15));
+        let x = f.from.x, y = f.from.y, sc = grow, ang = 0;
+        if (f.kind === 'wiggle') {
+          x = f.from.x + Math.sin(p * Math.PI * 5) * 9 * (1 - p);
+          sc = 1;
+        } else if (f.kind === 'fly') {
+          const e = p * p;
+          x = f.from.x + (f.to.x - f.from.x) * e;
+          y = f.from.y + (f.to.y - f.from.y) * e + Math.sin(Math.PI * p) * 46;
+          ang = Math.sin(Math.PI * p) * 0.34 * f.spinDir;
+          sc = grow * (1 - 0.62 * e);
+        }
         const sz = f.size * sc;
-        drawItem(x, y, sz, sz, { type: f.type, category: f.category || 'toy', layer: 2 }, false, false, false, false, false);
+        drawItem(x, y, sz, sz, { type: f.type, category: f.category || 'toy', layer: 2 }, false, false, false, false, false, ang);
+      }
+
+      // 连击热力弹跳横幅
+      if (comboBanner.t < comboBanner.dur && comboBanner.text) {
+        const u = comboBanner.t / comboBanner.dur;
+        const sc = u < 0.22 ? 0.65 + 0.5 * (u / 0.22) : u < 0.38 ? 1.15 - 0.15 * ((u - 0.22) / 0.16) : 1;
+        const cp = toCanvas(0, 314 + u * 28);
+        ctx.save(); ctx.globalAlpha = u > 0.72 ? 1 - (u - 0.72) / 0.28 : 1;
+        ctx.translate(cp.x, cp.y); ctx.scale(sc, sc); ctx.translate(-cp.x, -cp.y);
+        drawStickerText(comboBanner.text, 0, 314 + u * 28, 34, [238, 134, 42], '#fffdf8', 10);
+        ctx.restore();
       }
 
       // 结算柔美弹窗
@@ -1571,21 +2106,35 @@
         ctx.fillStyle = 'rgba(66, 44, 28, 0.42)';
         ctx.fillRect(0, 0, visW, visH);
         addHit(0, 0, visW, visH, () => {});
-        drawSoftCard(0, 24, 588, 536, 34, '#fffdf8', 'rgba(212,178,140,0.45)', 30, 12);
+        drawSoftCard(0, 24, 592, 548, 34, '#fffdf8', 'rgba(212,178,140,0.45)', 30, 12);
         if (state.status === 'won') {
           const stars = state.stars();
-          const catIm = imgs.cat.tux_idle || imgs.cat.idle;
+          const catIm = imgs.cat[companionCatId + '_idle'] || imgs.cat.tux_idle || imgs.cat.idle;
           if (catIm) {
-            const cp = toCanvas(0, 294);
-            ctx.drawImage(catIm, cp.x - 52, cp.y - 52, 104, 104);
+            const cp = toCanvas(0, 298 + Math.sin(uiClock * 4) * 5);
+            ctx.drawImage(catIm, cp.x - 54, cp.y - 54, 108, 108);
           }
-          drawText(isDailyMode ? '今日客厅已整理好！' : '整理完成！', 0, 210, 40, COLOR.text, '800');
-          drawStarRow(0, 134, 26, stars, 3, 2.45, winElapsed);
-          drawText(`共 ${state.moveCount} 步  ·  暂存槽峰值 ${state.peakSlots} 格`, 0, 66, 21, COLOR.brown, '600');
+          const winTitle = isDailyMode ? '今日客厅已整理好！' : isEndlessMode ? `无尽第 ${endlessRound} 轮通过！` : '整理完成！';
+          drawText(winTitle, 0, 214, 38, COLOR.text, '800');
+          drawStarRow(0, 140, 26, stars, 3, 2.45, winElapsed);
+          drawText(`共 ${state.moveCount} 步  ·  暂存槽峰值 ${state.peakSlots} 格`, 0, 76, 20, COLOR.brown, '600');
+
+          // 小鱼干奖励徽章
+          if (lastWinFish > 0) {
+            drawSoftCard(0, 30, 248, 38, 19, '#fef0d6', 'rgba(238,154,72,0.55)', 8, 2);
+            const rfp = toCanvas(-84, 30);
+            drawFishIcon(rfp.x, rfp.y, 11);
+            drawText(`获得 +${lastWinFish} 小鱼干！`, 14, 30, 18, [196, 110, 36], '800');
+          }
+
           if (isDailyMode) {
-            drawText(`每日打卡连胜第 ${save.dailyStreak} 天！明天再来~`, 0, 20, 19, [96, 158, 100], '700');
-            drawPrimaryPill('返回首页', -132, -80, 224, 76, () => { playSfx('tap'); showHome(); }, 'honey', 1, 24);
-            drawPrimaryPill('再玩一次', 132, -80, 224, 76, () => { playSfx('tap'); startDailyChallenge(); }, 'soft', 1, 24);
+            drawText(`每日打卡连胜第 ${save.dailyStreak} 天！明天再来~`, 0, -18, 18, [96, 158, 100], '700');
+            drawPrimaryPill('返回首页', -132, -92, 224, 74, () => { playSfx('tap'); showHome(); }, 'honey', 1, 24);
+            drawPrimaryPill('再玩一次', 132, -92, 224, 74, () => { playSfx('tap'); startDailyChallenge(); }, 'soft', 1, 24);
+          } else if (isEndlessMode) {
+            drawText(`无尽挑战历史最高：第 ${save.endlessBestRound} 轮`, 0, -18, 18, [96, 158, 100], '700');
+            drawPrimaryPill(`挑战第 ${endlessRound + 1} 轮`, -126, -92, 242, 74, () => { playSfx('tap'); startEndlessChallenge(endlessRound + 1); }, 'honey', 1, 23);
+            drawPrimaryPill('返回首页', 138, -92, 204, 74, () => { playSfx('tap'); showHome(); }, 'soft', 1, 22);
           } else {
             const three = state.level.stars.three;
             let tip = '完美三星，客厅一尘不染！';
@@ -1595,22 +2144,22 @@
               if (state.mischiefCount > three.maxMischief) rs.push('不被猫捣乱');
               tip = '三星条件：' + (rs.length ? rs.join(' 且 ') : '更少占用暂存槽');
             }
-            drawText(tip, 0, 20, 19, stars === 3 ? [96, 158, 100] : COLOR.wood, '600');
+            drawText(tip, 0, -18, 18, stars === 3 ? [96, 158, 100] : COLOR.wood, '600');
             if (levelIndex + 1 < levels.length) {
-              drawPrimaryPill('下一关', -132, -78, 224, 76, () => { playSfx('tap'); startLevel(levelIndex + 1); }, 'honey', 1, 26);
-              drawPrimaryPill('重玩', 132, -78, 224, 76, () => { playSfx('tap'); startLevel(levelIndex); }, 'soft', 1, 24);
+              drawPrimaryPill('下一关', -132, -92, 224, 74, () => { playSfx('tap'); startLevel(levelIndex + 1); }, 'honey', 1, 26);
+              drawPrimaryPill('重玩', 132, -92, 224, 74, () => { playSfx('tap'); startLevel(levelIndex); }, 'soft', 1, 24);
             } else {
-              drawText('恭喜通关全部主线关卡！', 0, -24, 23, [96, 158, 100], '700');
-              drawPrimaryPill('每日挑战', -132, -92, 224, 74, () => { playSfx('tap'); startDailyChallenge(); }, 'honey', 1, 24);
-              drawPrimaryPill('重玩本关', 132, -92, 224, 74, () => { playSfx('tap'); startLevel(levelIndex); }, 'soft', 1, 24);
+              drawText('已通关全部主线！去试试无尽挑战吧~', 0, -34, 20, [96, 158, 100], '700');
+              drawPrimaryPill('无尽挑战', -132, -100, 224, 72, () => { playSfx('tap'); startEndlessChallenge(1); }, 'honey', 1, 24);
+              drawPrimaryPill('重玩本关', 132, -100, 224, 72, () => { playSfx('tap'); startLevel(levelIndex); }, 'soft', 1, 24);
             }
           }
-          drawPillBtn('返回首页', -106, -176, 174, 44, () => { playSfx('tap'); showHome(); });
-          drawPillBtn('选关页', 106, -176, 174, 44, () => { playSfx('tap'); showLevelSelect(); });
+          drawPillBtn('返回首页', -106, -182, 174, 44, () => { playSfx('tap'); showHome(); });
+          drawPillBtn('去猫舍喂鱼', 106, -182, 174, 44, () => { playSfx('tap'); showGallery('cats'); }, '#fef0d6', [196, 110, 36], 'rgba(238,154,72,0.52)', 17);
         } else {
           drawText('暂存槽满啦', 0, 198, 42, COLOR.text, '800');
           drawText('暂时没有可收进箱子的物品了', 0, 134, 21, COLOR.brown, '600');
-          drawPrimaryPill('重玩本关', 0, 34, 310, 82, () => { playSfx('tap'); if (isDailyMode) startDailyChallenge(); else startLevel(levelIndex); }, 'honey', 1, 26);
+          drawPrimaryPill('重玩本关', 0, 34, 310, 82, () => { playSfx('tap'); if (isDailyMode) startDailyChallenge(); else if (isEndlessMode) startEndlessChallenge(endlessRound); else startLevel(levelIndex); }, 'honey', 1, 26);
           if (state.canRevive() && previewShowAd) {
             drawPillBtn('看广告 +1 格，接着玩', 0, -72, 310, 56, onWatchAdDemo, '#fef0d6', [196, 110, 36], 'rgba(238,154,72,0.55)', 21);
           }
@@ -1620,18 +2169,47 @@
       }
     }
 
-    function renderParticlesAndFloats() {
-      for (const pt of particles) {
-        const u = Math.min(1, pt.t / pt.dur), cp = toCanvas(pt.x, pt.y);
-        ctx.save(); ctx.globalAlpha = 1 - u * u;
-        if (pt.kind === 'heart') drawHeart(cp.x, cp.y, 13 * pt.scale * (1 - 0.25 * u), '#ee7c86');
-        else drawStar(cp.x, cp.y, 15 * pt.scale * (1 - 0.35 * u), '#f6c244', '#d99326');
+    function renderVfxLayers() {
+      // 扩散波纹环
+      for (const rp of ripples) {
+        const u = Math.min(1, rp.t / rp.dur), cp = toCanvas(rp.x, rp.y);
+        const rad = 14 + (rp.maxR - 14) * (1 - (1 - u) * (1 - u));
+        ctx.save();
+        ctx.beginPath(); ctx.arc(cp.x, cp.y, rad, 0, Math.PI * 2);
+        ctx.strokeStyle = rgba(rp.color, 0.72 * (1 - u));
+        ctx.lineWidth = Math.max(1.5, 4.5 * (1 - u));
+        ctx.stroke();
         ctx.restore();
       }
+      // 多类型丰富粒子（星光/爱心/彩带/音符/烟尘/闪耀四角星）
+      for (const pt of particles) {
+        const u = Math.min(1, pt.t / pt.dur), cp = toCanvas(pt.x, pt.y);
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - u * u);
+        if (pt.kind === 'heart') {
+          drawHeart(cp.x, cp.y, 13 * pt.scale * (1 - 0.2 * u), '#ee7c86');
+        } else if (pt.kind === 'note') {
+          ctx.fillStyle = '#ee9a48'; ctx.font = `800 ${Math.round(20 * pt.scale)}px sans-serif`;
+          ctx.fillText('♪', cp.x, cp.y);
+        } else if (pt.kind === 'dust') {
+          ctx.fillStyle = 'rgba(244, 232, 214, 0.85)';
+          ctx.beginPath(); ctx.arc(cp.x, cp.y, (10 + u * 12) * pt.scale, 0, Math.PI * 2); ctx.fill();
+        } else if (pt.kind === 'sparkle') {
+          drawFourStar(cp.x, cp.y, 12 * pt.scale * (1 - 0.3 * u), '#f8cf58');
+        } else if (pt.kind === 'confetti') {
+          ctx.translate(cp.x, cp.y); ctx.rotate(pt.rot);
+          ctx.fillStyle = pt.color;
+          ctx.fillRect(-6 * pt.scale, -3.5 * pt.scale, 12 * pt.scale, 7 * pt.scale);
+        } else {
+          drawStar(cp.x, cp.y, 15 * pt.scale * (1 - 0.35 * u), '#f6c244', '#d99326');
+        }
+        ctx.restore();
+      }
+      // 飘浮贴纸文字
       for (const ft of floatTexts) {
         const u = Math.min(1, ft.t / ft.dur);
         ctx.save(); ctx.globalAlpha = 1 - u * u;
-        drawStickerText(ft.text, ft.x, ft.y + u * 52, 25, ft.color, '#fffdf8', 6);
+        drawStickerText(ft.text, ft.x, ft.y + u * 54, 23, ft.color, '#fffdf8', 6);
         ctx.restore();
       }
     }
@@ -1651,21 +2229,14 @@
       if (inPlay) {
         y -= 66;
         drawPillBtn('继续游戏', -168, y, 152, 48, () => { playSfx('tap'); showSettings = false; }, '#fef0d6', [196, 110, 36], 'rgba(238,154,72,0.55)', 18);
-        drawPillBtn('重玩本关', 0, y, 152, 48, () => { playSfx('tap'); if (isDailyMode) startDailyChallenge(); else startLevel(levelIndex); });
+        drawPillBtn('重玩本关', 0, y, 152, 48, () => { playSfx('tap'); if (isDailyMode) startDailyChallenge(); else if (isEndlessMode) startEndlessChallenge(endlessRound); else startLevel(levelIndex); });
         drawPillBtn('返回首页', 168, y, 152, 48, () => { playSfx('tap'); showHome(); });
         y -= 66;
       } else y -= 70;
 
       const row = (label, on, fn) => {
         drawText(label, -172, y, 22, COLOR.text, '700', 'left');
-        drawPillBtn(
-          on ? '已开启' : '已关闭',
-          176, y, 108, 44, fn,
-          on ? '#e8f5e9' : '#f2ece2',
-          on ? [76, 146, 82] : '#9c8f82',
-          on ? 'rgba(130,186,134,0.6)' : 'rgba(196,184,170,0.45)',
-          17,
-        );
+        drawPillBtn(on ? '已开启' : '已关闭', 176, y, 108, 44, fn, on ? '#e8f5e9' : '#f2ece2', on ? [76, 146, 82] : '#9c8f82', on ? 'rgba(130,186,134,0.6)' : 'rgba(196,184,170,0.45)', 17);
         y -= 64;
       };
       row('游戏音效', save.soundOn, () => { save.soundOn = !save.soundOn; flushSave(); playSfx('tap'); });
@@ -1684,19 +2255,19 @@
       drawText('联系邮箱：' + GAME_CONFIG.contactEmail, 0, y, 17, COLOR.wood, '600');
       y -= 50;
       drawPillBtn(
-        confirmReset ? '再次点击确认清空进度' : '重置游戏进度',
-        0, y, 280, 44,
+        confirmReset ? '再次点击确认清空进度' : '重置游戏进度', 0, y, 280, 44,
         () => {
           playSfx('tap');
           if (!confirmReset) { confirmReset = true; return; }
-          Object.assign(save, { unlockedLevel: 1, levels: {}, catsShooed: 0, catsPetted: 0, dailyDoneDate: '', dailyStreak: 0 });
+          Object.assign(save, {
+            unlockedLevel: 1, levels: {}, catsShooed: 0, catsPetted: 0, dailyDoneDate: '', dailyStreak: 0,
+            fish: 30, catBond: { cow: 0, tux: 0, grey: 0, silver: 0 }, claimedAchievements: [], unlockedDecors: [], maxCombo: 0, endlessBestRound: 0,
+          });
           flushSave(); confirmReset = false; showSettings = false;
           flashHint('游戏进度已重置'); showHome();
         },
-        confirmReset ? '#fceae4' : '#f8f1e6',
-        confirmReset ? [212, 92, 74] : COLOR.brown,
-        confirmReset ? 'rgba(234,128,108,0.55)' : 'rgba(212,178,140,0.4)',
-        17,
+        confirmReset ? '#fceae4' : '#f8f1e6', confirmReset ? [212, 92, 74] : COLOR.brown,
+        confirmReset ? 'rgba(234,128,108,0.55)' : 'rgba(212,178,140,0.4)', 17,
       );
       y -= 46;
       drawText(`版本 v${GAME_CONFIG.version}  ·  适龄提示 ${GAME_CONFIG.ageRating}`, 0, y, 16, COLOR.wood, '600');
@@ -1706,19 +2277,43 @@
     function renderHintBar() {
       if (!hintText) return;
       const y = Math.max(-610, -visH / 2 + 34);
-      drawSoftCard(0, y, 636, 44, 22, 'rgba(91, 58, 41, 0.9)', 'rgba(255,253,248,0.22)', 14, 4);
-      drawText(hintText, 0, y, 18, '#fffdf8', '600');
+      drawSoftCard(0, y, 640, 44, 22, 'rgba(91, 58, 41, 0.9)', 'rgba(255,253,248,0.22)', 14, 4);
+      drawText(hintText, 0, y, 17, '#fffdf8', '600');
     }
 
     // ===== 主循环 =====
     let lastTs = performance.now();
+    let zzzSpawnTimer = 0;
     function tick(ts) {
       const dt = clamp((ts - lastTs) / 1000, 0, 0.1);
       lastTs = ts;
       uiClock += dt;
 
-      for (const k of Object.keys(homePetPop)) {
-        if (homePetPop[k] > 0) homePetPop[k] = Math.max(0, homePetPop[k] - dt);
+      // 阳光微尘缓慢漂浮
+      for (const m of sunMotes) {
+        m.x += m.vx * dt; m.y += m.vy * dt;
+        if (m.x > 360) m.x = -360;
+        if (m.y > 640) m.y = -640;
+      }
+
+      // 首页猫咪状态与偶发打盹 Zzz
+      for (const k of Object.keys(homePetState)) {
+        const hs = homePetState[k];
+        if (hs.popT > 0) hs.popT = Math.max(0, hs.popT - dt);
+        if (hs.speechT > 0) hs.speechT = Math.max(0, hs.speechT - dt);
+      }
+      for (const k of Object.keys(catCardPop)) if (catCardPop[k] > 0) catCardPop[k] = Math.max(0, catCardPop[k] - dt);
+      for (const k of Object.keys(decorPop)) if (decorPop[k] > 0) decorPop[k] = Math.max(0, decorPop[k] - dt);
+      if (screen === 'home') {
+        zzzSpawnTimer += dt;
+        if (zzzSpawnTimer >= 1.35) {
+          zzzSpawnTimer = 0;
+          if (homePetState.silver.popT <= 0) spawnZzz(206, 16);
+        }
+      }
+      for (let k = zzzList.length - 1; k >= 0; k--) {
+        zzzList[k].t += dt;
+        if (zzzList[k].t >= zzzList[k].dur) zzzList.splice(k, 1);
       }
 
       if (screen === 'splash') {
@@ -1729,6 +2324,8 @@
         if (hintBeaconTimer > 0) { hintBeaconTimer -= dt; if (hintBeaconTimer <= 0) hintMove = null; }
         if (catfightFlyTimer > 0) { catfightFlyTimer -= dt; if (catfightFlyTimer <= 0) catfightFlying = []; }
         if (companionPopT > 0) companionPopT = Math.max(0, companionPopT - dt);
+        if (companionSpeechT > 0) companionSpeechT = Math.max(0, companionSpeechT - dt);
+        if (comboBanner.t < comboBanner.dur) comboBanner.t += dt;
         if (state && state.status === 'won') winElapsed += dt;
         if (shakeDur > 0) {
           shakeT += dt;
@@ -1737,20 +2334,45 @@
           if (done) shakeDur = 0;
         }
         for (const k of Object.keys(binPopT)) binPopT[k] = Math.max(0, binPopT[k] - dt);
-        for (const k of Object.keys(binShakeT)) binShakeT[k] = Math.max(0, binShakeT[k] - dt);
+        for (const k of Object.keys(binSquashT)) binSquashT[k] = Math.max(0, binSquashT[k] - dt);
         for (let k = fxs.length - 1; k >= 0; k--) {
           const f = fxs[k]; f.t += dt;
+          if (f.kind === 'fly') {
+            f.trailT += dt;
+            if (f.trailT >= 0.045) {
+              f.trailT = 0;
+              const p = Math.min(1, f.t / f.dur), e = p * p;
+              const tx = f.from.x + (f.to.x - f.from.x) * e;
+              const ty = f.from.y + (f.to.y - f.from.y) * e + Math.sin(Math.PI * p) * 46;
+              particles.push({ kind: 'sparkle', x: tx, y: ty, vx: (Math.random() - 0.5) * 30, vy: 20, t: 0, dur: 0.28, scale: 0.55, rot: 0, vrot: 0, color: '#f6c244', gravity: 60 });
+            }
+          }
           if (f.t >= f.dur) {
             fxs.splice(k, 1);
             if (f.binIndex >= 0) {
-              binShakeT[f.binIndex] = 0.15;
-              burstStars(f.to, f.binCompleted ? 9 : 4);
-              if (f.binCompleted) spawnFloat(f.to.x, f.to.y + 18, '满箱!', [96, 162, 102]);
+              binSquashT[f.binIndex] = 0.22;
+              spawnRipple(f.to.x, f.to.y, f.binCompleted ? 96 : 58, f.binCompleted ? [238, 154, 72] : [130, 186, 134]);
+              burstParticles(f.to, f.binCompleted ? 14 : 5, f.binCompleted ? 'confetti' : 'star');
+              if (f.binCompleted) {
+                burstParticles(f.to, 6, 'star');
+                spawnFloat(f.to.x, f.to.y + 24, '满箱啦!', [96, 162, 102]);
+              }
             }
           }
         }
+        for (let k = ripples.length - 1; k >= 0; k--) {
+          ripples[k].t += dt;
+          if (ripples[k].t >= ripples[k].dur) ripples.splice(k, 1);
+        }
+        for (let k = pawPrints.length - 1; k >= 0; k--) {
+          pawPrints[k].t += dt;
+          if (pawPrints[k].t >= pawPrints[k].dur) pawPrints.splice(k, 1);
+        }
         for (let k = particles.length - 1; k >= 0; k--) {
-          const pt = particles[k]; pt.t += dt; pt.vy -= 900 * dt; pt.x += pt.vx * dt; pt.y += pt.vy * dt;
+          const pt = particles[k]; pt.t += dt;
+          pt.vy -= (pt.gravity || 800) * dt;
+          pt.x += pt.vx * dt; pt.y += pt.vy * dt;
+          pt.rot += (pt.vrot || 0) * dt;
           if (pt.t >= pt.dur) particles.splice(k, 1);
         }
         for (let k = floatTexts.length - 1; k >= 0; k--) {
@@ -1768,7 +2390,7 @@
       else if (screen === 'select') renderSelect();
       else if (screen === 'gallery') renderGallery();
       else if (screen === 'play') renderPlay();
-      renderParticlesAndFloats();
+      renderVfxLayers();
       renderSettings();
       renderHintBar();
       ctx.restore();
@@ -1786,7 +2408,7 @@
       }
     });
 
-    // ===== 工具栏 =====
+    // ===== 验收工具栏 =====
     document.getElementById('btnRatio169').onclick = () => {
       tallMode = false; phoneScreen.classList.remove('tall');
       document.getElementById('btnRatio169').classList.add('active');
@@ -1805,16 +2427,25 @@
     };
     document.getElementById('btnGoHome').onclick = () => { playSfx('tap'); showHome(); };
     document.getElementById('btnTriggerMischief').onclick = () => {
-      if (screen !== 'play' || !cat) { flashHint('请先进入第 8~13 关或「每日客厅」再测试猫捣乱'); return; }
+      if (screen !== 'play' || !cat) { flashHint('请先进入第 8~13 关、每日客厅或无尽第2轮再测试猫捣乱'); return; }
       cat.checkTimer = 0.05; flashHint('已快进猫咪捣乱倒计时！');
     };
     document.getElementById('btnTriggerFight').onclick = () => {
-      if (screen !== 'play' || !cat) { flashHint('请先进入第 8~13 关或「每日客厅」再测试四猫大暴走'); return; }
+      if (screen !== 'play' || !cat) { flashHint('请先进入第 8~13 关或每日客厅再测试四猫大暴走'); return; }
       cat.catfightDueAt = cat.elapsed + 0.1; flashHint('已快进四猫大暴走倒计时！');
+    };
+    document.getElementById('btnAddFish').onclick = () => {
+      save.fish += 100; flushSave(); playSfx('win');
+      burstParticles({ x: 200, y: 520 }, 10, 'confetti');
+      flashHint(`测试发糖：+100 小鱼干！当前余额 ${save.fish}，去「猫舍成就」喂猫和换客厅小物吧~`);
+    };
+    document.getElementById('btnUnlockAll').onclick = () => {
+      save.unlockedLevel = Math.max(save.unlockedLevel, 14); flushSave(); playSfx('combo');
+      flashHint('已解锁全部 13 关与 4 只小猫档案，去「猫舍成就」体验全猫互动吧！');
     };
     document.getElementById('btnToggleAd').onclick = (e) => {
       previewShowAd = !previewShowAd;
-      e.target.textContent = '测试广告: ' + (previewShowAd ? '开' : '关');
+      e.target.textContent = '广告: ' + (previewShowAd ? '开' : '关');
     };
     document.getElementById('btnShowSplash').onclick = () => { screen = 'splash'; splashElapsed = 0; };
 

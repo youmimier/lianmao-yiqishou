@@ -6,8 +6,22 @@ import type { Move } from '../logic/GameState';
 import type { BinQueue } from '../logic/BinQueue';
 import { getSmartHint, makeSafeSolvableCheck, shuffleBoardSafely } from '../logic/Solver';
 import { CatSystem } from '../logic/cat/CatSystem';
-import { CAT_PROFILES, isCatUnlocked, rankForStars } from '../logic/CatCatalog';
-import { buildDailyLevel, todayDateKey } from '../logic/DailyChallenge';
+import { CAT_PROFILES, catBondInfo, getCatProfile, isCatUnlocked, pickCatLine, rankForStars } from '../logic/CatCatalog';
+import {
+  ACHIEVEMENTS,
+  FEED_BOND_XP,
+  FEED_FISH_COST,
+  PET_BOND_XP,
+  ROOM_DECORS,
+  SHOO_FISH_REWARD,
+  WIN_BOND_XP,
+  chapterOfLevel,
+  computeWinFishReward,
+  countClaimableAchievements,
+  storyOfLevel,
+} from '../logic/ContentSystem';
+import type { AchievementStats } from '../logic/ContentSystem';
+import { buildDailyLevel, buildEndlessLevel, todayDateKey } from '../logic/DailyChallenge';
 import { loadAllLevels } from '../level/LevelLoader';
 import { SaveManager } from '../save/SaveManager';
 import { AudioManager } from '../audio/AudioManager';
@@ -53,12 +67,13 @@ const BIN_H = 128;
 const SLOT_SIZE = 100;
 
 // ===== 猫咪常量 =====
-const CAT_RADIUS = 24;
-const CAT_HIT = 104;
-const CAT_DRAW_SIZE = 74;
+const CAT_RADIUS = 26;
+const CAT_HIT = 112;
+const CAT_DRAW_SIZE = 94;
 
 const LEVELS_PER_PAGE = 8;
 const MAX_HINTS_PER_LEVEL = 3;
+const ACHIEVE_PER_PAGE = 4;
 
 function catHomeAt(i: number, n: number): { x: number; y: number } {
   const k = Math.max(1, n);
@@ -131,6 +146,8 @@ interface CatView {
   drawnFaceActive: boolean;
   drawnHandDrawn: boolean;
   drawnBubble: string;
+  dirX: number;
+  lastX: number;
 }
 
 interface BoardItemCache {
@@ -143,8 +160,8 @@ const FX_POP_DUR = 0.16;
 const FX_FLY_DUR = 0.25;
 const SHAKE_AMP = 3;
 const SHAKE_DUR = 0.15;
-const PARTICLE_DUR = 0.48;
-const PARTICLE_POOL_CAP = 36;
+const PARTICLE_DUR = 0.56;
+const PARTICLE_POOL_CAP = 56;
 const NUDGE_HAPPY_DUR = 0.3;
 const NUDGE_TILT_DUR = 0.4;
 const NUDGE_TILT_DEG = 8;
@@ -182,8 +199,14 @@ export class GameView extends Component {
   private levels: LevelData[] = [];
   private levelIndex = 0;
   private isDailyMode = false;
+  private isEndlessMode = false;
+  private endlessRound = 1;
+  private lastWinFish = 0;
   private dailyDateKey = '';
   private selectPage = 0;
+  private galleryTab: 'cats' | 'achievements' | 'decor' = 'cats';
+  private achievePage = 0;
+  private catPoseIndex: { [id: string]: number } = { cow: 0, tux: 0, grey: 0, silver: 0 };
   private state: GameState | null = null;
   private hintsLeft = MAX_HINTS_PER_LEVEL;
   private hintMove: Move | null = null;
@@ -205,9 +228,17 @@ export class GameView extends Component {
 
   private uiClock = 0;
   private homeCtaBtn: Node | null = null;
-  private homeCatNodes: { node: Node; baseY: number; phase: number }[] = [];
+  private homeCatNodes: {
+    id: string;
+    node: Node;
+    artNode: Node | null;
+    baseY: number;
+    phase: number;
+    popT: number;
+  }[] = [];
 
   private companionCatNode: Node | null = null;
+  private companionCatId = 'cow';
   private companionPopT = 0;
 
   private cat: CatSystem | null = null;
@@ -254,7 +285,7 @@ export class GameView extends Component {
   private bgFrame: SpriteFrame | null = null;
 
   private fxs: {
-    kind: 'fly' | 'pop';
+    kind: 'fly' | 'pop' | 'wiggle';
     node: Node;
     from: { x: number; y: number };
     to: { x: number; y: number };
@@ -262,7 +293,9 @@ export class GameView extends Component {
     dur: number;
     binIndex: number;
     binCompleted: boolean;
+    spinDir: number;
   }[] = [];
+  private ripples: { node: Node; g: Graphics; t: number; dur: number; maxR: number; color: [number, number, number] }[] = [];
   private floatTexts: {
     node: Node;
     op: UIOpacity;
@@ -499,17 +532,44 @@ export class GameView extends Component {
     this.refresh();
   }
 
+  private getAchievementStats(): AchievementStats {
+    const s = SaveManager.get();
+    return {
+      unlockedLevel: s.unlockedLevel,
+      totalStars: SaveManager.getTotalStars(),
+      clearedCount: SaveManager.getClearedCount(),
+      threeStarCount: SaveManager.getThreeStarCount(),
+      catsShooed: s.catsShooed,
+      catsPetted: s.catsPetted,
+      dailyStreak: s.dailyStreak,
+      maxCombo: s.maxCombo,
+      endlessBestRound: s.endlessBestRound,
+      catBond: s.catBond,
+      unlockedDecors: s.unlockedDecors,
+    };
+  }
+
   private startDailyChallenge() {
     const key = todayDateKey();
     const dailyLv = buildDailyLevel(key);
     this.isDailyMode = true;
+    this.isEndlessMode = false;
     this.dailyDateKey = key;
     this.startLevelData(dailyLv);
+  }
+
+  private startEndlessChallenge(round = 1) {
+    this.isDailyMode = false;
+    this.isEndlessMode = true;
+    this.endlessRound = Math.max(1, Math.floor(round));
+    this.dailyDateKey = '';
+    this.startLevelData(buildEndlessLevel(this.endlessRound));
   }
 
   private startLevel(index: number) {
     if (index < 0 || index >= this.levels.length) return;
     this.isDailyMode = false;
+    this.isEndlessMode = false;
     this.dailyDateKey = '';
     this.levelIndex = index;
     this.startLevelData(this.levels[index]);
@@ -520,6 +580,7 @@ export class GameView extends Component {
     const state = new GameState(level);
     this.state = state;
     this.streak = 0;
+    this.lastWinFish = 0;
     this.hintsLeft = MAX_HINTS_PER_LEVEL;
     this.lastBinEntries = state.bins.positions.slice();
     this.binPopAnims = [];
@@ -551,6 +612,7 @@ export class GameView extends Component {
     this.showSettings = false;
     this.confirmReset = false;
     this.companionCatNode = null;
+    this.companionCatId = this.isDailyMode || this.isEndlessMode ? 'cow' : storyOfLevel(level.id).leadCat;
     this.companionPopT = 0;
     this.clearFx();
     this.hideTargetRing();
@@ -560,10 +622,13 @@ export class GameView extends Component {
     this.refresh();
 
     if (this.isDailyMode) {
-      this.flashHint('今日客厅挑战：通关可累计每日打卡连胜！', 3.2);
+      this.flashHint('今日客厅挑战：通关可累计每日打卡连胜并赢 40 小鱼干！', 3.4);
+    } else if (this.isEndlessMode) {
+      this.flashHint('无尽客厅第 ' + this.endlessRound + ' 轮：难度递增，看看你能连闯几关！', 3.4);
     } else {
-      const tip = LEVEL_TIPS[state.level.id];
-      if (tip) this.flashHint(tip, 3.8);
+      const st = storyOfLevel(state.level.id);
+      const tip = LEVEL_TIPS[state.level.id] || st.intro;
+      this.flashHint(tip, 3.8);
     }
   }
 
@@ -586,24 +651,44 @@ export class GameView extends Component {
       }
       for (const c of this.homeCatNodes) {
         if (!isValid(c.node, true)) continue;
+        const breathe = Math.sin(this.uiClock * 2.5 + c.phase);
+        let sx = 1 + 0.032 * breathe;
+        let sy = 1 - 0.032 * breathe;
+        let dy = Math.sin(this.uiClock * 1.9 + c.phase) * 2.5;
+        if (c.popT > 0) {
+          c.popT = Math.max(0, c.popT - dt);
+          const u = 1 - c.popT / 0.42;
+          const j = Math.sin(u * Math.PI * 2) * (1 - u);
+          sx = 1 + 0.22 * j;
+          sy = 1 - 0.16 * j + 0.14 * Math.sin(Math.PI * u);
+          dy += Math.sin(Math.PI * u) * 18;
+          if (c.popT <= 0 && c.artNode && isValid(c.artNode, true)) {
+            const sp = c.artNode.getComponent(Sprite);
+            const idleF = this.catFrames[c.id + '_idle'] || this.catFrames['idle'];
+            if (sp && idleF) sp.spriteFrame = idleF;
+          }
+        }
         const p = c.node.position;
-        c.node.setPosition(this.tmpVec.set(p.x, c.baseY + Math.sin(this.uiClock * 2.4 + c.phase) * 4, 0));
+        c.node.setPosition(this.tmpVec.set(p.x, c.baseY + dy, 0));
+        c.node.setScale(this.tmpVec.set(sx, sy, 1));
       }
     }
 
     if (this.screen === 'play' && this.companionCatNode && isValid(this.companionCatNode, true)) {
       if (this.companionPopT > 0) {
         this.companionPopT = Math.max(0, this.companionPopT - dt);
-        const u = 1 - this.companionPopT / 0.35;
-        const s = 1 + 0.22 * Math.sin(Math.PI * u);
-        this.companionCatNode.setScale(this.tmpVec.set(s, s, 1));
+        const u = 1 - this.companionPopT / 0.42;
+        const sx = 1 + 0.2 * Math.sin(Math.PI * u * 2) * (1 - u);
+        const sy = 1 + 0.24 * Math.sin(Math.PI * u);
+        this.companionCatNode.setScale(this.tmpVec.set(sx, sy, 1));
       } else {
-        const s = 1 + 0.03 * Math.sin(this.uiClock * 2.6);
-        this.companionCatNode.setScale(this.tmpVec.set(s, s, 1));
+        const b = Math.sin(this.uiClock * 2.6);
+        this.companionCatNode.setScale(this.tmpVec.set(1 + 0.035 * b, 1 - 0.035 * b, 1));
       }
     }
 
     this.updateFxs(dt);
+    this.updateRipples(dt);
     this.updateFloatTexts(dt);
     this.updateShakes(dt);
     this.updateBinPops(dt);
@@ -833,23 +918,32 @@ export class GameView extends Component {
     if (!r.ok) {
       AudioManager.play('tap');
       vibrateLight(SaveManager.get().hapticOn, 'light');
+      this.spawnRipple(from.x, from.y, 44, COLOR.coral);
       if (r.reason === 'blocked') {
         this.flashHint('被压住了，先收走压在上面的物品');
-        this.popItem(from, spec.type, size);
+        this.wiggleItem(from, spec.type, size);
       } else if (r.reason === 'slot-full') {
         const name = ITEM_NAME[spec.type] || '这件';
         this.flashHint('「' + name + '」没对应箱子，且暂存槽已满');
-        this.popItem(from, spec.type, size);
+        this.wiggleItem(from, spec.type, size);
       }
       if (this.cat) this.cat.nudge('curious');
       return;
     }
 
     this.clearHintBeacon();
+    this.spawnRipple(from.x, from.y, 54, r.kind === 'bin' ? COLOR.honey : COLOR.wood);
     this.streak = r.kind === 'bin' ? this.streak + 1 : 0;
+    if (this.streak >= 3) SaveManager.recordMaxCombo(this.streak);
+    if (r.kind === 'bin' && this.streak >= 4 && this.streak % 2 === 0) {
+      SaveManager.addFish(2);
+    }
 
     if (this.cat) this.cat.nudge('happy');
-    else if (r.kind === 'bin' && (r.binCompleted || this.streak >= 3)) this.companionPopT = 0.35;
+    else if (r.kind === 'bin' && (r.binCompleted || this.streak >= 3)) {
+      this.companionPopT = 0.42;
+      this.spawnFloatText(256, -248, pickCatLine(this.companionCatId, 'cheer', this.streak), COLOR.honey);
+    }
 
     vibrateLight(SaveManager.get().hapticOn, r.binCompleted ? 'medium' : 'light');
 
@@ -883,7 +977,9 @@ export class GameView extends Component {
       for (const uIdx of r.unlocked) {
         const us = this.state.items[uIdx];
         if (!us) continue;
-        this.popItem(this.itemScreenPos(us), us.type, itemW(us) * ROOM_SCALE * ITEM_DRAW_SCALE);
+        const up = this.itemScreenPos(us);
+        this.popItem(up, us.type, itemW(us) * ROOM_SCALE * ITEM_DRAW_SCALE);
+        this.burstParticles(up, 2);
       }
     }
   }
@@ -911,9 +1007,15 @@ export class GameView extends Component {
     }
 
     this.clearHintBeacon();
+    this.spawnRipple(from.x, from.y, 52, COLOR.sage);
     this.streak += 1;
+    if (this.streak >= 3) SaveManager.recordMaxCombo(this.streak);
+    if (this.streak >= 4 && this.streak % 2 === 0) SaveManager.addFish(2);
     if (this.cat) this.cat.nudge('happy');
-    else if (r.binCompleted || this.streak >= 3) this.companionPopT = 0.35;
+    else if (r.binCompleted || this.streak >= 3) {
+      this.companionPopT = 0.42;
+      this.spawnFloatText(256, -248, pickCatLine(this.companionCatId, 'cheer', this.streak), COLOR.honey);
+    }
 
     vibrateLight(SaveManager.get().hapticOn, r.binCompleted ? 'medium' : 'light');
 
@@ -972,14 +1074,28 @@ export class GameView extends Component {
   }
 
   private celebrateWinShower() {
-    for (let i = 0; i < 3; i++) this.burstParticles({ x: -180 + i * 180, y: 260 }, 6);
+    for (let i = 0; i < 4; i++) this.burstParticles({ x: -210 + i * 140, y: 270 }, 7);
   }
 
   private recordWin() {
     const state = this.state;
     if (!state) return;
+    const stars = state.stars();
+    const isFirstClear = !this.isDailyMode && !this.isEndlessMode && SaveManager.getBestStars(state.level.id) === 0;
+    const fishEarned = computeWinFishReward({
+      stars,
+      isFirstClear,
+      isDaily: this.isDailyMode,
+      isEndless: this.isEndlessMode,
+      endlessRound: this.endlessRound,
+    });
+    this.lastWinFish = fishEarned;
+    SaveManager.addFish(fishEarned);
+    SaveManager.addCatBond(this.companionCatId, WIN_BOND_XP);
+
     if (this.isDailyMode) SaveManager.recordDailyWin(this.dailyDateKey || todayDateKey());
-    else SaveManager.recordWin(state.level.id, state.stars(), state.moveCount);
+    else if (this.isEndlessMode) SaveManager.recordEndlessRound(this.endlessRound);
+    else SaveManager.recordWin(state.level.id, stars, state.moveCount);
   }
 
   private onWatchAd() {
@@ -1059,16 +1175,16 @@ export class GameView extends Component {
       const spriteC = sprite.addComponent(Sprite);
       sprite.active = false;
 
-      const bubble = this.makeNode('bubble', node, 28, 42, 34, 30);
+      const bubble = this.makeNode('bubble', node, 0, 62, 168, 34);
       const bg = bubble.addComponent(Graphics);
       bg.fillColor = rgb(COLOR.cream, 248);
-      bg.roundRect(-17, -15, 34, 30, 14);
+      bg.roundRect(-84, -17, 168, 34, 17);
       bg.fill();
-      bg.strokeColor = rgb(COLOR.coral, 200);
-      bg.lineWidth = 2;
-      bg.roundRect(-17, -15, 34, 30, 14);
+      bg.strokeColor = rgb(COLOR.coral, 190);
+      bg.lineWidth = 1.8;
+      bg.roundRect(-84, -17, 168, 34, 17);
       bg.stroke();
-      const bLblNode = this.makeLabel(bubble, '!', 0, 0, 18, COLOR.coral, 32);
+      const bLblNode = this.makeLabel(bubble, '!', 0, 0, 16, COLOR.text, 158);
       const bubbleLabel = bLblNode.getComponent(Label)!;
       bubble.active = false;
 
@@ -1093,6 +1209,8 @@ export class GameView extends Component {
         drawnFaceActive: face.active,
         drawnHandDrawn: false,
         drawnBubble: '',
+        dirX: 1,
+        lastX: home.x,
       });
     }
     this.raiseTopLayers();
@@ -1111,9 +1229,15 @@ export class GameView extends Component {
       AudioManager.play('cat');
       vibrateLight(SaveManager.get().hapticOn, 'medium');
       SaveManager.recordCatShooed();
+      SaveManager.addFish(SHOO_FISH_REWARD);
       const active = this.catViews[clamp(Math.floor(cat.activeCat), 0, Math.max(0, this.catViews.length - 1))];
-      if (active) this.spawnFloatText(active.pos.x, active.pos.y + 46, '赶走啦!', COLOR.coral);
-      this.flashHint(r.catfight ? '拦住猫咪打架啦！' : '成功赶走猫咪！本关还剩 ' + cat.quotaLeft + ' 次捣乱机会');
+      if (active) {
+        this.spawnRipple(active.pos.x, active.pos.y, 72, COLOR.coral);
+        this.burstParticles({ x: active.pos.x, y: active.pos.y + 18 }, 6);
+        this.spawnFloatText(active.pos.x, active.pos.y + 56, pickCatLine(active.id, 'shoo', SaveManager.get().catsShooed), COLOR.coral);
+        this.spawnFloatText(active.pos.x, active.pos.y + 22, '+' + SHOO_FISH_REWARD + ' 小鱼干', COLOR.honey);
+      }
+      this.flashHint(r.catfight ? '成功拦住四猫大暴走！获得 +' + SHOO_FISH_REWARD + ' 小鱼干' : '成功赶走小猫！+' + SHOO_FISH_REWARD + ' 小鱼干，本关剩 ' + cat.quotaLeft + ' 次');
       this.refresh();
       return true;
     }
@@ -1361,11 +1485,21 @@ export class GameView extends Component {
         }
       }
 
+      const dxMove = px - v.lastX;
+      if (Math.abs(dxMove) > 0.35) v.dirX = dxMove >= 0 ? 1 : -1;
+      v.lastX = px;
+
       v.pos.x = px;
       v.pos.y = py;
+      const isMoving =
+        this.fightPhase === 'warn' ||
+        this.fightPhase === 'return' ||
+        (isActive && (cat.state === 'WALK' || cat.state === 'RUN_AWAY'));
       let yy = py;
-      if (cat.state === 'IDLE' && this.fightPhase === 'none') {
-        yy += Math.sin(this.catClock * 2.2 + v.bob) * 4;
+      if (isMoving) {
+        yy += Math.abs(Math.sin(this.catClock * 11.5 + v.bob)) * 10;
+      } else if (cat.state === 'IDLE' && this.fightPhase === 'none') {
+        yy += Math.sin(this.catClock * 2.2 + v.bob) * 3;
       }
       v.node.setPosition(this.tmpVec.set(px + this.shakeOffset.x, yy + this.shakeOffset.y, 0));
 
@@ -1379,9 +1513,12 @@ export class GameView extends Component {
 
       const applyNudgeHere = cat.state === 'IDLE' && this.fightPhase === 'none' && i === this.nudgeCatIdx;
       let bubbleText = '';
-      if (this.fightPhase === 'warn' || this.fightPhase === 'fight') bubbleText = '!!';
-      else if (isActive && (cat.state === 'WALK' || cat.state === 'PREPARE_MISCHIEF')) bubbleText = '!';
-      else if (applyNudgeHere && this.nudgeKind === 'curious') bubbleText = '?';
+      if (this.fightPhase === 'warn') bubbleText = '要打架啦!!';
+      else if (this.fightPhase === 'fight') bubbleText = '喵呜!! 暴走!';
+      else if (isActive && cat.state === 'PREPARE_MISCHIEF') bubbleText = pickCatLine(v.id, 'mischief', i);
+      else if (isActive && cat.state === 'WALK') bubbleText = '盯上啦~';
+      else if (applyNudgeHere && this.nudgeKind === 'curious') bubbleText = '嗯？';
+      else if (applyNudgeHere && this.nudgeKind === 'happy') bubbleText = '好整齐喵~';
 
       const countdownRatio = preparing ? clamp(1 - cat.progress, 0, 1) : -1;
       this.paintCatAt(v, pose, alertOn, preparing, applyNudgeHere ? nudgeAngle : 0, applyNudgeHere ? nudgeScale : 1, bubbleText, countdownRatio);
@@ -1506,11 +1643,11 @@ export class GameView extends Component {
       if (sp) {
         if (sp.spriteFrame !== frame) sp.spriteFrame = frame;
         if (!v.sprite.active) v.sprite.active = true;
-        const k = alertOn ? 1.12 : 1;
-        if (v.drawnSpriteScale !== k) {
-          v.drawnSpriteScale = k;
-          v.sprite.setScale(this.tmpVec.set(k, k, 1));
-        }
+        const breathe = Math.sin(this.catClock * 2.8 + v.bob) * 0.032;
+        const k = alertOn ? 1.13 : 1;
+        const sx = k * (1 + breathe) * (pose === 'walk' || pose === 'mischief' ? v.dirX : 1);
+        const sy = k * (1 - breathe);
+        v.sprite.setScale(this.tmpVec.set(sx, sy, 1));
       }
       if (v.drawnFaceActive) {
         v.face.active = false;
@@ -1585,13 +1722,49 @@ export class GameView extends Component {
   ) {
     const n = this.makeFxItemNode(type, size, from.x, from.y);
     if (!n) return;
-    this.fxs.push({ kind: 'fly', node: n, from, to, t: 0, dur: FX_FLY_DUR, binIndex, binCompleted });
+    const spinDir = to.x >= from.x ? -1 : 1;
+    this.fxs.push({ kind: 'fly', node: n, from, to, t: 0, dur: FX_FLY_DUR, binIndex, binCompleted, spinDir });
   }
 
   private popItem(at: { x: number; y: number }, type: string, size: number) {
     const n = this.makeFxItemNode(type, size, at.x, at.y);
     if (!n) return;
-    this.fxs.push({ kind: 'pop', node: n, from: at, to: at, t: 0, dur: FX_POP_DUR, binIndex: -1, binCompleted: false });
+    this.fxs.push({ kind: 'pop', node: n, from: at, to: at, t: 0, dur: FX_POP_DUR, binIndex: -1, binCompleted: false, spinDir: 1 });
+  }
+
+  private wiggleItem(at: { x: number; y: number }, type: string, size: number) {
+    const n = this.makeFxItemNode(type, size, at.x, at.y);
+    if (!n) return;
+    this.fxs.push({ kind: 'wiggle', node: n, from: at, to: at, t: 0, dur: 0.22, binIndex: -1, binCompleted: false, spinDir: 1 });
+  }
+
+  private spawnRipple(x: number, y: number, maxR = 54, color: [number, number, number] = COLOR.honey) {
+    if (!this.fxLayer) return;
+    const n = this.makeNode('ripple', this.fxLayer, x, y, maxR * 2, maxR * 2);
+    const g = n.addComponent(Graphics);
+    this.ripples.push({ node: n, g, t: 0, dur: 0.34, maxR, color });
+  }
+
+  private updateRipples(dt: number) {
+    for (let k = this.ripples.length - 1; k >= 0; k--) {
+      const rp = this.ripples[k];
+      if (!isValid(rp.node, true)) {
+        this.ripples.splice(k, 1);
+        continue;
+      }
+      rp.t += dt;
+      const u = Math.min(1, rp.t / rp.dur);
+      const r = 12 + (rp.maxR - 12) * (1 - (1 - u) * (1 - u));
+      rp.g.clear();
+      rp.g.strokeColor = rgb(rp.color, Math.round(180 * (1 - u)));
+      rp.g.lineWidth = Math.max(1.5, 4 * (1 - u));
+      rp.g.circle(0, 0, r);
+      rp.g.stroke();
+      if (u >= 1) {
+        this.dropFxNode(rp.node);
+        this.ripples.splice(k, 1);
+      }
+    }
   }
 
   private spawnFloatText(x: number, y: number, text: string, color: [number, number, number]) {
@@ -1649,22 +1822,34 @@ export class GameView extends Component {
         continue;
       }
 
+      if (f.kind === 'wiggle') {
+        const dx = Math.sin(p * Math.PI * 5) * 9 * (1 - p);
+        f.node.setPosition(this.tmpVec.set(f.from.x + dx, f.from.y, 0));
+        if (p >= 1) {
+          this.dropFxNode(f.node);
+          this.fxs.splice(k, 1);
+        }
+        continue;
+      }
+
       const e = p * p;
-      const arc = Math.sin(Math.PI * p) * 32;
+      const arc = Math.sin(Math.PI * p) * 44;
       f.node.setPosition(this.tmpVec.set(
         f.from.x + (f.to.x - f.from.x) * e,
         f.from.y + (f.to.y - f.from.y) * e + arc,
         0,
       ));
-      const s = grow * (1 - 0.72 * e);
+      f.node.angle = Math.sin(Math.PI * p) * 18 * f.spinDir;
+      const s = grow * (1 - 0.64 * e);
       f.node.setScale(this.tmpVec.set(s, s, 1));
       if (p >= 1) {
         this.dropFxNode(f.node);
         this.fxs.splice(k, 1);
         if (f.binIndex >= 0) {
           this.shakeBin(f.binIndex);
-          this.burstParticles(f.to, f.binCompleted ? 9 : 4);
-          if (f.binCompleted) this.spawnFloatText(f.to.x, f.to.y + 18, '满箱!', COLOR.sage);
+          this.spawnRipple(f.to.x, f.to.y, f.binCompleted ? 92 : 58, f.binCompleted ? COLOR.honey : COLOR.sage);
+          this.burstParticles(f.to, f.binCompleted ? 12 : 5);
+          if (f.binCompleted) this.spawnFloatText(f.to.x, f.to.y + 22, '满箱啦!', COLOR.sage);
         }
       }
     }
@@ -1694,9 +1879,12 @@ export class GameView extends Component {
       s.t += dt;
       const p = Math.min(1, s.t / s.dur);
       const dx = SHAKE_AMP * (1 - p) * Math.sin(p * Math.PI * 4);
+      const squash = Math.sin(p * Math.PI) * (1 - p * 0.4);
       s.node.setPosition(this.tmpVec.set(s.baseX + dx, s.baseY, 0));
+      s.node.setScale(this.tmpVec.set(1 + 0.16 * squash, 1 - 0.14 * squash, 1));
       if (p >= 1) {
         s.node.setPosition(this.tmpVec.set(s.baseX, s.baseY, 0));
+        s.node.setScale(this.tmpVec.set(1, 1, 1));
         this.shakes.splice(k, 1);
       }
     }
@@ -1782,10 +1970,15 @@ export class GameView extends Component {
   private clearFx() {
     for (const f of this.fxs) this.dropFxNode(f.node);
     this.fxs.length = 0;
+    for (const rp of this.ripples) this.dropFxNode(rp.node);
+    this.ripples.length = 0;
     for (const f of this.floatTexts) this.dropFxNode(f.node);
     this.floatTexts.length = 0;
     for (const s of this.shakes) {
-      if (isValid(s.node, true)) s.node.setPosition(this.tmpVec.set(s.baseX, s.baseY, 0));
+      if (isValid(s.node, true)) {
+        s.node.setPosition(this.tmpVec.set(s.baseX, s.baseY, 0));
+        s.node.setScale(this.tmpVec.set(1, 1, 1));
+      }
     }
     this.shakes.length = 0;
     for (const p of this.particles) this.releaseParticle(p.node);
@@ -1958,6 +2151,7 @@ export class GameView extends Component {
       this.makeMiniButton(card, '重玩本关', 0, y, 148, 48, () => {
         AudioManager.play('tap');
         if (this.isDailyMode) this.startDailyChallenge();
+        else if (this.isEndlessMode) this.startEndlessChallenge(this.endlessRound);
         else this.startLevel(this.levelIndex);
       });
       this.makeMiniButton(card, '返回首页', 164, y, 148, 48, () => {
@@ -2102,6 +2296,7 @@ export class GameView extends Component {
       this.makeMiniButton(root, '重玩', -196, topBtnY, 90, 38, () => {
         AudioManager.play('tap');
         if (this.isDailyMode) this.startDailyChallenge();
+        else if (this.isEndlessMode) this.startEndlessChallenge(this.endlessRound);
         else this.startLevel(this.levelIndex);
       });
 
@@ -2140,10 +2335,14 @@ export class GameView extends Component {
       this.renderOverlay();
     });
 
-    // 轻盈奶白段位胶囊
-    const rankPill = this.makeNode('rankPill', root, 16, topY, 376, 40);
-    this.drawSoftCardGraphics(rankPill, 376, 40, 20, [255, 252, 246], 235, COLOR.wood, 90);
-    this.makeLabel(rankPill, rank.title + '  ·  星级 ' + totalStars + ' / ' + maxStars, 0, 0, 19, COLOR.text, 356);
+    // 轻盈奶白段位 + 小鱼干胶囊
+    const rankPill = this.makeNode('rankPill', root, -44, topY, 334, 40);
+    this.drawSoftCardGraphics(rankPill, 334, 40, 20, [255, 252, 246], 235, COLOR.wood, 90);
+    this.makeLabel(rankPill, rank.title + ' · ' + totalStars + '/' + maxStars + '星', 0, 0, 18, COLOR.text, 316);
+
+    const fishPill = this.makeNode('fishPill', root, 212, topY, 144, 40);
+    this.drawSoftCardGraphics(fishPill, 144, 40, 20, [255, 246, 224], 242, COLOR.honey, 150);
+    this.makeLabel(fishPill, '小鱼干 ' + save.fish, 0, 0, 17, COLOR.caramel, 134);
 
     // 绘本白边贴纸标题（直接浮在阳光窗前，零笨重方框！）
     this.makeStickerLabel(root, GAME_CONFIG.gameName, 0, 444, 68, COLOR.text, COLOR.cream, 7, 620);
@@ -2154,41 +2353,65 @@ export class GameView extends Component {
     sg.fill();
     this.makeLabel(subPill, '把凌乱的客厅和调皮的小猫，一起收进箱子', 0, 0, 19, COLOR.brown, 444);
 
-    // 4只活生生的小猫直接趴在阳光地毯原画上，点任意一只都能撸！
-    const homeSpots: { id: 'cow' | 'tux' | 'grey' | 'silver'; x: number; y: number; sz: number; name: string }[] = [
-      { id: 'tux', x: 0, y: 120, sz: 154, name: '煤球' },
-      { id: 'cow', x: -162, y: 42, sz: 128, name: '奥利奥' },
-      { id: 'grey', x: 162, y: 48, sz: 124, name: '团子' },
-      { id: 'silver', x: 10, y: -44, sz: 122, name: '汤圆' },
+    // 已解锁的客厅装饰小物（直接摆在首页阳光客厅，可点开冒微光！）
+    for (const dec of ROOM_DECORS) {
+      if (save.unlockedDecors.indexOf(dec.id) < 0) continue;
+      const sf = dec.iconKind === 'item' ? this.itemFrames[dec.iconKey] : this.binFrames[dec.iconKey];
+      if (!sf) continue;
+      const dn = this.makeNode('decor_' + dec.id, root, dec.homeX, dec.homeY, dec.homeSize, dec.homeSize);
+      const art = this.makeNode('art', dn, 0, 0, dec.homeSize, dec.homeSize);
+      const sp = art.addComponent(Sprite);
+      sp.sizeMode = Sprite.SizeMode.CUSTOM;
+      sp.spriteFrame = sf;
+      const t = art.getComponent(UITransform);
+      if (t) t.setContentSize(dec.homeSize, dec.homeSize);
+      dn.on(Node.EventType.TOUCH_END, (ev: EventTouch) => {
+        ev.propagationStopped = true;
+        AudioManager.play('drop');
+        this.spawnRipple(dec.homeX, dec.homeY, 48, COLOR.honey);
+        this.burstParticles({ x: dec.homeX, y: dec.homeY + 12 }, 4);
+        this.spawnFloatText(dec.homeX, dec.homeY + 40, dec.name, COLOR.honey);
+      });
+    }
+
+    // 4只活生生的小猫直接趴在阳光地毯原画上，点任意一只都能撸（翻肚皮/耍毛线/跳起+加亲密度）！
+    const homeSpots: { id: 'cow' | 'tux' | 'grey' | 'silver'; x: number; y: number; sz: number; funPose: string }[] = [
+      { id: 'tux', x: 0, y: 120, sz: 162, funPose: 'mischief' },
+      { id: 'cow', x: -164, y: 42, sz: 134, funPose: 'walk' },
+      { id: 'grey', x: 164, y: 48, sz: 130, funPose: 'mischief' },
+      { id: 'silver', x: 10, y: -48, sz: 128, funPose: 'mischief' },
     ];
     for (let i = 0; i < homeSpots.length; i++) {
       const s = homeSpots[i];
       const cn = this.makeNode('rugCat_' + s.id, root, s.x, s.y, s.sz, s.sz);
-      // 地面柔椭圆投影
-      const sh = this.makeNode('shadow', cn, 0, -s.sz * 0.36, s.sz * 0.72, 22);
-      const shg = sh.addComponent(Graphics);
-      shg.fillColor = new Color(110, 74, 48, 48);
-      shg.ellipse(0, 0, s.sz * 0.34, 11);
-      shg.fill();
-
       const sf = this.catFrames[s.id + '_idle'] || this.catFrames['idle'];
+      let artNode: Node | null = null;
       if (sf) {
-        const art = this.makeNode('art', cn, 0, 0, s.sz, s.sz);
-        const sp = art.addComponent(Sprite);
+        artNode = this.makeNode('art', cn, 0, 0, s.sz, s.sz);
+        const sp = artNode.addComponent(Sprite);
         sp.sizeMode = Sprite.SizeMode.CUSTOM;
         sp.spriteFrame = sf;
-        const t = art.getComponent(UITransform);
+        const t = artNode.getComponent(UITransform);
         if (t) t.setContentSize(s.sz, s.sz);
       }
+      const rec = { id: s.id, node: cn, artNode, baseY: s.y, phase: i * 1.5, popT: 0 };
       cn.on(Node.EventType.TOUCH_END, (ev: EventTouch) => {
         ev.propagationStopped = true;
         SaveManager.recordCatPetted();
+        SaveManager.addCatBond(s.id, PET_BOND_XP);
         AudioManager.play('pet');
         vibrateLight(SaveManager.get().hapticOn, 'light');
-        this.burstParticles({ x: s.x, y: s.y + 30 }, 5);
-        this.spawnFloatText(s.x, s.y + 62, s.name + ' 喵~', COLOR.coral);
+        rec.popT = 0.42;
+        if (artNode && isValid(artNode, true)) {
+          const sp = artNode.getComponent(Sprite);
+          const funF = this.catFrames[s.id + '_' + s.funPose];
+          if (sp && funF) sp.spriteFrame = funF;
+        }
+        this.spawnRipple(s.x, s.y, 68, COLOR.coral);
+        this.burstParticles({ x: s.x, y: s.y + 34 }, 6);
+        this.spawnFloatText(s.x, s.y + 72, pickCatLine(s.id, 'pet', SaveManager.get().catsPetted), COLOR.coral);
       });
-      this.homeCatNodes.push({ node: cn, baseY: s.y, phase: i * 1.5 });
+      this.homeCatNodes.push(rec);
     }
 
     // 蜂蜜暖橘主按钮（无硬黑边、饱满治愈）
@@ -2203,27 +2426,31 @@ export class GameView extends Component {
       this.startLevel(targetLevel - 1);
     });
 
-    // 底部一体化奶白悬浮 Dock（选关 / 每日客厅 / 猫咪图鉴）
-    const dock = this.makeNode('homeDock', root, 0, -408, 628, 134);
-    this.drawSoftCardGraphics(dock, 628, 134, 32, [255, 253, 248], 242, COLOR.wood, 95);
+    // 底部一体化奶白悬浮 4 列 Dock（选关 / 每日客厅 / 无尽挑战 / 猫舍·成就）
+    const dock = this.makeNode('homeDock', root, 0, -408, 660, 134);
+    this.drawSoftCardGraphics(dock, 660, 134, 32, [255, 253, 248], 244, COLOR.wood, 95);
 
-    const unlockedCats = CAT_PROFILES.filter((p) => isCatUnlocked(p, unlocked)).length;
-    const clearedLevels = Object.keys(save.levels).length;
+    const clearedLevels = SaveManager.getClearedCount();
+    const claimable = countClaimableAchievements(this.getAchievementStats(), save.claimedAchievements);
 
-    this.makeDockItem(dock, -204, '选择关卡', clearedLevels + '/' + this.levels.length + ' 关', this.binFrames['book'] || null, false, () => {
+    this.makeDockItem(dock, -242, '选关', clearedLevels + '/' + this.levels.length + ' 关', this.binFrames['book'] || null, false, () => {
       AudioManager.play('tap');
       this.showLevelSelect();
     });
-    this.makeDockItem(dock, 0, '每日客厅', dailyDone ? '连胜' + save.dailyStreak + '天' : '今日新挑战', this.itemFrames['bear'] || null, !dailyDone, () => {
+    this.makeDockItem(dock, -80, '每日客厅', dailyDone ? '连胜' + save.dailyStreak + '天' : '赢40鱼干', this.itemFrames['bear'] || null, !dailyDone, () => {
       AudioManager.play('tap');
       this.startDailyChallenge();
     });
-    this.makeDockItem(dock, 204, '猫咪图鉴', unlockedCats + '/' + CAT_PROFILES.length + ' 只', this.catFrames['silver_face'] || null, false, () => {
+    this.makeDockItem(dock, 80, '无尽挑战', save.endlessBestRound > 0 ? '最高' + save.endlessBestRound + '轮' : '无限客厅', this.binFrames['cloth'] || null, false, () => {
+      AudioManager.play('tap');
+      this.startEndlessChallenge(1);
+    });
+    this.makeDockItem(dock, 242, '猫舍成就', claimable > 0 ? claimable + '项可领' : '撸猫喂鱼', this.catFrames['silver_face'] || null, claimable > 0, () => {
       AudioManager.play('tap');
       this.showGallery();
     });
 
-    this.makeLabel(root, '轻点地毯上的小猫可以撸一撸哦 ~', 0, -514, 18, COLOR.brown, 500);
+    this.makeLabel(root, '点地毯上的小猫会翻肚皮撒娇，攒小鱼干给它们加餐吧 ~', 0, -514, 17, COLOR.brown, 560);
   }
 
   private makeDockItem(
@@ -2235,7 +2462,7 @@ export class GameView extends Component {
     badgeDot: boolean,
     onClick: () => void,
   ) {
-    const n = this.makeNode('dockItem', dock, x, 0, 192, 118);
+    const n = this.makeNode('dockItem', dock, x, 0, 156, 118);
     if (icon) {
       const art = this.makeNode('icon', n, 0, 22, 58, 58);
       const sp = art.addComponent(Sprite);
@@ -2262,7 +2489,7 @@ export class GameView extends Component {
     });
   }
 
-  // ===================== 2. 猫咪图鉴页 =====================
+  // ===================== 2. 猫舍互动 · 成就勋章 · 客厅小物中心 =====================
 
   private drawGalleryScreen(root: Node) {
     const save = SaveManager.get();
@@ -2271,54 +2498,257 @@ export class GameView extends Component {
       AudioManager.play('tap');
       this.showHome();
     });
-    this.makeStickerLabel(root, '猫咪图鉴', 0, 594, 42, COLOR.text, COLOR.cream, 5, 400);
-    this.makeLabel(root, '累计驱赶 ' + save.catsShooed + ' 次  ·  累计撸猫 ' + save.catsPetted + ' 次', 0, 540, 20, COLOR.brown, 540);
+    this.makeStickerLabel(root, '猫舍与成就', -10, 594, 38, COLOR.text, COLOR.cream, 5, 340);
 
-    const cardW = 636;
-    const cardH = 212;
-    const gapY = 20;
-    const startY = 392;
+    const fishPill = this.makeNode('fishHeader', root, 224, topY, 150, 38);
+    this.drawSoftCardGraphics(fishPill, 150, 38, 19, [255, 246, 224], 246, COLOR.honey, 160);
+    this.makeLabel(fishPill, '小鱼干 ' + save.fish, 0, 0, 17, COLOR.caramel, 140);
+
+    // 顶部三页签切换（猫咪小窝 / 成就勋章 / 客厅小物）
+    const stats = this.getAchievementStats();
+    const claimable = countClaimableAchievements(stats, save.claimedAchievements);
+    const tabY = 528;
+    const tabs: { id: 'cats' | 'achievements' | 'decor'; x: number; label: string }[] = [
+      { id: 'cats', x: -206, label: '猫咪小窝' },
+      { id: 'achievements', x: 0, label: claimable > 0 ? '成就 (' + claimable + ')' : '成就勋章' },
+      { id: 'decor', x: 206, label: '客厅小物' },
+    ];
+    for (const t of tabs) {
+      const active = this.galleryTab === t.id;
+      this.makeMiniButton(
+        root,
+        t.label,
+        t.x,
+        tabY,
+        190,
+        42,
+        () => {
+          AudioManager.play('tap');
+          this.galleryTab = t.id;
+          this.refresh();
+        },
+        active ? COLOR.honey : [255, 252, 246],
+        active ? [255, 253, 249] : COLOR.text,
+      );
+    }
+
+    if (this.galleryTab === 'cats') this.drawCatHouseTab(root, save);
+    else if (this.galleryTab === 'achievements') this.drawAchievementsTab(root, save, stats);
+    else this.drawDecorTab(root, save);
+  }
+
+  private drawCatHouseTab(root: Node, save: ReturnType<typeof SaveManager.get>) {
+    const poses = ['idle', 'walk', 'mischief', 'runaway'];
+    const poseNames = ['发呆', '奔跑', '捣蛋', '溜走'];
+    const cardW = 640;
+    const cardH = 224;
+    const gapY = 18;
+    const startY = 368;
 
     for (let i = 0; i < CAT_PROFILES.length; i++) {
       const p = CAT_PROFILES[i];
       const unlocked = GAME_CONFIG.unlockAllLevels || isCatUnlocked(p, save.unlockedLevel);
       const cy = startY - i * (cardH + gapY);
+      const bond = catBondInfo(save.catBond[p.id] || 0);
+      const poseIdx = (this.catPoseIndex[p.id] || 0) % poses.length;
+      const poseKey = poses[poseIdx];
 
       const card = this.makeNode('catCard' + p.id, root, 0, cy, cardW, cardH);
       this.drawSoftCardGraphics(card, cardW, cardH, 28, unlocked ? [255, 253, 248] : [244, 238, 230], unlocked ? 250 : 210, COLOR.wood, 85);
 
-      const halo = this.makeNode('halo', card, -218, 0, 128, 128);
+      const halo = this.makeNode('halo', card, -222, 8, 134, 134);
       const hg = halo.addComponent(Graphics);
       hg.fillColor = rgb(unlocked ? COLOR.beige : [224, 218, 210], 190);
-      hg.circle(0, 0, 60);
+      hg.circle(0, 0, 62);
       hg.fill();
 
-      const sf = this.catFrames[p.id + '_idle'] || this.catFrames['idle'];
+      const sf = this.catFrames[p.id + '_' + poseKey] || this.catFrames[p.id + '_idle'] || this.catFrames['idle'];
       if (sf) {
-        const art = this.makeNode('art', halo, 0, 2, 112, 112);
+        const art = this.makeNode('art', halo, 0, 2, 118, 118);
         const sp = art.addComponent(Sprite);
         sp.sizeMode = Sprite.SizeMode.CUSTOM;
         sp.spriteFrame = sf;
         if (!unlocked) sp.color = new Color(120, 112, 104, 165);
         const t = art.getComponent(UITransform);
-        if (t) t.setContentSize(112, 112);
+        if (t) t.setContentSize(118, 118);
       }
 
       if (unlocked) {
-        this.makeLabel(card, p.name + ' · ' + p.breed, 46, 62, 23, COLOR.text, 370);
-        this.makeLabel(card, p.bio, 46, 4, 18, COLOR.brown, 370, 26);
-        this.makeLabel(card, '最爱：' + p.favorite, -6, -60, 16, COLOR.wood, 280);
-        this.makeMiniButton(card, '撸一撸', 238, -62, 114, 40, () => {
+        this.makeMiniButton(card, '姿势:' + poseNames[poseIdx], -222, -76, 120, 32, () => {
+          AudioManager.play('tap');
+          this.catPoseIndex[p.id] = (poseIdx + 1) % poses.length;
+          this.refresh();
+        }, [250, 242, 228], COLOR.brown);
+
+        this.makeLabel(card, p.name + ' · Lv.' + bond.level + ' ' + bond.title, 54, 74, 22, COLOR.text, 390);
+
+        // 亲密度进度条
+        const bar = this.makeNode('bondBar', card, 54, 42, 340, 12);
+        const bg = bar.addComponent(Graphics);
+        bg.fillColor = rgb(COLOR.beige);
+        bg.roundRect(-170, -6, 340, 12, 6);
+        bg.fill();
+        bg.fillColor = rgb(COLOR.coral);
+        bg.roundRect(-170, -6, Math.max(12, 340 * bond.progress), 12, 6);
+        bg.fill();
+
+        const latestDiary = p.diaries.filter((d) => bond.level >= d.minLevel).slice(-1)[0];
+        const diaryText = latestDiary ? '日记「' + latestDiary.title + '」：' + latestDiary.text : p.bio;
+        this.makeLabel(card, diaryText, 54, -8, 16, COLOR.brown, 386, 23);
+
+        this.makeMiniButton(card, '撸一撸 +' + PET_BOND_XP, -26, -72, 150, 40, () => {
           SaveManager.recordCatPetted();
+          SaveManager.addCatBond(p.id, PET_BOND_XP);
           AudioManager.play('pet');
           vibrateLight(SaveManager.get().hapticOn, 'light');
-          this.burstParticles({ x: -218, y: cy + 20 }, 5);
-          this.spawnFloatText(-218, cy + 56, p.name + ' 喵~', COLOR.coral);
+          this.burstParticles({ x: -222, y: cy + 20 }, 6);
+          this.spawnFloatText(-222, cy + 58, pickCatLine(p.id, 'pet', SaveManager.get().catsPetted), COLOR.coral);
           this.refresh();
         }, [253, 232, 224], COLOR.coral);
+
+        this.makeMiniButton(card, '喂鱼干 -' + FEED_FISH_COST, 164, -72, 178, 40, () => {
+          if (!SaveManager.spendFish(FEED_FISH_COST)) {
+            AudioManager.play('tap');
+            this.flashHint('小鱼干不足！通关、赶猫或领成就都能赢小鱼干~');
+            return;
+          }
+          SaveManager.addCatBond(p.id, FEED_BOND_XP);
+          AudioManager.play('combo');
+          vibrateLight(SaveManager.get().hapticOn, 'medium');
+          this.burstParticles({ x: -222, y: cy + 20 }, 10);
+          this.spawnFloatText(-222, cy + 62, pickCatLine(p.id, 'feed', save.fish), COLOR.honey);
+          this.flashHint(p.name + ' 吃得超开心！亲密度 +' + FEED_BOND_XP);
+          this.refresh();
+        }, [254, 238, 206], COLOR.caramel);
       } else {
         this.makeLabel(card, '???  神秘小猫', 46, 26, 24, COLOR.brown, 360);
-        this.makeLabel(card, '通关至第 ' + p.unlockLevel + ' 关即可解锁档案', 46, -24, 19, COLOR.wood, 360);
+        this.makeLabel(card, '通关至第 ' + p.unlockLevel + ' 关即可解锁猫舍档案', 46, -24, 19, COLOR.wood, 360);
+      }
+    }
+  }
+
+  private drawAchievementsTab(root: Node, save: ReturnType<typeof SaveManager.get>, stats: AchievementStats) {
+    const totalPages = Math.max(1, Math.ceil(ACHIEVEMENTS.length / ACHIEVE_PER_PAGE));
+    this.achievePage = clamp(this.achievePage, 0, totalPages - 1);
+    const start = this.achievePage * ACHIEVE_PER_PAGE;
+    const slice = ACHIEVEMENTS.slice(start, start + ACHIEVE_PER_PAGE);
+
+    const cardW = 636;
+    const cardH = 190;
+    const gapY = 20;
+    const startY = 374;
+
+    for (let i = 0; i < slice.length; i++) {
+      const a = slice[i];
+      const cy = startY - i * (cardH + gapY);
+      const cur = Math.min(a.target, a.valueOf(stats));
+      const done = cur >= a.target;
+      const claimed = save.claimedAchievements.indexOf(a.id) >= 0;
+
+      const card = this.makeNode('ach_' + a.id, root, 0, cy, cardW, cardH);
+      this.drawSoftCardGraphics(card, cardW, cardH, 26, claimed ? [246, 242, 234] : [255, 253, 248], 250, done && !claimed ? COLOR.honey : COLOR.wood, done && !claimed ? 220 : 85, done && !claimed ? 2.5 : 1.5);
+
+      const sf = this.frameForArt({ kind: a.iconKind, key: a.iconKey });
+      if (sf) {
+        const icon = this.makeNode('icon', card, -238, 0, 76, 76);
+        const sp = icon.addComponent(Sprite);
+        sp.sizeMode = Sprite.SizeMode.CUSTOM;
+        sp.spriteFrame = sf;
+        const t = icon.getComponent(UITransform);
+        if (t) t.setContentSize(76, 76);
+      }
+
+      this.makeLabel(card, a.title, -32, 46, 24, COLOR.text, 310);
+      this.makeLabel(card, a.desc, -32, 4, 18, COLOR.brown, 320);
+
+      const bar = this.makeNode('bar', card, -48, -42, 250, 12);
+      const bg = bar.addComponent(Graphics);
+      bg.fillColor = rgb(COLOR.beige);
+      bg.roundRect(-125, -6, 250, 12, 6);
+      bg.fill();
+      if (cur > 0) {
+        bg.fillColor = rgb(done ? COLOR.sage : COLOR.honey);
+        bg.roundRect(-125, -6, Math.max(12, 250 * (cur / a.target)), 12, 6);
+        bg.fill();
+      }
+      this.makeLabel(card, cur + '/' + a.target, 108, -42, 16, COLOR.brown, 72);
+
+      if (claimed) {
+        this.makeLabel(card, '已领取', 236, 0, 19, COLOR.sage, 110);
+      } else if (done) {
+        this.makeMiniButton(card, '领 +' + a.rewardFish + '鱼干', 226, 0, 146, 48, () => {
+          if (SaveManager.claimAchievement(a.id, a.rewardFish)) {
+            AudioManager.play('win');
+            this.burstParticles({ x: 226, y: cy + 12 }, 10);
+            this.spawnFloatText(0, cy + 44, '+' + a.rewardFish + ' 小鱼干!', COLOR.honey);
+            this.refresh();
+          }
+        }, COLOR.honey, [255, 253, 249]);
+      } else {
+        this.makeLabel(card, '奖 ' + a.rewardFish + ' 鱼干', 228, 0, 17, COLOR.wood, 126);
+      }
+    }
+
+    const pageY = -492;
+    if (this.achievePage > 0) {
+      this.makeMiniButton(root, '< 上一页', -168, pageY, 134, 42, () => {
+        AudioManager.play('tap');
+        this.achievePage -= 1;
+        this.refresh();
+      });
+    }
+    this.makeLabel(root, (this.achievePage + 1) + ' / ' + totalPages, 0, pageY, 20, COLOR.brown, 120);
+    if (this.achievePage + 1 < totalPages) {
+      this.makeMiniButton(root, '下一页 >', 168, pageY, 134, 42, () => {
+        AudioManager.play('tap');
+        this.achievePage += 1;
+        this.refresh();
+      });
+    }
+  }
+
+  private drawDecorTab(root: Node, save: ReturnType<typeof SaveManager.get>) {
+    this.makeLabel(root, '解锁客厅小物后，会自动摆放到你的首页阳光客厅里哦！', 0, 464, 18, COLOR.brown, 600);
+    const cardW = 636;
+    const cardH = 192;
+    const gapY = 20;
+    const startY = 334;
+
+    for (let i = 0; i < ROOM_DECORS.length; i++) {
+      const dec = ROOM_DECORS[i];
+      const cy = startY - i * (cardH + gapY);
+      const owned = save.unlockedDecors.indexOf(dec.id) >= 0;
+
+      const card = this.makeNode('decorCard_' + dec.id, root, 0, cy, cardW, cardH);
+      this.drawSoftCardGraphics(card, cardW, cardH, 26, [255, 253, 248], 250, owned ? COLOR.sage : COLOR.wood, owned ? 180 : 85);
+
+      const sf = dec.iconKind === 'item' ? this.itemFrames[dec.iconKey] : this.binFrames[dec.iconKey];
+      if (sf) {
+        const icon = this.makeNode('icon', card, -234, 0, 86, 86);
+        const sp = icon.addComponent(Sprite);
+        sp.sizeMode = Sprite.SizeMode.CUSTOM;
+        sp.spriteFrame = sf;
+        const t = icon.getComponent(UITransform);
+        if (t) t.setContentSize(86, 86);
+      }
+
+      this.makeLabel(card, dec.name, -30, 32, 24, COLOR.text, 310);
+      this.makeLabel(card, dec.desc, -30, -18, 17, COLOR.brown, 320, 24);
+
+      if (owned) {
+        this.makeLabel(card, '已摆放客厅', 224, 0, 18, COLOR.sage, 132);
+      } else {
+        this.makeMiniButton(card, '兑换 ' + dec.costFish + '鱼干', 222, 0, 152, 48, () => {
+          if (!SaveManager.unlockDecor(dec.id, dec.costFish)) {
+            AudioManager.play('tap');
+            this.flashHint('小鱼干不足，再去整理几关攒点鱼干吧~');
+            return;
+          }
+          AudioManager.play('win');
+          this.burstParticles({ x: 0, y: cy + 20 }, 10);
+          this.flashHint('已解锁「' + dec.name + '」，回首页客厅看看吧！');
+          this.refresh();
+        }, [254, 238, 206], COLOR.caramel);
       }
     }
   }
@@ -2454,6 +2884,11 @@ export class GameView extends Component {
     const startIdx = this.selectPage * LEVELS_PER_PAGE;
     const endIdx = Math.min(this.levels.length, startIdx + LEVELS_PER_PAGE);
 
+    const firstLv = this.levels[startIdx];
+    if (firstLv) {
+      const ch = chapterOfLevel(firstLv.id);
+      this.makeLabel(root, ch.title + ' · ' + ch.subtitle, 0, 468, 17, COLOR.caramel, 620);
+    }
     const cols = 2;
     const CARD_W = 304;
     const CARD_H = 172;
@@ -2564,33 +2999,37 @@ export class GameView extends Component {
   // ===================== 4. 游玩页（纯手绘无框物品 + 轻盈 HUD） =====================
 
   private drawCompanionCat(root: Node) {
-    const cx = 288;
-    const cy = -316;
-    const n = this.makeNode('companionCat', root, cx, cy, 78, 78);
-    const sf = this.catFrames['cow_idle'] || this.catFrames['idle'];
+    const cx = 282;
+    const cy = -308;
+    const catId = this.companionCatId || 'cow';
+    const prof = getCatProfile(catId);
+    const n = this.makeNode('companionCat', root, cx, cy, 94, 94);
+    const sf = this.catFrames[catId + '_idle'] || this.catFrames['cow_idle'] || this.catFrames['idle'];
     if (sf) {
-      const art = this.makeNode('art', n, 0, 0, 72, 72);
+      const art = this.makeNode('art', n, 0, 0, 92, 92);
       const sp = art.addComponent(Sprite);
       sp.sizeMode = Sprite.SizeMode.CUSTOM;
       sp.spriteFrame = sf;
       const t = art.getComponent(UITransform);
-      if (t) t.setContentSize(72, 72);
+      if (t) t.setContentSize(92, 92);
     }
     n.on(Node.EventType.TOUCH_END, (ev: EventTouch) => {
       ev.propagationStopped = true;
       SaveManager.recordCatPetted();
+      SaveManager.addCatBond(catId, PET_BOND_XP);
       AudioManager.play('pet');
       vibrateLight(SaveManager.get().hapticOn, 'light');
-      this.companionPopT = 0.35;
-      this.burstParticles({ x: cx, y: cy + 20 }, 4);
-      this.spawnFloatText(cx - 24, cy + 48, '奥利奥 喵~', COLOR.coral);
+      this.companionPopT = 0.42;
+      this.spawnRipple(cx, cy, 58, COLOR.coral);
+      this.burstParticles({ x: cx, y: cy + 24 }, 5);
+      this.spawnFloatText(cx - 46, cy + 54, prof.name + '：' + pickCatLine(catId, 'pet', SaveManager.get().catsPetted), COLOR.coral);
     });
     this.companionCatNode = n;
   }
 
   private drawHeader(root: Node, level: LevelData, state: GameState) {
     const titleY = this.safeTopY(604);
-    const titleStr = this.isDailyMode ? level.name : '第 ' + level.id + ' 关 · ' + level.name;
+    const titleStr = this.isDailyMode || this.isEndlessMode ? level.name : '第 ' + level.id + ' 关 · ' + level.name;
     this.makeStickerLabel(root, titleStr, 74, titleY, 27, COLOR.text, COLOR.cream, 4, 430);
 
     const total = state.items.length;
@@ -2962,14 +3401,20 @@ export class GameView extends Component {
 
     if (won) {
       const stars = state.stars();
-      this.makeLabel(panel, this.isDailyMode ? '今日客厅完成！' : '整理完成！', 0, 178, 42, COLOR.text, 500);
-      this.drawStarRow(panel, 0, 102, 26, stars, 3);
-      this.makeLabel(panel, '操作 ' + state.moveCount + ' 次 · 暂存槽峰值 ' + state.peakSlots + ' 格', 0, 34, 21, COLOR.brown, 520);
+      const winTitle = this.isDailyMode ? '今日客厅完成！' : this.isEndlessMode ? '第 ' + this.endlessRound + ' 轮通过！' : '整理完成！';
+      this.makeLabel(panel, winTitle, 0, 178, 40, COLOR.text, 500);
+      this.drawStarRow(panel, 0, 106, 26, stars, 3);
+      const rewardStr = this.lastWinFish > 0 ? '  ·  获得 +' + this.lastWinFish + ' 小鱼干' : '';
+      this.makeLabel(panel, '操作 ' + state.moveCount + ' 次 · 峰值 ' + state.peakSlots + ' 格' + rewardStr, 0, 38, 20, COLOR.caramel, 540);
 
       if (this.isDailyMode) {
-        this.makeLabel(panel, '每日打卡连续第 ' + SaveManager.get().dailyStreak + ' 天！明天见~', 0, -14, 19, COLOR.sage, 520);
-        this.makeButton(panel, '返回首页', -128, -108, 216, 74, () => { AudioManager.play('tap'); this.showHome(); });
-        this.makeButton(panel, '再玩一次', 128, -108, 216, 74, () => { AudioManager.play('tap'); this.startDailyChallenge(); });
+        this.makeLabel(panel, '每日打卡连续第 ' + SaveManager.get().dailyStreak + ' 天！明天见~', 0, -10, 19, COLOR.sage, 520);
+        this.makeButton(panel, '返回首页', -128, -106, 216, 74, () => { AudioManager.play('tap'); this.showHome(); });
+        this.makeMiniButton(panel, '再玩一次', 128, -106, 216, 74, () => { AudioManager.play('tap'); this.startDailyChallenge(); });
+      } else if (this.isEndlessMode) {
+        this.makeLabel(panel, '无尽客厅历史最高：第 ' + SaveManager.get().endlessBestRound + ' 轮', 0, -10, 19, COLOR.sage, 520);
+        this.makeButton(panel, '挑战第 ' + (this.endlessRound + 1) + ' 轮', -128, -106, 236, 74, () => { AudioManager.play('tap'); this.startEndlessChallenge(this.endlessRound + 1); });
+        this.makeMiniButton(panel, '返回首页', 138, -106, 196, 74, () => { AudioManager.play('tap'); this.showHome(); });
       } else {
         const three = state.level.stars.three;
         let starTip = '完美三星，房间一尘不染！';
@@ -3002,6 +3447,7 @@ export class GameView extends Component {
       this.makeButton(panel, '重玩本关', 0, -2, 290, 78, () => {
         AudioManager.play('tap');
         if (this.isDailyMode) this.startDailyChallenge();
+        else if (this.isEndlessMode) this.startEndlessChallenge(this.endlessRound);
         else this.startLevel(this.levelIndex);
       });
       if (state.canRevive() && this.canShowAdEntry()) {

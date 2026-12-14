@@ -374,8 +374,8 @@ export class GameView extends Component {
     this.content = this.makeNode('content', this.node);
     this.boardLayer = this.makeNode('boardLayer', this.node);
     this.fxLayer = this.makeNode('fxLayer', this.node);
-    this.hintLayer = this.makeNode('hintLayer', this.node);
     this.overlayLayer = this.makeNode('overlayLayer', this.node);
+    this.hintLayer = this.makeNode('hintLayer', this.node);
 
     this.targetRingNode = this.makeNode('catTargetRing', this.fxLayer);
     this.targetRingG = this.targetRingNode.addComponent(Graphics);
@@ -489,7 +489,7 @@ export class GameView extends Component {
   }
 
   private raiseTopLayers() {
-    const top = [this.fxLayer, this.hintLayer, this.overlayLayer];
+    const top = [this.fxLayer, this.overlayLayer, this.hintLayer];
     for (const layer of top) {
       if (layer && layer.isValid && layer.parent) {
         layer.setSiblingIndex(this.node.children.length - 1);
@@ -2359,7 +2359,7 @@ export class GameView extends Component {
     }
   }
 
-  // ===================== 顶层弹窗（合规启动页 + 设置面板） =====================
+  // ===================== 顶层弹窗（合规启动页 + 设置面板 + 胜负结算） =====================
 
   private renderOverlay() {
     if (!this.overlayLayer) return;
@@ -2371,6 +2371,10 @@ export class GameView extends Component {
     }
     if (this.showSettings) {
       this.drawSettings(this.overlayLayer);
+      return;
+    }
+    if (this.screen === 'play' && this.state && (this.state.status === 'won' || this.state.status === 'lost')) {
+      this.drawResult(this.overlayLayer, this.state.status === 'won', this.state);
     }
   }
 
@@ -2616,8 +2620,7 @@ export class GameView extends Component {
         else this.startLevel(this.levelIndex, this.isNightmareMode);
       });
 
-      if (state.status === 'won') this.drawResult(root, true, state);
-      else if (state.status === 'lost') this.drawResult(root, false, state);
+      this.renderOverlay();
     }
 
     if (GAME_CONFIG.devProfile) this.reportRefreshCost(t0);
@@ -3373,9 +3376,9 @@ export class GameView extends Component {
     const energy = Math.min(cost, this.partnerEnergy);
     const ready = energy >= cost;
     const cx = -252;
-    const cy = -302;
+    const cy = -312;
     const w = 148;
-    const h = 76;
+    const h = 72;
 
     const btn = this.makeNode('partnerSkillBtn', root, cx, cy, w, h);
     this.drawSoftCardGraphics(
@@ -4043,8 +4046,9 @@ export class GameView extends Component {
       this.makeMiniButton(panel, '返回首页', -100, -196, 166, 42, () => { AudioManager.play('tap'); this.showHome(); });
       this.makeMiniButton(panel, '选关页', 100, -196, 166, 42, () => { AudioManager.play('tap'); this.showLevelSelect(); });
     } else {
-      this.makeLabel(panel, '没有地方放了', 0, 162, 42, COLOR.text, 500);
-      this.makeLabel(panel, '暂存槽已满，暂时没有可入箱的物品', 0, 92, 21, COLOR.brown, 520);
+      const timeOut = this.isSpeedRushMode && this.speedTimeLeft <= 0;
+      this.makeLabel(panel, timeOut ? '时间到啦！' : '没有地方放了', 0, 162, 42, COLOR.text, 500);
+      this.makeLabel(panel, timeOut ? '差一点点就收完了，多触发满箱 +5 秒！' : '暂存槽已满，暂时没有可入箱的物品', 0, 92, 21, COLOR.brown, 520);
       if (this.adLoading) {
         this.makeLabel(panel, '正在加载广告…', 0, -34, 24, COLOR.text, 460);
         return;
@@ -4056,9 +4060,9 @@ export class GameView extends Component {
         else if (this.isEndlessMode) this.startEndlessChallenge(this.endlessRound);
         else this.startLevel(this.levelIndex, this.isNightmareMode);
       });
-      if (state.canRevive() && this.canShowAdEntry()) {
+      if (!timeOut && state.canRevive() && this.canShowAdEntry()) {
         this.makeAdButton(panel, '看广告 +1 格，接着玩', 0, -104, 290, 56, () => this.onWatchAd());
-      } else if (state.bonusSlots > 0 && this.canShowAdEntry()) {
+      } else if (!timeOut && state.bonusSlots > 0 && this.canShowAdEntry()) {
         this.makeLabel(panel, '本关的看广告复活机会已用完', 0, -104, 19, COLOR.wood, 480);
       }
       this.makeMiniButton(panel, '返回首页', -100, -192, 166, 42, () => { AudioManager.play('tap'); this.showHome(); });

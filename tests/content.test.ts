@@ -12,7 +12,7 @@ import {
   countClaimableAchievements,
   storyOfLevel,
 } from '../assets/scripts/logic/ContentSystem';
-import { buildEndlessLevel } from '../assets/scripts/logic/DailyChallenge';
+import { buildEndlessLevel, buildSpeedRushLevel } from '../assets/scripts/logic/DailyChallenge';
 import { validateLevel } from '../assets/scripts/logic/LevelValidator';
 import { solveLevel } from '../assets/scripts/logic/Solver';
 
@@ -83,4 +83,12 @@ test('无尽客厅挑战:第 1~5 轮全部配置合法且经求解器证明 100%
     const res = solveLevel(lv, 30000);
     assert.equal(res.verdict, 'solvable', `第 ${round} 轮必须可解,实际 ${res.verdict}`);
   }
+});
+
+test('极速 60 秒大扫除:配置合法、含磁吸道具、60 秒倒计时且 100% 可通关', () => {
+  const lv = buildSpeedRushLevel(20261214);
+  assert.deepEqual(validateLevel(lv), []);
+  assert.equal(lv.timeLimitSeconds, 60);
+  assert.ok(lv.items.some((i) => i.magnet), '极速大扫除应包含磁吸双收物品');
+  assert.equal(solveLevel(lv, 30000).verdict, 'solvable');
 });

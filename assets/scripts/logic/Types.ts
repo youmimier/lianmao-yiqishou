@@ -44,6 +44,11 @@ export interface ItemSpec {
    * 每次成功将任意物品收进箱子都会解开 1 层毛线,解完弹出可点。
    */
   tangle?: number;
+  /**
+   * 猫薄荷磁吸物品(可选):成功直收进箱时,如果箱子还没满,
+   * 会自动从暂存槽或场上再磁吸 1 件同类可拿物品一起入箱(双倍爽收)!
+   */
+  magnet?: boolean;
 }
 
 /** 分类箱队列里的一项:某个分类的一只箱子 */
@@ -144,6 +149,15 @@ export interface LevelData {
   theme: string;
   /** 暂存槽数量 */
   slotCapacity: number;
+  /**
+   * 猫爪封槽(可选,正整数):开局有 1 格暂存槽被调皮猫爪盖住,
+   * 需要先装满 N 只分类箱后猫爪才会缩回、解锁这格暂存槽。
+   */
+  lockedSlotBins?: number;
+  /**
+   * 限时挑战秒数(可选,正整数):极速大扫除模式使用,每满 1 箱 +5 秒。
+   */
+  timeLimitSeconds?: number;
   /** 同时显示的分类箱数量(第一版固定 3) */
   visibleBins: number;
   /** 分类箱队列,按顺序出场:前 visibleBins 只一开始就显示 */

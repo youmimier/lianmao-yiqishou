@@ -219,7 +219,7 @@
       countClaimableAchievements,
       storyOfLevel,
     } from '/scripts/logic/ContentSystem.ts';
-    import { buildDailyLevel, buildEndlessLevel, todayDateKey } from '/scripts/logic/DailyChallenge.ts';
+    import { buildDailyLevel, buildEndlessLevel, buildSpeedRushLevel, todayDateKey } from '/scripts/logic/DailyChallenge.ts';
     import { COLOR, ITEM_NAME, CATEGORY_STYLE, styleOf } from '/scripts/ui/Palette.ts';
     import { GAME_CONFIG } from '/scripts/config/GameConfig.ts';
 
@@ -299,6 +299,7 @@
         unlockedDecors: [],
         maxCombo: 0,
         endlessBestRound: 0,
+        speedBestSec: 0,
       };
       try {
         const raw = JSON.parse(localStorage.getItem(SAVE_KEY) || localStorage.getItem('lianmao_preview_save_v4') || 'null');
@@ -521,6 +522,9 @@
     let levelIndex = 0;
     let isDailyMode = false;
     let isEndlessMode = false;
+    let isSpeedRushMode = false;
+    let speedTimeLeft = 0;
+    let speedElapsed = 0;
     let endlessRound = 1;
     let lastWinFish = 0;
     let dailyDateKey = '';
@@ -566,16 +570,18 @@
     }
     function slotLayout() {
       const cap = state ? state.slots.capacity : 5;
-      if (cap <= 5) return { size: SLOT_SIZE, gap: 14, cap };
+      const lockedExtra = state && state.binsToUnlockSlot > 0 ? 1 : 0;
+      const totalBoxes = cap + lockedExtra;
+      if (totalBoxes <= 5) return { size: SLOT_SIZE, gap: 14, cap, totalBoxes };
       const gap = 12;
-      return { size: Math.floor((632 - (cap - 1) * gap) / cap), gap, cap };
+      return { size: Math.floor((632 - (totalBoxes - 1) * gap) / totalBoxes), gap, cap, totalBoxes };
     }
     function binScreenPos(p) {
       const q = state.bins, gap = 20, totalW = q.visible * BIN_W + (q.visible - 1) * gap;
       return { x: -totalW / 2 + BIN_W / 2 + p * (BIN_W + gap), y: BIN_Y };
     }
     function slotScreenPos(s) {
-      const L = slotLayout(), totalW = L.cap * L.size + (L.cap - 1) * L.gap;
+      const L = slotLayout(), totalW = L.totalBoxes * L.size + (L.totalBoxes - 1) * L.gap;
       return { x: -totalW / 2 + L.size / 2 + s * (L.size + L.gap), y: SLOT_Y };
     }
 
@@ -634,23 +640,28 @@
     }
     function startDailyChallenge() {
       dailyDateKey = todayDateKey();
-      isDailyMode = true; isEndlessMode = false;
+      isDailyMode = true; isEndlessMode = false; isSpeedRushMode = false;
       startLevelData(buildDailyLevel(dailyDateKey));
     }
     function startEndlessChallenge(round = 1) {
-      isDailyMode = false; isEndlessMode = true; endlessRound = Math.max(1, Math.floor(round)); dailyDateKey = '';
+      isDailyMode = false; isEndlessMode = true; isSpeedRushMode = false; endlessRound = Math.max(1, Math.floor(round)); dailyDateKey = '';
       startLevelData(buildEndlessLevel(endlessRound));
+    }
+    function startSpeedRush() {
+      isDailyMode = false; isEndlessMode = false; isSpeedRushMode = true; dailyDateKey = '';
+      startLevelData(buildSpeedRushLevel());
     }
     function startLevel(idx) {
       if (idx < 0 || idx >= levels.length) return;
-      isDailyMode = false; isEndlessMode = false; dailyDateKey = ''; levelIndex = idx;
+      isDailyMode = false; isEndlessMode = false; isSpeedRushMode = false; dailyDateKey = ''; levelIndex = idx;
       document.getElementById('selLevel').value = String(idx);
       startLevelData(levels[idx]);
     }
     function startLevelData(lv) {
       screen = 'play';
       state = new GameState(lv);
-      streak = 0; lastWinFish = 0; hintsLeft = MAX_HINTS; hintMove = null; hintBeaconTimer = 0; winElapsed = 0;
+      streak = 0; lastWinFish = 0; speedTimeLeft = lv.timeLimitSeconds || 0; speedElapsed = 0;
+      hintsLeft = MAX_HINTS; hintMove = null; hintBeaconTimer = 0; winElapsed = 0;
       lastBinEntries = state.bins.positions.slice();
       fxs.length = 0; floatTexts.length = 0; particles.length = 0; ripples.length = 0; pawPrints.length = 0;
       showSettings = false; confirmReset = false;
@@ -675,6 +686,7 @@
         }
       }
       if (isDailyMode) flashHint('今日客厅挑战：通关可累计连胜并赢 +40 小鱼干！', 3.6);
+      else if (isSpeedRushMode) flashHint('极速 60 秒大扫除：每装满 1 箱奖励 +5 秒，善用磁吸双收！', 3.8);
       else if (isEndlessMode) flashHint(`无尽客厅第 ${endlessRound} 轮：难度递增，看看你能连闯几关！`, 3.6);
       else flashHint(LEVEL_TIPS[state.level.id] || storyOfLevel(state.level.id).intro, 3.8);
     }
@@ -687,15 +699,67 @@
 
     function handleWinRecord() {
       const stars = state.stars();
-      const isFirstClear = !isDailyMode && !isEndlessMode && getBestStars(state.level.id) === 0;
-      const earned = computeWinFishReward({ stars, isFirstClear, isDaily: isDailyMode, isEndless: isEndlessMode, endlessRound });
+      const isFirstClear = !isDailyMode && !isEndlessMode && !isSpeedRushMode && getBestStars(state.level.id) === 0;
+      const earned = computeWinFishReward({ stars, isFirstClear, isDaily: isDailyMode, isEndless: isEndlessMode, isSpeedRush: isSpeedRushMode, endlessRound });
       lastWinFish = earned;
       save.fish += earned;
       save.catBond[companionCatId] = (save.catBond[companionCatId] || 0) + WIN_BOND_XP;
       if (isDailyMode) recordDailyWin(dailyDateKey || todayDateKey());
-      else if (isEndlessMode) { if (endlessRound > save.endlessBestRound) save.endlessBestRound = endlessRound; flushSave(); }
-      else recordWin(state.level.id, stars, state.moveCount);
+      else if (isSpeedRushMode) {
+        const sec = Math.max(1, Math.round(speedElapsed * 10) / 10);
+        if (save.speedBestSec <= 0 || sec < save.speedBestSec) save.speedBestSec = sec;
+      } else if (isEndlessMode) {
+        if (endlessRound > save.endlessBestRound) save.endlessBestRound = endlessRound;
+      } else recordWin(state.level.id, stars, state.moveCount);
       flushSave();
+    }
+
+    function handleBinExtrasPreview(r, to) {
+      if (r.binCompleted && isSpeedRushMode) {
+        speedTimeLeft += 5;
+        spawnFloat(to.x, to.y + 52, '+5 秒!', [84, 168, 96]);
+      }
+      if (r.magnetPulled) {
+        const mp = r.magnetPulled;
+        const pulledSpec = state.items[mp.itemIndex];
+        if (pulledSpec) {
+          const pullFrom = mp.from === 'slot' && mp.slotIndex !== undefined ? slotScreenPos(mp.slotIndex) : roomToDesign(pulledSpec.x, pulledSpec.y);
+          fxs.push({
+            kind: 'fly', type: pulledSpec.type, category: pulledSpec.category,
+            size: itemW(pulledSpec) * ROOM_SCALE * ITEM_DRAW_SCALE,
+            from: pullFrom, to, t: 0, dur: 0.28, binIndex: -1, binCompleted: false,
+            spinDir: to.x >= pullFrom.x ? -1 : 1, trailT: 0,
+          });
+          burstParticles(pullFrom, 6, 'sparkle');
+          spawnFloat(to.x, to.y + 66, '磁力双收!!', [74, 168, 114]);
+        }
+      }
+      if (r.slotUnlocked) {
+        spawnRipple(0, SLOT_Y, 130, [238, 154, 72]);
+        burstParticles({ x: 0, y: SLOT_Y + 12 }, 12, 'confetti');
+        spawnFloat(0, SLOT_Y + 66, '猫爪缩回! 暂存槽 +1', [226, 134, 42]);
+        playSfx('win', 1.05);
+      }
+    }
+
+    function triggerFeverIfReadyPreview() {
+      if (!state || state.status !== 'playing') return;
+      if (streak <= 0 || streak % 5 !== 0) return;
+      const boost = state.triggerFeverBoost();
+      save.fish += 5; flushSave();
+      playSfx('combo', 1.32);
+      spawnRipple(0, 120, 210, [238, 154, 72]);
+      burstParticles({ x: 0, y: 180 }, 16, 'confetti');
+      burstParticles({ x: 0, y: 180 }, 8, 'star');
+      comboBanner = { text: '猫神时刻!! 全场解缠 +5🐟', t: 0, dur: 1.25 };
+      for (const ti of boost.untangled) {
+        const ts = state.items[ti];
+        if (ts) burstParticles(roomToDesign(ts.x, ts.y), 6, 'confetti');
+      }
+      for (const bp of boost.unlockedBins) {
+        binPopT[bp] = 0.34;
+        burstParticles(binScreenPos(bp), 8, 'heart');
+      }
     }
 
     function onTapItem(i) {
@@ -751,7 +815,11 @@
         t: 0, dur: 0.26, binIndex: r.kind === 'bin' ? r.target : -1, binCompleted: !!r.binCompleted,
         spinDir: to.x >= from.x ? 1 : -1, trailT: 0,
       });
-      if (r.kind === 'bin' && streak >= 3) {
+      if (r.kind === 'bin') {
+        handleBinExtrasPreview(r, to);
+        triggerFeverIfReadyPreview();
+      }
+      if (r.kind === 'bin' && streak >= 3 && streak % 5 !== 0) {
         const tag = streak >= 6 ? `超神连收 ×${streak}!` : `连收 ×${streak}!`;
         comboBanner = { text: streak >= 4 && streak % 2 === 0 ? `${tag} +2🐟` : tag, t: 0, dur: 0.95 };
       }
@@ -832,7 +900,9 @@
         t: 0, dur: 0.26, binIndex: r.target, binCompleted: !!r.binCompleted,
         spinDir: to.x >= from.x ? 1 : -1, trailT: 0,
       });
-      if (streak >= 3) comboBanner = { text: streak >= 4 && streak % 2 === 0 ? `连收 ×${streak}! +2🐟` : `连收 ×${streak}!`, t: 0, dur: 0.95 };
+      handleBinExtrasPreview(r, to);
+      triggerFeverIfReadyPreview();
+      if (streak >= 3 && streak % 5 !== 0) comboBanner = { text: streak >= 4 && streak % 2 === 0 ? `连收 ×${streak}! +2🐟` : `连收 ×${streak}!`, t: 0, dur: 0.95 };
       if (r.untangled && r.untangled.length && state.status === 'playing') {
         for (const ti of r.untangled) {
           const ts = state.items[ti], tp = roomToDesign(ts.x, ts.y);
@@ -1410,6 +1480,12 @@
         drawText(String(tangleCount), dx - artSz * 0.3, dy + artSz * 0.3, 15, '#ffffff', '800');
       }
 
+      if (spec.magnet && !mysteryHidden) {
+        const mx = dx + artSz * 0.24, my = dy - artSz * 0.3;
+        drawRoundRect(mx, my, 48, 22, 11, '#5fb584', '#fffdf8', 1.8);
+        drawText('磁吸', mx, my, 12, '#ffffff', '800');
+      }
+
       if (spec.key) {
         const sx = p.x + artSz * 0.33, sy = p.y - artSz * 0.33;
         ctx.save();
@@ -1564,7 +1640,11 @@
       const targetLv = Math.min(Math.max(1, save.unlockedLevel), Math.max(1, levels.length));
       const ctaText = save.unlockedLevel > levels.length ? `重温第 ${levels.length} 关` : save.unlockedLevel === 1 ? '开始整理 · 第 1 关' : `继续整理 · 第 ${targetLv} 关`;
       const pulse = 1 + 0.022 * Math.sin(uiClock * 3.0);
-      drawPrimaryPill(ctaText, 0, -214, 434, 90, () => { playSfx('tap'); startLevel(targetLv - 1); }, 'honey', pulse, 30);
+      drawPrimaryPill(ctaText, 0, -206, 434, 86, () => { playSfx('tap'); startLevel(targetLv - 1); }, 'honey', pulse, 30);
+
+      // 极速 60 秒大扫除快捷胶囊
+      const speedLabel = save.speedBestSec > 0 ? `⏱ 极速60秒大扫除 · 最快 ${save.speedBestSec}s` : '⏱ 极速60秒大扫除 · 满箱 +5 秒';
+      drawPillBtn(speedLabel, 0, -284, 344, 42, () => { playSfx('tap'); startSpeedRush(); }, 'rgba(255,247,228,0.95)', [196, 110, 36], 'rgba(238,154,72,0.58)', 16);
 
       // 底部轻盈磨砂奶白 4 列悬浮底栏
       const dockY = -396, dockW = 668, dockH = 142;
@@ -1827,6 +1907,7 @@
 
       drawPillBtn('← 首页', -284, topSafeY, 114, 42, () => { playSfx('tap'); showHome(); });
       drawText('选择关卡', 0, topSafeY, 38, COLOR.text, '800');
+      drawPillBtn('⏱ 极速60秒', 256, topSafeY, 146, 42, () => { playSfx('tap'); startSpeedRush(); }, '#fef0d6', [196, 110, 36], 'rgba(238,154,72,0.6)', 16);
       drawText(`已收集星级  ${totalStars} / ${maxStars}`, 0, topSafeY - 46, 19, COLOR.brown, '600');
 
       const totalPages = Math.max(1, Math.ceil(levels.length / LEVELS_PER_PAGE));
@@ -1925,20 +2006,35 @@
       const topSafeY = Math.min(600, visH / 2 - (tallMode ? 120 : 62));
 
       drawPillBtn('暂停', -296, topSafeY, 92, 40, () => { playSfx('tap'); showSettings = true; confirmReset = false; }, 'rgba(255,253,248,0.92)', COLOR.text, 'rgba(212,178,140,0.45)', 17);
-      drawPillBtn('重玩', -196, topSafeY, 92, 40, () => { playSfx('tap'); if (isDailyMode) startDailyChallenge(); else if (isEndlessMode) startEndlessChallenge(endlessRound); else startLevel(levelIndex); }, 'rgba(255,253,248,0.92)', COLOR.text, 'rgba(212,178,140,0.45)', 17);
-      drawStickerText(isDailyMode || isEndlessMode ? level.name : `第 ${level.id} 关 · ${level.name}`, 78, topSafeY, 27, isDailyMode || isEndlessMode ? [204, 118, 46] : COLOR.text, '#fffdf8', 7);
+      drawPillBtn('重玩', -196, topSafeY, 92, 40, () => { playSfx('tap'); if (isDailyMode) startDailyChallenge(); else if (isSpeedRushMode) startSpeedRush(); else if (isEndlessMode) startEndlessChallenge(endlessRound); else startLevel(levelIndex); }, 'rgba(255,253,248,0.92)', COLOR.text, 'rgba(212,178,140,0.45)', 17);
+      drawStickerText(isDailyMode || isEndlessMode || isSpeedRushMode ? level.name : `第 ${level.id} 关 · ${level.name}`, 78, topSafeY, 27, isDailyMode || isEndlessMode || isSpeedRushMode ? [204, 118, 46] : COLOR.text, '#fffdf8', 7);
 
       const total = state.items.length, done = total - state.remaining, pct = total > 0 ? done / total : 0;
-      const barY = topSafeY - 46, barX = -88, barW = 240, barH = 12;
+      const barY = topSafeY - 46, barX = -152, barW = 190, barH = 12;
       drawRoundRect(barX, barY, barW, barH, 6, 'rgba(222,202,176,0.55)', null);
       if (pct > 0) {
         const fw = Math.max(14, barW * pct);
         drawRoundRect(barX - barW / 2 + fw / 2, barY, fw, barH, 6, '#82ba86', null);
       }
-      drawText('剩 ' + state.remaining + ' 件', barX + barW / 2 + 64, barY, 20, COLOR.text, '700');
-      if (cat && level.cat.enabled) {
-        drawRoundRect(244, barY, 152, 28, 14, cat.isGone ? 'rgba(232,246,232,0.92)' : 'rgba(253,234,228,0.92)', null);
-        drawText(cat.isGone ? '猫咪已乖巧' : `猫捣乱 剩${cat.quotaLeft}次`, 244, barY, 16, cat.isGone ? [84, 148, 90] : [214, 98, 74], '700');
+      drawText('剩' + state.remaining + '件', barX + barW / 2 + 42, barY, 18, COLOR.text, '700');
+
+      // 5 格热力连击槽（满 5 连爆发猫神时刻！）
+      const feverStep = streak % 5;
+      drawRoundRect(92, barY, 122, 26, 13, 'rgba(255,250,238,0.92)', feverStep >= 3 ? 'rgba(238,154,72,0.75)' : 'rgba(212,178,140,0.45)', 1.4);
+      drawText('热力', 52, barY, 13, feverStep >= 3 ? [204, 118, 46] : COLOR.brown, '800');
+      for (let fi = 0; fi < 5; fi++) {
+        const fpp = toCanvas(78 + fi * 16, barY);
+        ctx.beginPath(); ctx.arc(fpp.x, fpp.y, 4.8, 0, Math.PI * 2);
+        ctx.fillStyle = fi < feverStep ? '#f5a638' : '#e6d6be'; ctx.fill();
+      }
+
+      if (isSpeedRushMode) {
+        const urgent = speedTimeLeft <= 12;
+        drawRoundRect(248, barY, 146, 30, 15, urgent ? 'rgba(253,228,220,0.96)' : 'rgba(254,240,214,0.96)', urgent ? 'rgba(234,112,86,0.85)' : 'rgba(238,154,72,0.65)', 1.8);
+        drawText(`⏱ ${Math.ceil(speedTimeLeft)} 秒`, 248, barY, 18, urgent ? [214, 72, 54] : [196, 110, 36], '800');
+      } else if (cat && level.cat.enabled) {
+        drawRoundRect(248, barY, 142, 28, 14, cat.isGone ? 'rgba(232,246,232,0.92)' : 'rgba(253,234,228,0.92)', null);
+        drawText(cat.isGone ? '猫咪乖巧' : `猫剩${cat.quotaLeft}次`, 248, barY, 15, cat.isGone ? [84, 148, 90] : [214, 98, 74], '700');
       } else if (!isDailyMode && !isEndlessMode) {
         const best = getBestStars(level.id);
         if (best > 0) drawStarRow(254, barY, 9, best, 3, 2.3);
@@ -2091,10 +2187,11 @@
         }
       }
 
-      // 暂存槽
+      // 暂存槽（含猫爪封槽视觉）
       const L = slotLayout(), labelY = SLOT_Y + L.size / 2 + 25, used = state.slots.used, danger = used >= L.cap - 1;
       const lblCol = used >= L.cap ? [214, 86, 70] : danger ? [212, 126, 48] : COLOR.brown;
-      drawText(`暂存槽  ${used} / ${L.cap}${used >= L.cap ? '（已满）' : ''}`, 0, labelY, 19, lblCol, '700');
+      const pawSuffix = state.binsToUnlockSlot > 0 ? ` · 猫爪封槽(满${state.binsToUnlockSlot}箱开)` : '';
+      drawText(`暂存槽  ${used} / ${L.cap}${used >= L.cap ? '（已满）' : ''}${pawSuffix}`, 0, labelY, 18, lblCol, '700');
 
       for (let s = 0; s < L.cap; s++) {
         const pos = slotScreenPos(s), idx = state.slots.slots[s];
@@ -2109,6 +2206,22 @@
           }
           addHit(pos.x, pos.y, L.size, L.size, () => onTapSlot(s));
         }
+      }
+      // 被调皮猫爪封印的第 5 格
+      if (state.binsToUnlockSlot > 0) {
+        const lpos = slotScreenPos(L.cap);
+        drawRoundRect(lpos.x, lpos.y, L.size, L.size, 22, 'rgba(238,223,204,0.88)', 'rgba(234,128,108,0.68)', 2);
+        const fIm = imgs.cat.tux_face || imgs.cat.cow_face;
+        if (fIm) {
+          const fp2 = toCanvas(lpos.x, lpos.y + 10);
+          ctx.drawImage(fIm, fp2.x - 26, fp2.y - 26, 52, 52);
+        }
+        drawRoundRect(lpos.x, lpos.y - L.size / 2 + 16, L.size - 12, 22, 11, 'rgba(253,234,228,0.95)', null);
+        drawText(`满${state.binsToUnlockSlot}箱开`, lpos.x, lpos.y - L.size / 2 + 16, 13, [212, 92, 72], '800');
+        addHit(lpos.x, lpos.y, L.size, L.size, () => {
+          playSfx('cat');
+          flashHint(`这格暂存槽被调皮猫盖住啦！装满 ${state.binsToUnlockSlot} 只箱子就会缩回~`);
+        });
       }
 
       // 底部三件套策略工具栏
@@ -2249,7 +2362,7 @@
             const cp = toCanvas(0, 298 + Math.sin(uiClock * 4) * 5);
             ctx.drawImage(catIm, cp.x - 54, cp.y - 54, 108, 108);
           }
-          const winTitle = isDailyMode ? '今日客厅已整理好！' : isEndlessMode ? `无尽第 ${endlessRound} 轮通过！` : '整理完成！';
+          const winTitle = isDailyMode ? '今日客厅已整理好！' : isSpeedRushMode ? '极速大扫除成功！' : isEndlessMode ? `无尽第 ${endlessRound} 轮通过！` : '整理完成！';
           drawText(winTitle, 0, 214, 38, COLOR.text, '800');
           drawStarRow(0, 140, 26, stars, 3, 2.45, winElapsed);
           drawText(`共 ${state.moveCount} 步  ·  暂存槽峰值 ${state.peakSlots} 格`, 0, 76, 20, COLOR.brown, '600');
@@ -2266,6 +2379,10 @@
             drawText(`每日打卡连胜第 ${save.dailyStreak} 天！明天再来~`, 0, -18, 18, [96, 158, 100], '700');
             drawPrimaryPill('返回首页', -132, -92, 224, 74, () => { playSfx('tap'); showHome(); }, 'honey', 1, 24);
             drawPrimaryPill('再玩一次', 132, -92, 224, 74, () => { playSfx('tap'); startDailyChallenge(); }, 'soft', 1, 24);
+          } else if (isSpeedRushMode) {
+            drawText(`本次用时 ${speedElapsed.toFixed(1)} 秒  ·  最快纪录 ${(save.speedBestSec || speedElapsed).toFixed(1)} 秒`, 0, -18, 18, [96, 158, 100], '700');
+            drawPrimaryPill('再来一局', -132, -92, 224, 74, () => { playSfx('tap'); startSpeedRush(); }, 'honey', 1, 24);
+            drawPrimaryPill('返回首页', 132, -92, 224, 74, () => { playSfx('tap'); showHome(); }, 'soft', 1, 24);
           } else if (isEndlessMode) {
             drawText(`无尽挑战历史最高：第 ${save.endlessBestRound} 轮`, 0, -18, 18, [96, 158, 100], '700');
             drawPrimaryPill(`挑战第 ${endlessRound + 1} 轮`, -126, -92, 242, 74, () => { playSfx('tap'); startEndlessChallenge(endlessRound + 1); }, 'honey', 1, 23);
@@ -2292,9 +2409,9 @@
           drawPillBtn('返回首页', -106, -182, 174, 44, () => { playSfx('tap'); showHome(); });
           drawPillBtn('去猫舍喂鱼', 106, -182, 174, 44, () => { playSfx('tap'); showGallery('cats'); }, '#fef0d6', [196, 110, 36], 'rgba(238,154,72,0.52)', 17);
         } else {
-          drawText('暂存槽满啦', 0, 198, 42, COLOR.text, '800');
-          drawText('暂时没有可收进箱子的物品了', 0, 134, 21, COLOR.brown, '600');
-          drawPrimaryPill('重玩本关', 0, 34, 310, 82, () => { playSfx('tap'); if (isDailyMode) startDailyChallenge(); else if (isEndlessMode) startEndlessChallenge(endlessRound); else startLevel(levelIndex); }, 'honey', 1, 26);
+          drawText(isSpeedRushMode && speedTimeLeft <= 0 ? '时间到啦！' : '暂存槽满啦', 0, 198, 42, COLOR.text, '800');
+          drawText(isSpeedRushMode && speedTimeLeft <= 0 ? '差一点点就收完了，多触发满箱 +5 秒！' : '暂时没有可收进箱子的物品了', 0, 134, 20, COLOR.brown, '600');
+          drawPrimaryPill('重玩本关', 0, 34, 310, 82, () => { playSfx('tap'); if (isDailyMode) startDailyChallenge(); else if (isSpeedRushMode) startSpeedRush(); else if (isEndlessMode) startEndlessChallenge(endlessRound); else startLevel(levelIndex); }, 'honey', 1, 26);
           if (state.canRevive() && previewShowAd) {
             drawPillBtn('看广告 +1 格，接着玩', 0, -72, 310, 56, onWatchAdDemo, '#fef0d6', [196, 110, 36], 'rgba(238,154,72,0.55)', 21);
           }
@@ -2364,7 +2481,7 @@
       if (inPlay) {
         y -= 66;
         drawPillBtn('继续游戏', -168, y, 152, 48, () => { playSfx('tap'); showSettings = false; }, '#fef0d6', [196, 110, 36], 'rgba(238,154,72,0.55)', 18);
-        drawPillBtn('重玩本关', 0, y, 152, 48, () => { playSfx('tap'); if (isDailyMode) startDailyChallenge(); else if (isEndlessMode) startEndlessChallenge(endlessRound); else startLevel(levelIndex); });
+        drawPillBtn('重玩本关', 0, y, 152, 48, () => { playSfx('tap'); if (isDailyMode) startDailyChallenge(); else if (isSpeedRushMode) startSpeedRush(); else if (isEndlessMode) startEndlessChallenge(endlessRound); else startLevel(levelIndex); });
         drawPillBtn('返回首页', 168, y, 152, 48, () => { playSfx('tap'); showHome(); });
         y -= 66;
       } else y -= 70;
@@ -2514,7 +2631,18 @@
           floatTexts[k].t += dt;
           if (floatTexts[k].t >= floatTexts[k].dur) floatTexts.splice(k, 1);
         }
-        if (screen === 'play') updateCat(dt);
+        if (screen === 'play') {
+          if (isSpeedRushMode && !showSettings && state && state.status === 'playing' && speedTimeLeft > 0) {
+            speedTimeLeft = Math.max(0, speedTimeLeft - dt);
+            speedElapsed += dt;
+            if (speedTimeLeft <= 0) {
+              state.status = 'lost';
+              playSfx('fail');
+              flashHint('时间到啦！再快一点就能收完~');
+            }
+          }
+          updateCat(dt);
+        }
       }
 
       ctx.save();

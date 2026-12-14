@@ -39,11 +39,11 @@ export const LEVEL_STORIES: LevelStory[] = [
   { levelId: 1, chapterId: 1, leadCat: 'cow', intro: '刚搬进阳光客厅，奥利奥正好奇地围着地毯转圈~' },
   { levelId: 2, chapterId: 1, leadCat: 'cow', intro: '东西多起来了，暂时没箱子的可以先放进暂存槽！' },
   { levelId: 3, chapterId: 1, leadCat: 'cow', gimmick: '箱子轮换', intro: '箱子装满就会换新，提前看好「接下来」的队列哦~' },
-  { levelId: 4, chapterId: 1, leadCat: 'cow', gimmick: '单猫初登场', intro: '书山叠成 3 层，奥利奥首次亲自巡逻捣乱！抬爪前快点它！' },
-  { levelId: 5, chapterId: 2, leadCat: 'tux', gimmick: '神秘盲盒', intro: '煤球把底层物品塞进了封口盲盒纸箱，挪开上层才能拆箱揭晓！' },
-  { levelId: 6, chapterId: 2, leadCat: 'tux', gimmick: '毛线缠绕', intro: '调皮猫用毛线把物品缠住了！往箱子里收其他物品就能解开毛线！' },
-  { levelId: 7, chapterId: 2, leadCat: 'grey', gimmick: '懒猫占箱', intro: '呼噜呼噜…有只懒猫趴在箱子上睡着了！先收满其他物品吵醒它吧！' },
-  { levelId: 8, chapterId: 2, leadCat: 'grey', gimmick: '四猫+毛线', intro: '四猫全员巡逻 + 随时大暴走，还要先解开缠住关键物品的毛线！' },
+  { levelId: 4, chapterId: 1, leadCat: 'cow', gimmick: '磁吸+单猫', intro: '新道具「猫薄荷磁吸」！点亮闪光物品自动双收，同时防备奥利奥巡逻！' },
+  { levelId: 5, chapterId: 2, leadCat: 'tux', gimmick: '盲盒+磁吸', intro: '煤球把底层塞进了封口盲盒纸箱，善用磁吸双收快速拆箱吧！' },
+  { levelId: 6, chapterId: 2, leadCat: 'tux', gimmick: '毛线+封槽', intro: '调皮猫不仅缠了毛线，还用猫爪按住了 1 格暂存槽！满 2 箱才能解锁！' },
+  { levelId: 7, chapterId: 2, leadCat: 'grey', gimmick: '懒猫+磁吸', intro: '中央箱子有懒猫打盹！利用磁吸双收快速吵醒它吧！' },
+  { levelId: 8, chapterId: 2, leadCat: 'grey', gimmick: '四猫+封槽', intro: '四猫全员巡逻 + 毛线缠绕 + 猫爪封槽！连收 5 次触发「猫神时刻」破局！' },
   { levelId: 9, chapterId: 2, leadCat: 'grey', gimmick: '占箱+盲盒', intro: '三层盲盒纸箱配懒猫占箱！算准顺序才能不堵死暂存槽~' },
   { levelId: 10, chapterId: 3, leadCat: 'silver', gimmick: '三大机关全开', intro: '盲盒 + 毛线 + 懒猫占箱 + 四猫暴走齐聚！终极客厅挑战！' },
   { levelId: 11, chapterId: 3, leadCat: 'silver', gimmick: '盲盒+占箱', intro: '床底下翻出成堆神秘纸箱，还有懒猫守着箱子打盹~' },
@@ -65,9 +65,11 @@ export function computeWinFishReward(opts: {
   isFirstClear: boolean;
   isDaily: boolean;
   isEndless: boolean;
+  isSpeedRush?: boolean;
   endlessRound?: number;
 }): number {
   if (opts.isDaily) return 40;
+  if (opts.isSpeedRush) return 35;
   if (opts.isEndless) return 22 + Math.min(30, Math.max(0, (opts.endlessRound || 1) - 1) * 4);
   const base = opts.stars >= 3 ? 30 : opts.stars === 2 ? 22 : 15;
   return base + (opts.isFirstClear ? 20 : 0);

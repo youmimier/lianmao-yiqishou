@@ -22,6 +22,8 @@ interface UndoSnapshot {
   slots: SlotBuffer;
   moveCount: number;
   peakSlots: number;
+  binsToUnlockSlot: number;
+  bonus: number;
   lastItemIndex: number;
 }
 
@@ -55,6 +57,10 @@ export interface TapResult {
   untangled?: number[];
   /** 本次入箱后刚叫醒懒猫解锁的箱子显示位 */
   unlockedBins?: number[];
+  /** 猫薄荷磁吸顺带拉入箱子的第二件物品信息 */
+  magnetPulled?: { itemIndex: number; from: 'board' | 'slot'; slotIndex?: number };
+  /** 本次满箱是否刚好解开了猫爪封印的暂存槽 */
+  slotUnlocked?: boolean;
   /** 本次操作后的游戏状态 */
   status?: GameStatus;
 }
@@ -96,6 +102,8 @@ export class GameState {
   peakSlots: number;
   /** 统计:猫咪捣乱次数(阶段三使用) */
   mischiefCount: number;
+  /** 猫爪封槽剩余需要装满的箱子数(0 = 全部暂存槽已可用) */
+  binsToUnlockSlot: number;
   /** 本关临时增加的暂存槽格数(看广告获得,只在本关有效,重开归零) */
   private bonus = 0;
   /** 两个入口各自是否已经用过:游戏中主动加槽 / 失败后复活 */
@@ -116,7 +124,11 @@ export class GameState {
     this.blockers = shared ? shared.blockers : computeBlockers(this.items);
     this.itemRevealed = this.items.map((it, idx) => !it.mystery || this.blockers[idx].length === 0);
     this.bins = new BinQueue(level.bins, level.visibleBins);
-    this.slots = new SlotBuffer(level.slotCapacity);
+    const lockSlotBins = level.lockedSlotBins && level.lockedSlotBins > 0 && level.slotCapacity >= 2
+      ? Math.floor(level.lockedSlotBins)
+      : 0;
+    this.binsToUnlockSlot = lockSlotBins;
+    this.slots = new SlotBuffer(lockSlotBins > 0 ? level.slotCapacity - 1 : level.slotCapacity);
     this.status = 'playing';
     this.moveCount = 0;
     this.peakSlots = 0;
@@ -142,6 +154,7 @@ export class GameState {
     g.moveCount = this.moveCount;
     g.peakSlots = this.peakSlots;
     g.mischiefCount = this.mischiefCount;
+    g.binsToUnlockSlot = this.binsToUnlockSlot;
     // 临时槽和"用过哪个入口"也要一起复制,否则克隆出来的容量不对(猫咪预判会误判)
     g.bonus = this.bonus;
     g.usedInGameGrant = this.usedInGameGrant;
@@ -228,6 +241,8 @@ export class GameState {
       slots: this.slots.clone(),
       moveCount: this.moveCount,
       peakSlots: this.peakSlots,
+      binsToUnlockSlot: this.binsToUnlockSlot,
+      bonus: this.bonus,
       lastItemIndex: itemIndex,
     });
     if (this.undoStack.length > 10) this.undoStack.shift();
@@ -256,10 +271,11 @@ export class GameState {
     this.itemTangle = snap.itemTangle;
     this.itemRevealed = snap.itemRevealed;
     this.bins = snap.bins;
-    // 若快照之后玩家通过看广告增加了临时槽,撤回时保留新增出来的空格,避免吞掉广告奖励
-    const extraCaps = this.slots.capacity - snap.slots.capacity;
+    // 若快照之后玩家通过看广告增加了临时槽,撤回时仅保留广告扩容空格,同时精准还原猫爪封槽状态
+    const extraAdCaps = Math.max(0, this.bonus - snap.bonus);
     this.slots = snap.slots;
-    for (let k = 0; k < extraCaps; k++) this.slots.addSlot();
+    for (let k = 0; k < extraAdCaps; k++) this.slots.addSlot();
+    this.binsToUnlockSlot = snap.binsToUnlockSlot;
     this.moveCount = snap.moveCount;
     this.peakSlots = snap.peakSlots;
     this.undoUsed += 1;
@@ -334,10 +350,8 @@ export class GameState {
     return true;
   }
 
-  /** 内部:物品入箱（同时松开场上毛线团缠绕 1 层，并推进懒猫占箱倒计时） */
-  private putIntoBin(i: number, binPos: number): TapResult {
-    const put = this.bins.put(binPos);
-    this.itemStatus[i] = 'stored';
+  /** 内部:一步推进场上毛线松开 1 层，返回刚完全解开的下标 */
+  private loosenTangles(): number[] {
     const untangled: number[] = [];
     for (let j = 0; j < this.items.length; j++) {
       if (this.itemStatus[j] === 'board' && this.itemTangle[j] > 0) {
@@ -345,25 +359,115 @@ export class GameState {
         if (this.itemTangle[j] === 0) untangled.push(j);
       }
     }
+    return untangled;
+  }
+
+  /**
+   * 5 连收「猫神时刻」热力爆发：
+   * 免费帮玩家解开场上全部毛线 1 层，并让在场打盹懒猫距离醒来再减 1！
+   */
+  triggerFeverBoost(): { untangled: number[]; unlockedBins: number[] } {
+    if (this.status !== 'playing') return { untangled: [], unlockedBins: [] };
+    const untangled = this.loosenTangles();
+    const unlockedBins: number[] = [];
+    for (let p = 0; p < this.bins.positions.length; p++) {
+      const e = this.bins.positions[p];
+      if (e >= 0 && this.bins.locks[e] > 0) {
+        this.bins.locks[e] -= 1;
+        if (this.bins.locks[e] === 0) unlockedBins.push(p);
+      }
+    }
+    this.updateStatus();
+    return { untangled, unlockedBins };
+  }
+
+  /** 内部:物品入箱（支持猫薄荷磁吸双收、松开毛线、推进懒猫占箱、满箱解开猫爪封槽） */
+  private putIntoBin(i: number, binPos: number): TapResult {
+    const spec = this.items[i];
+    let put = this.bins.put(binPos);
+    this.itemStatus[i] = 'stored';
+    const untangled = this.loosenTangles();
+    const unlockedBins = put.unlockedBins.slice();
+    let completed = put.completed;
+    let nextEntry = put.nextEntry;
+    let magnetPulled: { itemIndex: number; from: 'board' | 'slot'; slotIndex?: number } | undefined;
+
+    // 猫薄荷磁吸：若本件带 magnet 且箱子还未装满，顺手再磁吸 1 件同类可拿物品（优先暂存槽，其次场上）
+    if (spec.magnet && !completed) {
+      let pullIdx = -1;
+      let pullFrom: 'board' | 'slot' = 'board';
+      let pullSlot = -1;
+      for (let s = 0; s < this.slots.slots.length; s++) {
+        const si = this.slots.slots[s];
+        if (si >= 0 && si !== i && this.items[si].category === spec.category) {
+          pullIdx = si;
+          pullFrom = 'slot';
+          pullSlot = s;
+          break;
+        }
+      }
+      if (pullIdx < 0) {
+        for (let j = 0; j < this.items.length; j++) {
+          if (j !== i && this.isTappable(j) && this.items[j].category === spec.category) {
+            pullIdx = j;
+            pullFrom = 'board';
+            break;
+          }
+        }
+      }
+      if (pullIdx >= 0) {
+        if (pullFrom === 'slot') this.slots.take(pullSlot);
+        const put2 = this.bins.put(binPos);
+        this.itemStatus[pullIdx] = 'stored';
+        for (const u of this.loosenTangles()) if (untangled.indexOf(u) < 0) untangled.push(u);
+        for (const b of put2.unlockedBins) if (unlockedBins.indexOf(b) < 0) unlockedBins.push(b);
+        completed = put2.completed;
+        nextEntry = put2.nextEntry;
+        magnetPulled = pullFrom === 'slot'
+          ? { itemIndex: pullIdx, from: 'slot', slotIndex: pullSlot }
+          : { itemIndex: pullIdx, from: 'board' };
+      }
+    }
+
+    let slotUnlocked = false;
+    if (completed && this.binsToUnlockSlot > 0) {
+      this.binsToUnlockSlot -= 1;
+      if (this.binsToUnlockSlot === 0) {
+        this.slots.addSlot();
+        slotUnlocked = true;
+      }
+    }
+
     return {
       ok: true,
       kind: 'bin',
       itemIndex: i,
       target: binPos,
-      binCompleted: put.completed,
-      nextEntry: put.nextEntry,
+      binCompleted: completed,
+      nextEntry,
       untangled,
-      unlockedBins: put.unlockedBins,
+      unlockedBins,
+      ...(magnetPulled ? { magnetPulled } : {}),
+      ...(slotUnlocked ? { slotUnlocked: true } : {}),
     };
   }
 
   /** 内部:一步操作完成后的统一收尾——计数、解锁与盲盒拆箱列表、胜负判定 */
   private finishMove(i: number, result: TapResult): TapResult {
     this.moveCount += 1;
+    const removed = [i];
+    if (result.magnetPulled && result.magnetPulled.from === 'board') {
+      removed.push(result.magnetPulled.itemIndex);
+    }
     const unlocked: number[] = [];
     const revealed: number[] = [];
     for (let j = 0; j < this.items.length; j++) {
-      if (this.itemStatus[j] === 'board' && this.blockers[j].indexOf(i) >= 0 && !this.isBlocked(j)) {
+      if (this.itemStatus[j] !== 'board') continue;
+      let touched = false;
+      for (const rm of removed) {
+        if (this.blockers[j].indexOf(rm) >= 0) { touched = true; break; }
+      }
+      if (touched && !this.isBlocked(j)) {
         unlocked.push(j);
         if (!this.itemRevealed[j]) {
           this.itemRevealed[j] = true;
@@ -508,6 +612,12 @@ export class GameState {
       s += st === 'board' ? 'b' : st === 'slot' ? 's' : 'x';
       if (this.itemTangle[i] > 0) hasTangle = true;
     }
-    return s + '|' + this.bins.signature() + (hasTangle ? '|T' + this.itemTangle.join(',') : '');
+    return (
+      s +
+      '|' +
+      this.bins.signature() +
+      (hasTangle ? '|T' + this.itemTangle.join(',') : '') +
+      (this.binsToUnlockSlot > 0 ? '|S' + this.binsToUnlockSlot : '')
+    );
   }
 }

@@ -24,6 +24,8 @@ const POOL: { category: string; types: string[] }[] = [
 export const DAILY_LEVEL_ID = 9001;
 /** 无尽客厅挑战的基础关卡 ID（9101, 9102, ...） */
 export const ENDLESS_LEVEL_BASE_ID = 9100;
+/** 极速 60 秒大扫除模式的关卡 ID */
+export const SPEED_RUSH_LEVEL_ID = 9201;
 
 /** 取当前本地日期键，格式 YYYY-MM-DD */
 export function todayDateKey(now = new Date()): string {
@@ -282,4 +284,85 @@ export function buildEndlessLevel(round: number): LevelData {
     delete it.key;
   }
   return fallback;
+}
+
+/**
+ * 极速 60 秒大扫除模式（24 件物品、4 分类、含磁吸双收道具、每满 1 箱 +5 秒！）：
+ * 节奏爽快、与主线慢思考解谜形成鲜明反差，100% 校验可通关。
+ */
+export function buildSpeedRushLevel(seed = Date.now()): LevelData {
+  for (let salt = 0; salt < 16; salt++) {
+    const rng = makeSeededRng('speed:' + seed + ':' + salt);
+    const cats = shuffleInPlace(POOL.slice(), rng).slice(0, 4);
+    const bins: BinSpec[] = [];
+    for (const c of cats) bins.push({ category: c.category, capacity: 3 });
+    for (const c of shuffleInPlace(cats.slice(), rng)) bins.push({ category: c.category, capacity: 3 });
+
+    const spots: { x: number; y: number }[] = [];
+    const xs = [100, 246, 394, 540];
+    const ys = [136, 320, 504];
+    for (const y of ys) {
+      for (const x of xs) {
+        spots.push({
+          x: Math.max(76, Math.min(564, x + Math.round((rng() - 0.5) * 18))),
+          y: Math.max(76, Math.min(564, y + Math.round((rng() - 0.5) * 18))),
+        });
+      }
+    }
+    shuffleInPlace(spots, rng);
+
+    const rawItems: { category: string; type: string }[] = [];
+    for (const c of cats) {
+      for (let k = 0; k < 6; k++) rawItems.push({ category: c.category, type: c.types[k % c.types.length] });
+    }
+    shuffleInPlace(rawItems, rng);
+
+    const items: ItemSpec[] = [];
+    for (let s = 0; s < 12; s++) {
+      const base = spots[s];
+      const bot = rawItems[s * 2];
+      const top = rawItems[s * 2 + 1];
+      items.push({
+        id: 'sr' + String(s * 2 + 1).padStart(2, '0'),
+        type: bot.type,
+        category: bot.category,
+        x: base.x,
+        y: base.y,
+        w: 100,
+        h: 100,
+        layer: 0,
+      });
+      items.push({
+        id: 'sr' + String(s * 2 + 2).padStart(2, '0'),
+        type: top.type,
+        category: top.category,
+        x: Math.max(55, Math.min(585, base.x + (s % 2 === 0 ? 14 : -14))),
+        y: Math.max(55, Math.min(585, base.y - 12)),
+        w: 100,
+        h: 100,
+        layer: 1,
+        ...(s < 4 ? { magnet: true } : {}),
+      });
+    }
+
+    const lv: LevelData = {
+      id: SPEED_RUSH_LEVEL_ID,
+      name: '极速 60 秒大扫除',
+      theme: 'livingroom',
+      slotCapacity: 5,
+      visibleBins: 3,
+      timeLimitSeconds: 60,
+      bins,
+      items,
+      cat: { enabled: false, intervalMin: 20, intervalMax: 30, maxMischief: 0 },
+      stars: {
+        two: { maxMischief: 0, maxPeakSlots: 5 },
+        three: { maxMischief: 0, maxPeakSlots: 3 },
+      },
+    };
+    if (validateLevel(lv).length === 0 && solveLevel(lv, 30000).verdict === 'solvable') return lv;
+  }
+  // 极端兜底：平铺保证可解
+  const lv = buildEndlessLevel(1);
+  return { ...lv, id: SPEED_RUSH_LEVEL_ID, name: '极速 60 秒大扫除', timeLimitSeconds: 60 };
 }

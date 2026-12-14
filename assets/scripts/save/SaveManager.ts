@@ -61,6 +61,8 @@ export interface SaveData {
   maxCombo: number;
   /** 无尽挑战历史最高通过轮次 */
   endlessBestRound: number;
+  /** 极速 60 秒大扫除历史最快用时（秒，0 = 尚未通关） */
+  speedBestSec: number;
 }
 
 /** 一份全新的存档 */
@@ -83,6 +85,7 @@ function defaultData(): SaveData {
     unlockedDecors: [],
     maxCombo: 0,
     endlessBestRound: 0,
+    speedBestSec: 0,
   };
 }
 
@@ -149,6 +152,7 @@ function sanitize(raw: unknown): SaveData {
   if (typeof r.fish === 'number' && isFinite(r.fish)) out.fish = Math.max(0, Math.floor(r.fish));
   if (typeof r.maxCombo === 'number' && isFinite(r.maxCombo)) out.maxCombo = Math.max(0, Math.floor(r.maxCombo));
   if (typeof r.endlessBestRound === 'number' && isFinite(r.endlessBestRound)) out.endlessBestRound = Math.max(0, Math.floor(r.endlessBestRound));
+  if (typeof r.speedBestSec === 'number' && isFinite(r.speedBestSec)) out.speedBestSec = Math.max(0, Math.round(r.speedBestSec * 10) / 10);
   if (r.catBond && typeof r.catBond === 'object') {
     for (const cid of ['cow', 'tux', 'grey', 'silver']) {
       const v = Number((r.catBond as Record<string, unknown>)[cid]);
@@ -382,6 +386,15 @@ class SaveManagerImpl {
     const d = this.get();
     if (isFinite(n) && n > d.endlessBestRound) {
       d.endlessBestRound = n;
+      this.flush();
+    }
+  }
+
+  recordSpeedClear(elapsedSec: number): void {
+    const s = Math.max(1, Math.round(Number(elapsedSec) * 10) / 10);
+    const d = this.get();
+    if (isFinite(s) && (d.speedBestSec <= 0 || s < d.speedBestSec)) {
+      d.speedBestSec = s;
       this.flush();
     }
   }

@@ -40,7 +40,8 @@
       "y": 60,
       "w": 100,
       "h": 100,
-      "layer": 0
+      "layer": 0,
+      "magnet": true
     },
     {
       "id": "i02",
@@ -50,7 +51,8 @@
       "y": 60,
       "w": 100,
       "h": 100,
-      "layer": 0
+      "layer": 0,
+      "magnet": true
     },
     {
       "id": "i03",
@@ -298,7 +300,8 @@
     },
     "three": {
       "maxMischief": 0,
-      "maxPeakSlots": 3
+      "maxPeakSlots": 4
     }
-  }
+  },
+  "lockedSlotBins": 1
 }

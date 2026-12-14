@@ -21,7 +21,7 @@ import {
   storyOfLevel,
 } from '../logic/ContentSystem';
 import type { AchievementStats } from '../logic/ContentSystem';
-import { buildDailyLevel, buildEndlessLevel, todayDateKey } from '../logic/DailyChallenge';
+import { buildDailyLevel, buildEndlessLevel, buildSpeedRushLevel, todayDateKey } from '../logic/DailyChallenge';
 import { loadAllLevels } from '../level/LevelLoader';
 import { SaveManager } from '../save/SaveManager';
 import { AudioManager } from '../audio/AudioManager';
@@ -203,6 +203,10 @@ export class GameView extends Component {
   private levelIndex = 0;
   private isDailyMode = false;
   private isEndlessMode = false;
+  private isSpeedRushMode = false;
+  private speedTimeLeft = 0;
+  private speedElapsed = 0;
+  private speedTimerLabel: Label | null = null;
   private endlessRound = 1;
   private lastWinFish = 0;
   private dailyDateKey = '';
@@ -557,6 +561,7 @@ export class GameView extends Component {
     const dailyLv = buildDailyLevel(key);
     this.isDailyMode = true;
     this.isEndlessMode = false;
+    this.isSpeedRushMode = false;
     this.dailyDateKey = key;
     this.startLevelData(dailyLv);
   }
@@ -564,15 +569,25 @@ export class GameView extends Component {
   private startEndlessChallenge(round = 1) {
     this.isDailyMode = false;
     this.isEndlessMode = true;
+    this.isSpeedRushMode = false;
     this.endlessRound = Math.max(1, Math.floor(round));
     this.dailyDateKey = '';
     this.startLevelData(buildEndlessLevel(this.endlessRound));
+  }
+
+  private startSpeedRush() {
+    this.isDailyMode = false;
+    this.isEndlessMode = false;
+    this.isSpeedRushMode = true;
+    this.dailyDateKey = '';
+    this.startLevelData(buildSpeedRushLevel());
   }
 
   private startLevel(index: number) {
     if (index < 0 || index >= this.levels.length) return;
     this.isDailyMode = false;
     this.isEndlessMode = false;
+    this.isSpeedRushMode = false;
     this.dailyDateKey = '';
     this.levelIndex = index;
     this.startLevelData(this.levels[index]);
@@ -584,6 +599,9 @@ export class GameView extends Component {
     this.state = state;
     this.streak = 0;
     this.lastWinFish = 0;
+    this.speedTimeLeft = level.timeLimitSeconds || 0;
+    this.speedElapsed = 0;
+    this.speedTimerLabel = null;
     this.hintsLeft = MAX_HINTS_PER_LEVEL;
     this.lastBinEntries = state.bins.positions.slice();
     this.binPopAnims = [];
@@ -626,6 +644,8 @@ export class GameView extends Component {
 
     if (this.isDailyMode) {
       this.flashHint('今日客厅挑战：通关可累计每日打卡连胜并赢 40 小鱼干！', 3.4);
+    } else if (this.isSpeedRushMode) {
+      this.flashHint('极速 60 秒大扫除：每装满 1 只箱子奖励 +5 秒，善用磁吸双收！', 3.6);
     } else if (this.isEndlessMode) {
       this.flashHint('无尽客厅第 ' + this.endlessRound + ' 轮：难度递增，看看你能连闯几关！', 3.4);
     } else {
@@ -717,6 +737,22 @@ export class GameView extends Component {
       for (const v of this.catViews) if (v.node.active) v.node.active = false;
       this.hideTargetRing();
       return;
+    }
+
+    // 极速 60 秒倒计时推进
+    if (this.isSpeedRushMode && !this.isGamePaused() && this.state && this.state.status === 'playing' && this.speedTimeLeft > 0) {
+      this.speedTimeLeft = Math.max(0, this.speedTimeLeft - dt);
+      this.speedElapsed += dt;
+      if (this.speedTimerLabel && isValid(this.speedTimerLabel.node, true)) {
+        this.speedTimerLabel.string = '倒计时 ' + Math.ceil(this.speedTimeLeft) + 's';
+      }
+      if (this.speedTimeLeft <= 0) {
+        this.state.status = 'lost';
+        AudioManager.play('fail');
+        this.flashHint('时间到啦！再快一点就能收完~');
+        this.refresh();
+        return;
+      }
     }
 
     if (!this.cat || this.isGamePaused()) {
@@ -974,6 +1010,10 @@ export class GameView extends Component {
     if (r.target !== undefined) {
       const to = r.kind === 'bin' ? this.binScreenPos(r.target) : this.slotScreenPos(r.target);
       this.flyItem(from, to, spec.type, size, r.kind === 'bin' ? r.target : -1, !!r.binCompleted);
+      if (r.kind === 'bin') {
+        this.handleBinExtras(r, to);
+        this.handleFeverIfReady();
+      }
       if (r.kind === 'bin' && this.streak >= 3) {
         const label = this.streak >= 6 ? '收纳之神 ×' + this.streak + '!' : '连收 ×' + this.streak + '!';
         this.spawnFloatText(to.x, to.y + 44, label, COLOR.honey);
@@ -1077,6 +1117,8 @@ export class GameView extends Component {
     if (r.target !== undefined) {
       const to = this.binScreenPos(r.target);
       this.flyItem(from, to, spec.type, slotSize, r.target, !!r.binCompleted);
+      this.handleBinExtras(r, to);
+      this.handleFeverIfReady();
       if (this.streak >= 3) {
         this.spawnFloatText(to.x, to.y + 44, '连收 ×' + this.streak + '!', COLOR.honey);
       }
@@ -1099,6 +1141,51 @@ export class GameView extends Component {
         this.spawnFloatText(bPos.x, bPos.y + 42, '懒猫醒啦! 喵~', COLOR.coral);
         AudioManager.play('pet');
       }
+    }
+  }
+
+  /** 5 连收「猫神时刻」热力爆发 */
+  private handleFeverIfReady() {
+    if (!this.state || this.state.status !== 'playing') return;
+    if (this.streak <= 0 || this.streak % 5 !== 0) return;
+    const boost = this.state.triggerFeverBoost();
+    SaveManager.addFish(5);
+    AudioManager.play('combo');
+    this.spawnRipple(0, 120, 180, COLOR.honey);
+    this.burstParticles({ x: 0, y: 180 }, 12);
+    this.spawnFloatText(0, 260, '猫神时刻! 全场解缠 +5鱼干', COLOR.honey);
+    for (const ti of boost.untangled) {
+      const ts = this.state.items[ti];
+      if (ts) this.burstParticles(this.itemScreenPos(ts), 5);
+    }
+    for (const bp of boost.unlockedBins) {
+      this.binPopAnims.push({ binIndex: bp, t: 0, dur: 0.3 });
+      this.burstParticles(this.binScreenPos(bp), 6);
+    }
+  }
+
+  private handleBinExtras(r: import('../logic/GameState').TapResult, to: { x: number; y: number }) {
+    if (!this.state) return;
+    if (r.binCompleted && this.isSpeedRushMode) {
+      this.speedTimeLeft += 5;
+      this.spawnFloatText(to.x, to.y + 52, '+5 秒!', COLOR.sage);
+    }
+    if (r.magnetPulled) {
+      const mp = r.magnetPulled;
+      const pulledSpec = this.state.items[mp.itemIndex];
+      if (pulledSpec) {
+        const pullFrom = mp.from === 'slot' && mp.slotIndex !== undefined
+          ? this.slotScreenPos(mp.slotIndex)
+          : this.itemScreenPos(pulledSpec);
+        this.flyItem(pullFrom, to, pulledSpec.type, itemW(pulledSpec) * ROOM_SCALE * ITEM_DRAW_SCALE, -1, false);
+        this.spawnFloatText(to.x, to.y + 62, '磁力双收!', COLOR.sage);
+      }
+    }
+    if (r.slotUnlocked) {
+      this.spawnRipple(0, SLOT_Y, 120, COLOR.honey);
+      this.burstParticles({ x: 0, y: SLOT_Y + 12 }, 10);
+      this.spawnFloatText(0, SLOT_Y + 64, '猫爪缩回! 暂存槽 +1', COLOR.honey);
+      AudioManager.play('win');
     }
   }
 
@@ -1138,12 +1225,13 @@ export class GameView extends Component {
     const state = this.state;
     if (!state) return;
     const stars = state.stars();
-    const isFirstClear = !this.isDailyMode && !this.isEndlessMode && SaveManager.getBestStars(state.level.id) === 0;
+    const isFirstClear = !this.isDailyMode && !this.isEndlessMode && !this.isSpeedRushMode && SaveManager.getBestStars(state.level.id) === 0;
     const fishEarned = computeWinFishReward({
       stars,
       isFirstClear,
       isDaily: this.isDailyMode,
       isEndless: this.isEndlessMode,
+      isSpeedRush: this.isSpeedRushMode,
       endlessRound: this.endlessRound,
     });
     this.lastWinFish = fishEarned;
@@ -1151,6 +1239,7 @@ export class GameView extends Component {
     SaveManager.addCatBond(this.companionCatId, WIN_BOND_XP);
 
     if (this.isDailyMode) SaveManager.recordDailyWin(this.dailyDateKey || todayDateKey());
+    else if (this.isSpeedRushMode) SaveManager.recordSpeedClear(this.speedElapsed);
     else if (this.isEndlessMode) SaveManager.recordEndlessRound(this.endlessRound);
     else SaveManager.recordWin(state.level.id, stars, state.moveCount);
   }
@@ -1745,7 +1834,7 @@ export class GameView extends Component {
 
   private slotScreenPos(s: number): { x: number; y: number } {
     const L = this.slotLayout();
-    const totalW = L.cap * L.size + (L.cap - 1) * L.gap;
+    const totalW = L.totalBoxes * L.size + (L.totalBoxes - 1) * L.gap;
     return { x: -totalW / 2 + L.size / 2 + s * (L.size + L.gap), y: SLOT_Y };
   }
 
@@ -2208,6 +2297,7 @@ export class GameView extends Component {
       this.makeMiniButton(card, '重玩本关', 0, y, 148, 48, () => {
         AudioManager.play('tap');
         if (this.isDailyMode) this.startDailyChallenge();
+        else if (this.isSpeedRushMode) this.startSpeedRush();
         else if (this.isEndlessMode) this.startEndlessChallenge(this.endlessRound);
         else this.startLevel(this.levelIndex);
       });
@@ -2353,6 +2443,7 @@ export class GameView extends Component {
       this.makeMiniButton(root, '重玩', -196, topBtnY, 90, 38, () => {
         AudioManager.play('tap');
         if (this.isDailyMode) this.startDailyChallenge();
+        else if (this.isSpeedRushMode) this.startSpeedRush();
         else if (this.isEndlessMode) this.startEndlessChallenge(this.endlessRound);
         else this.startLevel(this.levelIndex);
       });
@@ -2478,10 +2569,16 @@ export class GameView extends Component {
       : unlocked === 1
         ? '开始整理 · 第 1 关'
         : '继续整理 · 第 ' + targetLevel + ' 关';
-    this.homeCtaBtn = this.makeButton(root, btnText, 0, -242, 430, 88, () => {
+    this.homeCtaBtn = this.makeButton(root, btnText, 0, -220, 430, 84, () => {
       AudioManager.play('tap');
       this.startLevel(targetLevel - 1);
     });
+
+    const speedLabel = save.speedBestSec > 0 ? '极速60秒大扫除 · 最快 ' + save.speedBestSec + 's' : '极速60秒大扫除 · 满箱 +5 秒';
+    this.makeMiniButton(root, speedLabel, 0, -296, 338, 40, () => {
+      AudioManager.play('tap');
+      this.startSpeedRush();
+    }, [255, 246, 224], COLOR.caramel);
 
     // 底部一体化奶白悬浮 4 列 Dock（选关 / 每日客厅 / 无尽挑战 / 猫舍·成就）
     const dock = this.makeNode('homeDock', root, 0, -408, 660, 134);
@@ -2555,6 +2652,10 @@ export class GameView extends Component {
       AudioManager.play('tap');
       this.showHome();
     });
+    this.makeMiniButton(root, '极速60秒', 252, topY, 134, 40, () => {
+      AudioManager.play('tap');
+      this.startSpeedRush();
+    }, [254, 238, 206], COLOR.caramel);
     this.makeStickerLabel(root, '猫舍与成就', -10, 594, 38, COLOR.text, COLOR.cream, 5, 340);
 
     const fishPill = this.makeNode('fishHeader', root, 224, topY, 150, 38);
@@ -2932,6 +3033,10 @@ export class GameView extends Component {
       AudioManager.play('tap');
       this.showHome();
     });
+    this.makeMiniButton(root, '极速60秒', 252, topY, 134, 40, () => {
+      AudioManager.play('tap');
+      this.startSpeedRush();
+    }, [254, 238, 206], COLOR.caramel);
     this.makeStickerLabel(root, '选择关卡', 0, 596, 42, COLOR.text, COLOR.cream, 5, 400);
     this.makeLabel(root, '已收集星级  ' + totalStars + ' / ' + maxStars, 0, 546, 20, COLOR.brown, 440);
     this.drawCatPeek(root);
@@ -3089,17 +3194,17 @@ export class GameView extends Component {
 
   private drawHeader(root: Node, level: LevelData, state: GameState) {
     const titleY = this.safeTopY(604);
-    const titleStr = this.isDailyMode || this.isEndlessMode ? level.name : '第 ' + level.id + ' 关 · ' + level.name;
+    const titleStr = this.isDailyMode || this.isEndlessMode || this.isSpeedRushMode ? level.name : '第 ' + level.id + ' 关 · ' + level.name;
     this.makeStickerLabel(root, titleStr, 74, titleY, 27, COLOR.text, COLOR.cream, 4, 430);
 
     const total = state.items.length;
     const done = total - state.remaining;
     const pct = total > 0 ? done / total : 0;
 
-    const barW = 228;
+    const barW = 200;
     const barH = 12;
     const barY = titleY - 42;
-    const barX = -82;
+    const barX = -108;
     const bar = this.makeNode('progressBar', root, barX, barY, barW, barH);
     const bg = bar.addComponent(Graphics);
     bg.fillColor = rgb(COLOR.cream, 220);
@@ -3110,12 +3215,19 @@ export class GameView extends Component {
       bg.roundRect(-barW / 2, -barH / 2, Math.max(12, barW * pct), barH, 6);
       bg.fill();
     }
-    this.makeStickerLabel(root, '剩 ' + state.remaining + ' 件', barX + barW / 2 + 64, barY, 20, COLOR.text, COLOR.cream, 3, 130);
+    this.makeStickerLabel(root, '剩' + state.remaining + '件', barX + barW / 2 + 44, barY, 18, COLOR.text, COLOR.cream, 3, 92);
 
-    if (this.cat && level.cat.enabled) {
-      const catText = this.cat.isGone ? '猫咪乖巧啦' : '猫捣乱 剩' + this.cat.quotaLeft + '次';
-      this.makeStickerLabel(root, catText, 242, barY, 18, this.cat.isGone ? COLOR.sage : COLOR.coral, COLOR.cream, 3, 170);
-    } else if (!this.isDailyMode) {
+    // 热力连击槽（每 5 连触发猫神时刻）
+    const feverStep = this.streak % 5;
+    this.makeStickerLabel(root, '热力 ' + feverStep + '/5', 112, barY, 17, feverStep >= 3 ? COLOR.honey : COLOR.brown, COLOR.cream, 3, 106);
+
+    if (this.isSpeedRushMode) {
+      const tNode = this.makeStickerLabel(root, '倒计时 ' + Math.ceil(this.speedTimeLeft) + 's', 252, barY, 19, this.speedTimeLeft <= 12 ? COLOR.coral : COLOR.caramel, COLOR.cream, 3, 150);
+      this.speedTimerLabel = tNode.getComponent(Label);
+    } else if (this.cat && level.cat.enabled) {
+      const catText = this.cat.isGone ? '猫咪乖巧' : '猫剩' + this.cat.quotaLeft + '次';
+      this.makeStickerLabel(root, catText, 252, barY, 18, this.cat.isGone ? COLOR.sage : COLOR.coral, COLOR.cream, 3, 134);
+    } else if (!this.isDailyMode && !this.isEndlessMode) {
       const best = SaveManager.getBestStars(level.id);
       if (best > 0) {
         this.drawStarRow(root, 260, barY + 1, 9, best, 3);
@@ -3292,7 +3404,7 @@ export class GameView extends Component {
       const h = itemH(spec) * ROOM_SCALE * ITEM_DRAW_SCALE;
       const p = roomToDesign(spec.x, spec.y);
       const n = this.makeNode('item' + i, this.boardLayer, p.x, p.y, w, h);
-      this.drawItemBody(n, spec.category, spec.type, w, h, blocked, spec.key === true, locked, false, true, spec.layer, matchable, mysteryHidden, tangle);
+      this.drawItemBody(n, spec.category, spec.type, w, h, blocked, spec.key === true, locked, false, true, spec.layer, matchable, mysteryHidden, tangle, spec.magnet === true);
       n.on(Node.EventType.TOUCH_END, (ev: EventTouch) => {
         ev.propagationStopped = true;
         this.onTapItem(i);
@@ -3323,6 +3435,7 @@ export class GameView extends Component {
     matchableCue = false,
     mysteryHidden = false,
     tangleCount = 0,
+    isMagnet = false,
   ) {
     // 1. 有机柔和底影 / 光晕（无方形边框！）
     if (withShadow || matchableCue || readyHighlight) {
@@ -3418,7 +3531,21 @@ export class GameView extends Component {
       this.makeLabel(badge, String(tangleCount), 0, 0, 15, COLOR.cream, 24);
     }
 
-    // 3. 关键物品右上角小巧金星
+    // 3B. 猫薄荷磁吸徽章（直收进箱自动双收！）
+    if (isMagnet && !mysteryHidden) {
+      const mag = this.makeNode('magBadge', n, w * 0.24, -h * 0.3, 46, 20);
+      const mg = mag.addComponent(Graphics);
+      mg.fillColor = rgb([92, 178, 128], 245);
+      mg.roundRect(-23, -10, 46, 20, 10);
+      mg.fill();
+      mg.strokeColor = rgb(COLOR.cream, 240);
+      mg.lineWidth = 1.5;
+      mg.roundRect(-23, -10, 46, 20, 10);
+      mg.stroke();
+      this.makeLabel(mag, '磁吸', 0, 0, 12, COLOR.cream, 44);
+    }
+
+    // 4. 关键物品右上角小巧金星
     if (isKey) {
       const badge = this.makeNode('keyStar', n, w * 0.32, h * 0.32, 24, 24);
       const kg = badge.addComponent(Graphics);
@@ -3431,20 +3558,23 @@ export class GameView extends Component {
     }
   }
 
-  private slotLayout(): { size: number; gap: number; cap: number } {
+  private slotLayout(): { size: number; gap: number; cap: number; totalBoxes: number } {
     const cap = this.state ? this.state.slots.capacity : 5;
-    if (cap <= 5) return { size: SLOT_SIZE, gap: 16, cap };
+    const lockedExtra = this.state && this.state.binsToUnlockSlot > 0 ? 1 : 0;
+    const totalBoxes = cap + lockedExtra;
+    if (totalBoxes <= 5) return { size: SLOT_SIZE, gap: 16, cap, totalBoxes };
     const gap = 12;
-    const size = Math.floor((624 - (cap - 1) * gap) / cap);
-    return { size, gap, cap };
+    const size = Math.floor((624 - (totalBoxes - 1) * gap) / totalBoxes);
+    return { size, gap, cap, totalBoxes };
   }
 
   private drawSlots(root: Node, state: GameState) {
     const L = this.slotLayout();
     const cap = L.cap;
+    const totalBoxes = L.totalBoxes;
     const size = L.size;
     const gap = L.gap;
-    const totalW = cap * size + (cap - 1) * gap;
+    const totalW = totalBoxes * size + (totalBoxes - 1) * gap;
     const labelY = SLOT_Y + size / 2 + 26;
 
     const used = state.slots.used;
@@ -3454,7 +3584,8 @@ export class GameView extends Component {
       : danger
         ? COLOR.honey
         : COLOR.brown;
-    this.makeLabel(root, '暂存槽  ' + used + ' / ' + cap + (used >= cap ? '（已满）' : ''), 0, labelY, 20, labelColor, 340);
+    const pawTip = state.binsToUnlockSlot > 0 ? '  ·  猫爪封槽(满' + state.binsToUnlockSlot + '箱开)' : '';
+    this.makeLabel(root, '暂存槽  ' + used + ' / ' + cap + (used >= cap ? '（已满）' : '') + pawTip, 0, labelY, 19, labelColor, 540);
 
     const fightLocked = !!this.cat && this.cat.isInputLocked;
 
@@ -3499,6 +3630,30 @@ export class GameView extends Component {
       }
     }
 
+    // 猫爪封印的第 5 格暂存槽
+    if (state.binsToUnlockSlot > 0) {
+      const cx = -totalW / 2 + size / 2 + cap * (size + gap);
+      const lockedNode = this.makeNode('lockedSlot', root, cx, SLOT_Y, size, size);
+      const lg = lockedNode.addComponent(Graphics);
+      lg.fillColor = new Color(236, 222, 204, 215);
+      lg.roundRect(-size / 2, -size / 2, size, size, 20);
+      lg.fill();
+      lg.strokeColor = rgb(COLOR.coral, 165);
+      lg.lineWidth = 2;
+      lg.roundRect(-size / 2, -size / 2, size, size, 20);
+      lg.stroke();
+      const faceSf = this.catFrames['tux_face'] || this.catFrames['cow_face'];
+      if (faceSf) {
+        const fn = this.makeNode('pawCat', lockedNode, 0, 10, 52, 52);
+        const fsp = fn.addComponent(Sprite);
+        fsp.sizeMode = Sprite.SizeMode.CUSTOM;
+        fsp.spriteFrame = faceSf;
+        const ft = fn.getComponent(UITransform);
+        if (ft) ft.setContentSize(52, 52);
+      }
+      this.makeLabel(lockedNode, '满' + state.binsToUnlockSlot + '箱开', 0, -size / 2 + 16, 13, COLOR.coral, size - 6);
+    }
+
     if (state.status === 'playing' && !fightLocked) {
       const showAd = state.canGrantTemporarySlots() && this.canShowAdEntry() && !this.adLoading;
       const undoText = '撤回 ' + state.undosLeft;
@@ -3537,7 +3692,13 @@ export class GameView extends Component {
 
     if (won) {
       const stars = state.stars();
-      const winTitle = this.isDailyMode ? '今日客厅完成！' : this.isEndlessMode ? '第 ' + this.endlessRound + ' 轮通过！' : '整理完成！';
+      const winTitle = this.isDailyMode
+        ? '今日客厅完成！'
+        : this.isSpeedRushMode
+          ? '极速大扫除成功！'
+          : this.isEndlessMode
+            ? '第 ' + this.endlessRound + ' 轮通过！'
+            : '整理完成！';
       this.makeLabel(panel, winTitle, 0, 178, 40, COLOR.text, 500);
       this.drawStarRow(panel, 0, 106, 26, stars, 3);
       const rewardStr = this.lastWinFish > 0 ? '  ·  获得 +' + this.lastWinFish + ' 小鱼干' : '';
@@ -3547,6 +3708,11 @@ export class GameView extends Component {
         this.makeLabel(panel, '每日打卡连续第 ' + SaveManager.get().dailyStreak + ' 天！明天见~', 0, -10, 19, COLOR.sage, 520);
         this.makeButton(panel, '返回首页', -128, -106, 216, 74, () => { AudioManager.play('tap'); this.showHome(); });
         this.makeMiniButton(panel, '再玩一次', 128, -106, 216, 74, () => { AudioManager.play('tap'); this.startDailyChallenge(); });
+      } else if (this.isSpeedRushMode) {
+        const bestSec = SaveManager.get().speedBestSec;
+        this.makeLabel(panel, '本次用时 ' + this.speedElapsed.toFixed(1) + ' 秒 · 最快纪录 ' + bestSec.toFixed(1) + ' 秒', 0, -10, 19, COLOR.sage, 520);
+        this.makeButton(panel, '再来一局', -128, -106, 216, 74, () => { AudioManager.play('tap'); this.startSpeedRush(); });
+        this.makeMiniButton(panel, '返回首页', 128, -106, 216, 74, () => { AudioManager.play('tap'); this.showHome(); });
       } else if (this.isEndlessMode) {
         this.makeLabel(panel, '无尽客厅历史最高：第 ' + SaveManager.get().endlessBestRound + ' 轮', 0, -10, 19, COLOR.sage, 520);
         this.makeButton(panel, '挑战第 ' + (this.endlessRound + 1) + ' 轮', -128, -106, 236, 74, () => { AudioManager.play('tap'); this.startEndlessChallenge(this.endlessRound + 1); });
@@ -3583,6 +3749,7 @@ export class GameView extends Component {
       this.makeButton(panel, '重玩本关', 0, -2, 290, 78, () => {
         AudioManager.play('tap');
         if (this.isDailyMode) this.startDailyChallenge();
+        else if (this.isSpeedRushMode) this.startSpeedRush();
         else if (this.isEndlessMode) this.startEndlessChallenge(this.endlessRound);
         else this.startLevel(this.levelIndex);
       });

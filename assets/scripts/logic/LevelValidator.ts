@@ -15,6 +15,15 @@ export function validateLevel(level: LevelData): string[] {
 
   if (level.visibleBins < 1) err('visibleBins 必须 >= 1');
   if (level.slotCapacity < 1) err('slotCapacity 必须 >= 1');
+  if (
+    level.lockedSlotBins !== undefined &&
+    (!Number.isInteger(level.lockedSlotBins) || level.lockedSlotBins < 0 || level.lockedSlotBins > 5)
+  ) {
+    err('lockedSlotBins 必须是 0~5 的整数');
+  }
+  if (level.lockedSlotBins && level.lockedSlotBins > 0 && level.slotCapacity < 2) {
+    err('开启猫爪封槽时 slotCapacity 至少为 2');
+  }
   if (level.items.length === 0) err('没有物品');
 
   // 物品 id 不能重复

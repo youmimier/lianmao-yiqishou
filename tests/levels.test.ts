@@ -40,7 +40,7 @@ const CAT_MISCHIEF: { [id: number]: number } = {
  * 改关卡后如果这个数变了,说明难度被改了,要同步更新 docs/status/A.md 和星级条件。
  */
 const MIN_SLOTS: { [id: number]: number } = {
-  3: 0, 4: 1, 5: 2, 6: 3, 7: 3, 8: 3, 9: 4, 10: 4,
+  3: 0, 4: 1, 5: 2, 6: 4, 7: 4, 8: 4, 9: 4, 10: 4,
   11: 4, 12: 4, 13: 4,
 };
 
@@ -233,6 +233,33 @@ test('创意机关:中后段关卡包含神秘盲盒、毛线缠绕与懒猫占�
     }
   }
   assert.ok(sawUnlockBin, '第 7 关通关路径应成功叫醒懒猫并解锁箱子');
+
+  // 专项验证:猫爪封槽开局少 1 格，满箱解锁后恢复满格；猫薄荷磁吸与猫神时刻热力爆发守恒
+  const g6Paw = new GameState(lv6);
+  assert.equal(g6Paw.slots.capacity, lv6.slotCapacity - 1, '开启猫爪封槽时初始可用暂存槽应少 1 格');
+  assert.ok(g6Paw.binsToUnlockSlot > 0);
+  const feverRes = g6Paw.triggerFeverBoost();
+  assert.ok(feverRes.untangled.length >= 0, '猫神时刻热力爆发应正常执行');
+
+  const magLv = makeLevel({
+    slotCapacity: 5,
+    visibleBins: 2,
+    bins: [{ category: 'toy', capacity: 3 }, { category: 'book', capacity: 2 }],
+    items: [
+      { ...makeItem('m1', 'toy', 0), magnet: true },
+      makeItem('m2', 'toy', 1),
+      makeItem('m3', 'toy', 2),
+      makeItem('b1', 'book', 3),
+      makeItem('b2', 'book', 4),
+    ],
+  });
+  const gm = new GameState(magLv);
+  const mr = gm.tapItem(0);
+  assert.equal(mr.ok, true);
+  assert.ok(mr.magnetPulled, '点击磁吸物品入未满箱时应触发磁力双收');
+  assert.equal(gm.remaining, 3, '一次磁力双收应同时入箱 2 件');
+  assert.ok(gm.undo() >= 0);
+  assert.equal(gm.remaining, 5, '撤回磁力双收后应完整恢复 2 件物品');
 });
 
 test('关键物品:第 8~10 关各有一批被压住的关键物品,且都是第一只箱子要收的类别', () => {

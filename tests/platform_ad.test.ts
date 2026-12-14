@@ -44,7 +44,7 @@ test('合规配置:包含《健康游戏忠告》官方全文且关闭发布危�
   }
   assert.equal(GAME_CONFIG.devGrantWithoutAd, false, '上线配置 devGrantWithoutAd 必须为 false');
   assert.equal(GAME_CONFIG.devProfile, false, '上线配置 devProfile 必须为 false');
-  assert.equal(GAME_CONFIG.gameName, '连猫一起收');
+  assert.equal(GAME_CONFIG.gameName, '快把猫收进箱子');
 });
 
 test('微信安全区:能按胶囊底部算出顶部留白,非微信环境安全降级', () => {

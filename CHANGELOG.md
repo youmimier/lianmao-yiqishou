@@ -241,3 +241,4 @@
   - 升级猫舍中心为**三页签（猫咪小窝 4 姿势切换+撸猫+喂小鱼干+看日记 / 成就勋章 / 客厅小物）**；
   - `DailyChallenge.ts` 新增**无尽客厅挑战（`buildEndlessLevel(round)`）**，按轮次递增难度且经 `validateLevel` + `solveLevel` 双重保底 100% 可通关，首页底部升级为 4 列悬浮底栏。
 - **自动验证**：新增 `tests/content.test.ts`（4 项），主测试 75 项 + 猫测试 78 项 = **153 项全绿**，`check-levels` / `audit-levels` 全部 13 关零警告；Mock Cocos 3.8.8 端到端仿真通过（创建 1433 个节点，**0 双 `UIRenderer` 违规、0 `LabelOutline` 违规**）；`standalone.html`（1705.8 KB）语法与离线自洽检查通过。
+- **纯净全屏正式网页版**：新增 `tools/build-release-web.mjs` 与 `docs/index.html`（1698.0 KB），零验收工具栏、零假胶囊、零侧边说明，手机端 100% 全屏自适应、电脑端居中暖阳展示，可直接本地打开或一键开启 GitHub Pages（`main` / `docs`）公网访问（不进入 Cocos / 微信小游戏主包）。

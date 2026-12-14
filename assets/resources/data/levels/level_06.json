@@ -1,6 +1,6 @@
 {
   "id": 6,
-  "name": "越挖越不对劲",
+  "name": "毛线团缠住啦！",
   "theme": "livingroom",
   "slotCapacity": 5,
   "visibleBins": 3,
@@ -57,7 +57,8 @@
       "y": 420,
       "w": 100,
       "h": 100,
-      "layer": 1
+      "layer": 1,
+      "tangle": 1
     },
     {
       "id": "i03",
@@ -77,7 +78,8 @@
       "y": 540,
       "w": 100,
       "h": 100,
-      "layer": 1
+      "layer": 1,
+      "tangle": 1
     },
     {
       "id": "i05",
@@ -97,7 +99,8 @@
       "y": 300,
       "w": 100,
       "h": 100,
-      "layer": 1
+      "layer": 1,
+      "tangle": 1
     },
     {
       "id": "i07",
@@ -117,7 +120,8 @@
       "y": 420,
       "w": 100,
       "h": 100,
-      "layer": 1
+      "layer": 1,
+      "tangle": 2
     },
     {
       "id": "i09",
@@ -137,7 +141,8 @@
       "y": 300,
       "w": 100,
       "h": 100,
-      "layer": 1
+      "layer": 1,
+      "tangle": 2
     },
     {
       "id": "i11",
@@ -281,14 +286,20 @@
     }
   ],
   "cat": {
-    "enabled": false,
-    "intervalMin": 20,
-    "intervalMax": 30,
-    "maxMischief": 0
+    "enabled": true,
+    "intervalMin": 18,
+    "intervalMax": 26,
+    "maxMischief": 2,
+    "catCount": 2,
+    "catIds": [
+      "cow",
+      "tux"
+    ],
+    "catfightEnabled": false
   },
   "stars": {
     "two": {
-      "maxMischief": 0,
+      "maxMischief": 2,
       "maxPeakSlots": 5
     },
     "three": {

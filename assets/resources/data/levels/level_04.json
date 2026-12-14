@@ -237,14 +237,19 @@
     }
   ],
   "cat": {
-    "enabled": false,
+    "enabled": true,
     "intervalMin": 20,
-    "intervalMax": 30,
-    "maxMischief": 0
+    "intervalMax": 28,
+    "maxMischief": 1,
+    "catCount": 1,
+    "catIds": [
+      "cow"
+    ],
+    "catfightEnabled": false
   },
   "stars": {
     "two": {
-      "maxMischief": 0,
+      "maxMischief": 1,
       "maxPeakSlots": 3
     },
     "three": {

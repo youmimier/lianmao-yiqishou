@@ -30,23 +30,25 @@ export interface LevelStory {
   levelId: number;
   chapterId: number;
   leadCat: CatId;
+  /** 本关创意机制短标（选关卡片展示） */
+  gimmick?: string;
   intro: string;
 }
 
 export const LEVEL_STORIES: LevelStory[] = [
   { levelId: 1, chapterId: 1, leadCat: 'cow', intro: '刚搬进阳光客厅，奥利奥正好奇地围着地毯转圈~' },
   { levelId: 2, chapterId: 1, leadCat: 'cow', intro: '东西多起来了，暂时没箱子的可以先放进暂存槽！' },
-  { levelId: 3, chapterId: 1, leadCat: 'cow', intro: '箱子装满就会换新，提前看好「接下来」的队列哦~' },
-  { levelId: 4, chapterId: 1, leadCat: 'tux', intro: '书本叠成小山啦！煤球正躲在空纸箱后头偷看你~' },
-  { levelId: 5, chapterId: 2, leadCat: 'tux', intro: '谁把玩具和文具全混一块了？先把压在顶上的理顺吧！' },
-  { levelId: 6, chapterId: 2, leadCat: 'tux', intro: '越往下挖藏得越多，善用撤回和整理道具会轻松很多~' },
-  { levelId: 7, chapterId: 2, leadCat: 'grey', intro: '六大分类齐登场！团子蹲在沙发上准备给你打分啦~' },
-  { levelId: 8, chapterId: 2, leadCat: 'grey', intro: '警报！四只小猫开始巡逻客厅，抬爪前快点它们赶走！' },
-  { levelId: 9, chapterId: 2, leadCat: 'grey', intro: '三层叠放加双倍捣乱，别忘了关键星标物品优先开路！' },
-  { levelId: 10, chapterId: 3, leadCat: 'silver', intro: '全员猫猫集结！傲娇的汤圆也在暗中观察你的手速~' },
-  { levelId: 11, chapterId: 3, leadCat: 'silver', intro: '床底下翻出一大堆袜子和小工具，稳住暂存槽节奏！' },
-  { levelId: 12, chapterId: 3, leadCat: 'cow', intro: '周末大扫除日！54 件物品 + 四猫随时大暴走，冲呀！' },
-  { levelId: 13, chapterId: 3, leadCat: 'silver', intro: '最后一间阳光屋子！把 60 件回忆连同小猫一起收好吧~' },
+  { levelId: 3, chapterId: 1, leadCat: 'cow', gimmick: '箱子轮换', intro: '箱子装满就会换新，提前看好「接下来」的队列哦~' },
+  { levelId: 4, chapterId: 1, leadCat: 'cow', gimmick: '单猫初登场', intro: '书山叠成 3 层，奥利奥首次亲自巡逻捣乱！抬爪前快点它！' },
+  { levelId: 5, chapterId: 2, leadCat: 'tux', gimmick: '神秘盲盒', intro: '煤球把底层物品塞进了封口盲盒纸箱，挪开上层才能拆箱揭晓！' },
+  { levelId: 6, chapterId: 2, leadCat: 'tux', gimmick: '毛线缠绕', intro: '调皮猫用毛线把物品缠住了！往箱子里收其他物品就能解开毛线！' },
+  { levelId: 7, chapterId: 2, leadCat: 'grey', gimmick: '懒猫占箱', intro: '呼噜呼噜…有只懒猫趴在箱子上睡着了！先收满其他物品吵醒它吧！' },
+  { levelId: 8, chapterId: 2, leadCat: 'grey', gimmick: '四猫+毛线', intro: '四猫全员巡逻 + 随时大暴走，还要先解开缠住关键物品的毛线！' },
+  { levelId: 9, chapterId: 2, leadCat: 'grey', gimmick: '占箱+盲盒', intro: '三层盲盒纸箱配懒猫占箱！算准顺序才能不堵死暂存槽~' },
+  { levelId: 10, chapterId: 3, leadCat: 'silver', gimmick: '三大机关全开', intro: '盲盒 + 毛线 + 懒猫占箱 + 四猫暴走齐聚！终极客厅挑战！' },
+  { levelId: 11, chapterId: 3, leadCat: 'silver', gimmick: '盲盒+占箱', intro: '床底下翻出成堆神秘纸箱，还有懒猫守着箱子打盹~' },
+  { levelId: 12, chapterId: 3, leadCat: 'cow', gimmick: '双层毛线', intro: '周末大扫除！54 件物品加双层毛线缠绕，步步都要精打细算！' },
+  { levelId: 13, chapterId: 3, leadCat: 'silver', gimmick: '终极全机关', intro: '最后一间 60 件阳光屋子！把全套机关和四只小猫一起收服吧！' },
 ];
 
 export function chapterOfLevel(levelId: number): StoryChapter {

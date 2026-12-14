@@ -27,6 +27,22 @@ export function validateLevel(level: LevelData): string[] {
     if (it.x - hw < 0 || it.x + hw > ROOM_WIDTH || it.y - hh < 0 || it.y + hh > ROOM_HEIGHT) {
       err('物品 ' + it.id + ' 超出房间范围');
     }
+    if (it.tangle !== undefined && (!Number.isInteger(it.tangle) || it.tangle < 0 || it.tangle > 5)) {
+      err('物品 ' + it.id + ' 的 tangle 必须是 0~5 的整数');
+    }
+  }
+
+  // 检查箱子懒猫占箱配置合法性，且开局不能把全部在场箱子都锁死
+  let initialOpenBins = 0;
+  for (let bi = 0; bi < level.bins.length; bi++) {
+    const b = level.bins[bi];
+    if (b.locked !== undefined && (!Number.isInteger(b.locked) || b.locked < 0 || b.locked > 10)) {
+      err('箱子 #' + bi + ' 的 locked 必须是 0~10 的整数');
+    }
+    if (bi < level.visibleBins && !(b.locked && b.locked > 0)) initialOpenBins += 1;
+  }
+  if (level.bins.length > 0 && initialOpenBins === 0) {
+    err('开局在场箱子不能全部被懒猫锁定，至少留 1 只可用箱子');
   }
 
   // 关键物品必须是"真的被压住"的:否则它其实一开局就能点,标记写错了

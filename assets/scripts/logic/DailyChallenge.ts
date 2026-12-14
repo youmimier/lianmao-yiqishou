@@ -111,7 +111,7 @@ function buildCandidate(dateKey: string, salt: number): LevelData {
       w: 100,
       h: 100,
       layer: 0,
-      ...(isKey ? { key: true } : {}),
+      ...(isKey ? { key: true } : s < 6 ? { mystery: true } : {}),
     });
     const ox = (s % 2 === 0 ? 1 : -1) * 14;
     const oy = -12;
@@ -230,11 +230,12 @@ function buildEndlessCandidate(round: number, salt: number): LevelData {
         w: 100,
         h: 100,
         layer: lv,
-        ...(isKey ? { key: true } : {}),
+        ...(isKey ? { key: true } : r >= 2 && lv === 0 && s < 6 ? { mystery: true } : {}),
       });
     }
   }
 
+  if (r >= 3 && bins[2]) bins[2].locked = Math.min(4, r);
   const enableCat = r >= 2;
   const maxMischief = Math.min(4, Math.max(1, Math.floor((r + 1) / 2)));
 

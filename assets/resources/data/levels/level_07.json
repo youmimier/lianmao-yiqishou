@@ -1,6 +1,6 @@
 {
   "id": 7,
-  "name": "六箱大作战",
+  "name": "懒猫占箱子！",
   "theme": "livingroom",
   "slotCapacity": 5,
   "visibleBins": 3,
@@ -11,7 +11,8 @@
     },
     {
       "category": "toy",
-      "capacity": 4
+      "capacity": 4,
+      "locked": 3
     },
     {
       "category": "stationery",
@@ -79,7 +80,8 @@
       "y": 540,
       "w": 100,
       "h": 100,
-      "layer": 0
+      "layer": 0,
+      "mystery": true
     },
     {
       "id": "i06",
@@ -99,7 +101,8 @@
       "y": 180,
       "w": 100,
       "h": 100,
-      "layer": 0
+      "layer": 0,
+      "mystery": true
     },
     {
       "id": "i08",
@@ -119,7 +122,8 @@
       "y": 420,
       "w": 100,
       "h": 100,
-      "layer": 0
+      "layer": 0,
+      "mystery": true
     },
     {
       "id": "i10",
@@ -139,7 +143,8 @@
       "y": 60,
       "w": 100,
       "h": 100,
-      "layer": 0
+      "layer": 0,
+      "mystery": true
     },
     {
       "id": "i12",
@@ -159,7 +164,8 @@
       "y": 540,
       "w": 100,
       "h": 100,
-      "layer": 0
+      "layer": 0,
+      "mystery": true
     },
     {
       "id": "i14",
@@ -179,7 +185,8 @@
       "y": 420,
       "w": 100,
       "h": 100,
-      "layer": 0
+      "layer": 0,
+      "mystery": true
     },
     {
       "id": "i16",
@@ -273,14 +280,20 @@
     }
   ],
   "cat": {
-    "enabled": false,
-    "intervalMin": 20,
-    "intervalMax": 30,
-    "maxMischief": 0
+    "enabled": true,
+    "intervalMin": 18,
+    "intervalMax": 26,
+    "maxMischief": 2,
+    "catCount": 2,
+    "catIds": [
+      "grey",
+      "silver"
+    ],
+    "catfightEnabled": false
   },
   "stars": {
     "two": {
-      "maxMischief": 0,
+      "maxMischief": 2,
       "maxPeakSlots": 5
     },
     "three": {

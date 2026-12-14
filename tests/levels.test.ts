@@ -28,9 +28,9 @@ const MAX_DEPTH: { [id: number]: number } = {
   11: 3, 12: 3, 13: 3,
 };
 
-/** 设计约定:第 8~10 关的猫咪捣乱次数上限;第 1~7 关还没开猫 */
+/** 设计约定:第 1~3 关不开猫(新手教学),第 4~7 关单/双猫渐进,第 8~13 关四猫大暴走 */
 const CAT_MISCHIEF: { [id: number]: number } = {
-  1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 1, 9: 2, 10: 3,
+  1: 0, 2: 0, 3: 0, 4: 1, 5: 1, 6: 2, 7: 2, 8: 1, 9: 2, 10: 3,
   11: 3, 12: 4, 13: 4,
 };
 
@@ -174,13 +174,65 @@ test('最大堆叠深度符合设计(第 8 关 2 层,第 9、10 关 3 层)', () 
   }
 });
 
-test('猫咪配置:第 1~7 关不开猫,第 8~10 关分别 1 / 2 / 3 次', () => {
+test('猫咪配置:第 1~3 关教学不开猫,第 4~13 关按设计渐进开猫', () => {
   for (const level of levels) {
     const expect = CAT_MISCHIEF[level.id];
     assert.equal(level.cat.maxMischief, expect, '第 ' + level.id + ' 关捣乱次数不对');
     assert.equal(level.cat.enabled, expect > 0, '第 ' + level.id + ' 关猫咪开关不对');
     assert.ok(level.cat.intervalMin <= level.cat.intervalMax, '第 ' + level.id + ' 关判定间隔反了');
   }
+});
+
+test('创意机关:中后段关卡包含神秘盲盒、毛线缠绕与懒猫占箱,且规则可正常解开', () => {
+  const lv5 = levels.find((l) => l.id === 5)!;
+  const lv6 = levels.find((l) => l.id === 6)!;
+  const lv7 = levels.find((l) => l.id === 7)!;
+  const lv10 = levels.find((l) => l.id === 10)!;
+  assert.ok(lv5.items.some((i) => i.mystery), '第 5 关应包含神秘盲盒');
+  assert.ok(lv6.items.some((i) => (i.tangle || 0) > 0), '第 6 关应包含毛线缠绕');
+  assert.ok(lv7.bins.some((b) => (b.locked || 0) > 0), '第 7 关应包含懒猫占箱');
+  assert.ok(lv10.items.some((i) => i.mystery) && lv10.items.some((i) => (i.tangle || 0) > 0) && lv10.bins.some((b) => (b.locked || 0) > 0), '第 10 关应包含三大复合机关');
+
+  // 专项验证:毛线缠绕拒绝直点，按真实路径走到首次入箱后自动解开 1 层，撤回可还原毛线层数
+  const g6 = new GameState(lv6);
+  const tIdx = lv6.items.findIndex((i) => (i.tangle || 0) > 0);
+  const initTangle = g6.tangleOf(tIdx);
+  assert.equal(g6.tapItem(tIdx).reason, 'tangled');
+  const sol6 = solveLevel(lv6);
+  assert.equal(sol6.verdict, 'solvable');
+  let sawUntangleStep = false;
+  for (const m of sol6.path) {
+    const beforeT = g6.tangleOf(tIdx);
+    const res = g6.apply(m);
+    if (res.kind === 'bin' && beforeT > 0) {
+      assert.equal(g6.tangleOf(tIdx), beforeT - 1, '成功入箱后毛线层数应减 1');
+      assert.ok(g6.undo() >= 0);
+      assert.equal(g6.tangleOf(tIdx), beforeT, '撤回后毛线层数应恢复');
+      sawUntangleStep = true;
+      break;
+    }
+  }
+  assert.ok(sawUntangleStep, '第 6 关通关路径应包含入箱解毛线步骤');
+
+  // 专项验证:懒猫占箱禁止直接收物，按真实路径往其他箱收够件数后自动唤醒解锁
+  const g7 = new GameState(lv7);
+  const lockedPos = lv7.bins.slice(0, lv7.visibleBins).findIndex((b) => (b.locked || 0) > 0);
+  assert.ok(lockedPos >= 0 && g7.bins.isLocked(lockedPos));
+  const sol7 = solveLevel(lv7);
+  assert.equal(sol7.verdict, 'solvable');
+  let sawUnlockBin = false;
+  for (const m of sol7.path) {
+    const beforeL = g7.bins.lockCount(lockedPos);
+    const res = g7.apply(m);
+    if (beforeL > 0 && res.kind === 'bin') {
+      assert.equal(g7.bins.lockCount(lockedPos), beforeL - 1, '入箱 1 件后懒猫剩余倒计时应减 1');
+      if (g7.bins.lockCount(lockedPos) === 0) {
+        sawUnlockBin = true;
+        break;
+      }
+    }
+  }
+  assert.ok(sawUnlockBin, '第 7 关通关路径应成功叫醒懒猫并解锁箱子');
 });
 
 test('关键物品:第 8~10 关各有一批被压住的关键物品,且都是第一只箱子要收的类别', () => {

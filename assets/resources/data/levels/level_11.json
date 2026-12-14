@@ -15,7 +15,8 @@
     },
     {
       "category": "tool",
-      "capacity": 4
+      "capacity": 4,
+      "locked": 4
     },
     {
       "category": "toy",
@@ -84,7 +85,8 @@
       "y": 300,
       "w": 100,
       "h": 100,
-      "layer": 0
+      "layer": 0,
+      "mystery": true
     },
     {
       "id": "i04",
@@ -125,7 +127,8 @@
       "y": 420,
       "w": 100,
       "h": 100,
-      "layer": 0
+      "layer": 0,
+      "mystery": true
     },
     {
       "id": "i08",
@@ -166,7 +169,8 @@
       "y": 180,
       "w": 100,
       "h": 100,
-      "layer": 0
+      "layer": 0,
+      "mystery": true
     },
     {
       "id": "i12",
@@ -186,7 +190,8 @@
       "y": 300,
       "w": 100,
       "h": 100,
-      "layer": 0
+      "layer": 0,
+      "mystery": true
     },
     {
       "id": "i14",
@@ -196,7 +201,8 @@
       "y": 300,
       "w": 100,
       "h": 100,
-      "layer": 1
+      "layer": 1,
+      "mystery": true
     },
     {
       "id": "i15",
@@ -216,7 +222,8 @@
       "y": 540,
       "w": 100,
       "h": 100,
-      "layer": 0
+      "layer": 0,
+      "mystery": true
     },
     {
       "id": "i17",
@@ -226,7 +233,8 @@
       "y": 540,
       "w": 100,
       "h": 100,
-      "layer": 1
+      "layer": 1,
+      "mystery": true
     },
     {
       "id": "i18",
@@ -257,7 +265,8 @@
       "y": 420,
       "w": 100,
       "h": 100,
-      "layer": 1
+      "layer": 1,
+      "mystery": true
     },
     {
       "id": "i21",
@@ -288,7 +297,8 @@
       "y": 420,
       "w": 100,
       "h": 100,
-      "layer": 1
+      "layer": 1,
+      "mystery": true
     },
     {
       "id": "i24",
@@ -308,7 +318,8 @@
       "y": 60,
       "w": 100,
       "h": 100,
-      "layer": 0
+      "layer": 0,
+      "mystery": true
     },
     {
       "id": "i26",
@@ -318,7 +329,8 @@
       "y": 60,
       "w": 100,
       "h": 100,
-      "layer": 1
+      "layer": 1,
+      "mystery": true
     },
     {
       "id": "i27",
@@ -338,7 +350,8 @@
       "y": 60,
       "w": 100,
       "h": 100,
-      "layer": 0
+      "layer": 0,
+      "mystery": true
     },
     {
       "id": "i29",
@@ -348,7 +361,8 @@
       "y": 60,
       "w": 100,
       "h": 100,
-      "layer": 1
+      "layer": 1,
+      "mystery": true
     },
     {
       "id": "i30",
@@ -379,7 +393,8 @@
       "y": 60,
       "w": 100,
       "h": 100,
-      "layer": 1
+      "layer": 1,
+      "mystery": true
     },
     {
       "id": "i33",

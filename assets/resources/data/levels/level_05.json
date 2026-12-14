@@ -1,6 +1,6 @@
 {
   "id": 5,
-  "name": "谁把家弄乱了？",
+  "name": "神秘纸箱堆！",
   "theme": "livingroom",
   "slotCapacity": 5,
   "visibleBins": 3,
@@ -43,7 +43,8 @@
       "y": 180,
       "w": 100,
       "h": 100,
-      "layer": 0
+      "layer": 0,
+      "mystery": true
     },
     {
       "id": "i02",
@@ -63,7 +64,8 @@
       "y": 540,
       "w": 100,
       "h": 100,
-      "layer": 0
+      "layer": 0,
+      "mystery": true
     },
     {
       "id": "i04",
@@ -83,7 +85,8 @@
       "y": 420,
       "w": 100,
       "h": 100,
-      "layer": 0
+      "layer": 0,
+      "mystery": true
     },
     {
       "id": "i06",
@@ -103,7 +106,8 @@
       "y": 300,
       "w": 100,
       "h": 100,
-      "layer": 0
+      "layer": 0,
+      "mystery": true
     },
     {
       "id": "i08",
@@ -123,7 +127,8 @@
       "y": 300,
       "w": 100,
       "h": 100,
-      "layer": 0
+      "layer": 0,
+      "mystery": true
     },
     {
       "id": "i10",
@@ -143,7 +148,8 @@
       "y": 420,
       "w": 100,
       "h": 100,
-      "layer": 0
+      "layer": 0,
+      "mystery": true
     },
     {
       "id": "i12",
@@ -163,7 +169,8 @@
       "y": 540,
       "w": 100,
       "h": 100,
-      "layer": 0
+      "layer": 0,
+      "mystery": true
     },
     {
       "id": "i14",
@@ -183,7 +190,8 @@
       "y": 420,
       "w": 100,
       "h": 100,
-      "layer": 0
+      "layer": 0,
+      "mystery": true
     },
     {
       "id": "i16",
@@ -203,7 +211,8 @@
       "y": 540,
       "w": 100,
       "h": 100,
-      "layer": 0
+      "layer": 0,
+      "mystery": true
     },
     {
       "id": "i18",
@@ -237,14 +246,19 @@
     }
   ],
   "cat": {
-    "enabled": false,
+    "enabled": true,
     "intervalMin": 20,
-    "intervalMax": 30,
-    "maxMischief": 0
+    "intervalMax": 28,
+    "maxMischief": 1,
+    "catCount": 1,
+    "catIds": [
+      "tux"
+    ],
+    "catfightEnabled": false
   },
   "stars": {
     "two": {
-      "maxMischief": 0,
+      "maxMischief": 1,
       "maxPeakSlots": 4
     },
     "three": {

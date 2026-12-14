@@ -16,6 +16,8 @@ export const MAX_SHUFFLES_PER_LEVEL = 1;
 /** 单步撤回快照(只记录玩家一步操作前的轻量状态,clone() 时不复制以保证求解器零开销) */
 interface UndoSnapshot {
   itemStatus: ItemStatus[];
+  itemTangle: number[];
+  itemRevealed: boolean[];
   bins: BinQueue;
   slots: SlotBuffer;
   moveCount: number;
@@ -34,7 +36,7 @@ export interface Move {
 export interface TapResult {
   ok: boolean;
   /** 失败原因(ok=false 时) */
-  reason?: 'not-playing' | 'blocked' | 'not-on-board' | 'slot-empty' | 'slot-full' | 'no-bin';
+  reason?: 'not-playing' | 'blocked' | 'tangled' | 'not-on-board' | 'slot-empty' | 'slot-full' | 'no-bin';
   /** 物品去向 */
   kind?: 'bin' | 'slot';
   /** 被操作的物品下标 */
@@ -47,6 +49,12 @@ export interface TapResult {
   nextEntry?: number;
   /** 本次操作后,因为上层物品被拿走而新解锁的物品下标 */
   unlocked?: number[];
+  /** 本次操作后刚被拆开的神秘盲盒物品下标 */
+  revealed?: number[];
+  /** 本次入箱后刚刚完全解开毛线缠绕的物品下标 */
+  untangled?: number[];
+  /** 本次入箱后刚叫醒懒猫解锁的箱子显示位 */
+  unlockedBins?: number[];
   /** 本次操作后的游戏状态 */
   status?: GameStatus;
 }
@@ -71,6 +79,10 @@ export class GameState {
   items: ItemSpec[];
   /** 每件物品当前位置:board 场上 / slot 暂存槽 / stored 已入箱 */
   itemStatus: ItemStatus[];
+  /** 每件物品剩余的毛线团缠绕层数(0 = 未缠绕) */
+  itemTangle: number[];
+  /** 神秘盲盒物品是否已被拆开揭晓 */
+  itemRevealed: boolean[];
   /**
    * 压住每件物品的物品下标。正常游戏过程中不变;
    * 猫咪扒拉改坐标后会整份重算并替换(不原地修改,避免影响共享它的克隆)。
@@ -100,7 +112,9 @@ export class GameState {
     this.level = level;
     this.items = level.items.map((it) => ({ ...it }));
     this.itemStatus = this.items.map(() => 'board' as ItemStatus);
+    this.itemTangle = this.items.map((it) => (it.tangle && it.tangle > 0 ? Math.floor(it.tangle) : 0));
     this.blockers = shared ? shared.blockers : computeBlockers(this.items);
+    this.itemRevealed = this.items.map((it, idx) => !it.mystery || this.blockers[idx].length === 0);
     this.bins = new BinQueue(level.bins, level.visibleBins);
     this.slots = new SlotBuffer(level.slotCapacity);
     this.status = 'playing';
@@ -120,6 +134,8 @@ export class GameState {
     // 位置可能被猫咪改过,不能从关卡数据重新拷,要拷当前状态
     g.items = this.items.map((it) => ({ ...it }));
     g.itemStatus = this.itemStatus.slice();
+    g.itemTangle = this.itemTangle.slice();
+    g.itemRevealed = this.itemRevealed.slice();
     g.bins = this.bins.clone();
     g.slots = this.slots.clone();
     g.status = this.status;
@@ -141,9 +157,19 @@ export class GameState {
     return false;
   }
 
-  /** 物品当前是否可点击(在场上,且没被压住) */
+  /** 物品是否仍被毛线团缠绕 */
+  tangleOf(i: number): number {
+    return this.itemTangle[i] || 0;
+  }
+
+  /** 物品是否处于神秘盲盒未揭晓状态 */
+  isMysteryHidden(i: number): boolean {
+    return !this.itemRevealed[i] && this.isBlocked(i);
+  }
+
+  /** 物品当前是否可点击(在场上、没被压住、且没有毛线缠绕) */
   isTappable(i: number): boolean {
-    return this.itemStatus[i] === 'board' && !this.isBlocked(i);
+    return this.itemStatus[i] === 'board' && !this.isBlocked(i) && this.itemTangle[i] <= 0;
   }
 
   /** 还没入箱的物品数 */
@@ -158,6 +184,7 @@ export class GameState {
     if (this.status !== 'playing') return { ok: false, reason: 'not-playing' };
     if (this.itemStatus[i] !== 'board') return { ok: false, reason: 'not-on-board' };
     if (this.isBlocked(i)) return { ok: false, reason: 'blocked' };
+    if (this.itemTangle[i] > 0) return { ok: false, reason: 'tangled' };
 
     const spec = this.items[i];
     const binPos = this.bins.findPosition(spec.category);
@@ -195,6 +222,8 @@ export class GameState {
   private pushUndoSnapshot(itemIndex: number): void {
     this.undoStack.push({
       itemStatus: this.itemStatus.slice(),
+      itemTangle: this.itemTangle.slice(),
+      itemRevealed: this.itemRevealed.slice(),
       bins: this.bins.clone(),
       slots: this.slots.clone(),
       moveCount: this.moveCount,
@@ -224,6 +253,8 @@ export class GameState {
     if (!this.canUndo()) return -1;
     const snap = this.undoStack.pop()!;
     this.itemStatus = snap.itemStatus;
+    this.itemTangle = snap.itemTangle;
+    this.itemRevealed = snap.itemRevealed;
     this.bins = snap.bins;
     // 若快照之后玩家通过看广告增加了临时槽,撤回时保留新增出来的空格,避免吞掉广告奖励
     const extraCaps = this.slots.capacity - snap.slots.capacity;
@@ -253,6 +284,15 @@ export class GameState {
    * 应用一组已验证安全的场上新坐标并消耗 1 次整理次数。
    * 仅由安全整理入口(Solver.shuffleBoardSafely)调用;不改物品去向,只重排坐标与遮挡。
    */
+  /** 重算遮挡后，任何不再被压住的盲盒物品自动揭晓 */
+  private syncRevealed(): void {
+    for (let j = 0; j < this.items.length; j++) {
+      if (!this.itemRevealed[j] && this.itemStatus[j] === 'board' && !this.isBlocked(j)) {
+        this.itemRevealed[j] = true;
+      }
+    }
+  }
+
   applyBoardShuffle(coords: { index: number; x: number; y: number }[]): boolean {
     if (!this.canShuffle() || coords.length === 0) return false;
     for (const c of coords) {
@@ -262,6 +302,7 @@ export class GameState {
       spec.y = c.y;
     }
     this.blockers = computeBlockers(this.items);
+    this.syncRevealed();
     this.shuffleUsed += 1;
     this.updateStatus();
     return true;
@@ -288,14 +329,22 @@ export class GameState {
     spec.y = y;
     // 遮挡跟坐标有关,整份重算;整体替换数组,免得改到克隆共享的那一份
     this.blockers = computeBlockers(this.items);
+    this.syncRevealed();
     this.updateStatus();
     return true;
   }
 
-  /** 内部:物品入箱 */
+  /** 内部:物品入箱（同时松开场上毛线团缠绕 1 层，并推进懒猫占箱倒计时） */
   private putIntoBin(i: number, binPos: number): TapResult {
     const put = this.bins.put(binPos);
     this.itemStatus[i] = 'stored';
+    const untangled: number[] = [];
+    for (let j = 0; j < this.items.length; j++) {
+      if (this.itemStatus[j] === 'board' && this.itemTangle[j] > 0) {
+        this.itemTangle[j] -= 1;
+        if (this.itemTangle[j] === 0) untangled.push(j);
+      }
+    }
     return {
       ok: true,
       kind: 'bin',
@@ -303,20 +352,27 @@ export class GameState {
       target: binPos,
       binCompleted: put.completed,
       nextEntry: put.nextEntry,
+      untangled,
+      unlockedBins: put.unlockedBins,
     };
   }
 
-  /** 内部:一步操作完成后的统一收尾——计数、解锁列表、胜负判定 */
+  /** 内部:一步操作完成后的统一收尾——计数、解锁与盲盒拆箱列表、胜负判定 */
   private finishMove(i: number, result: TapResult): TapResult {
     this.moveCount += 1;
-    // 找出因为这件物品离开场上而新解锁的物品
     const unlocked: number[] = [];
+    const revealed: number[] = [];
     for (let j = 0; j < this.items.length; j++) {
       if (this.itemStatus[j] === 'board' && this.blockers[j].indexOf(i) >= 0 && !this.isBlocked(j)) {
         unlocked.push(j);
+        if (!this.itemRevealed[j]) {
+          this.itemRevealed[j] = true;
+          revealed.push(j);
+        }
       }
     }
     result.unlocked = unlocked;
+    result.revealed = revealed;
     this.updateStatus();
     result.status = this.status;
     return result;
@@ -446,7 +502,12 @@ export class GameState {
   /** 状态签名:求解器去重用 */
   signature(): string {
     let s = '';
-    for (const st of this.itemStatus) s += st === 'board' ? 'b' : st === 'slot' ? 's' : 'x';
-    return s + '|' + this.bins.signature();
+    let hasTangle = false;
+    for (let i = 0; i < this.itemStatus.length; i++) {
+      const st = this.itemStatus[i];
+      s += st === 'board' ? 'b' : st === 'slot' ? 's' : 'x';
+      if (this.itemTangle[i] > 0) hasTangle = true;
+    }
+    return s + '|' + this.bins.signature() + (hasTangle ? '|T' + this.itemTangle.join(',') : '');
   }
 }

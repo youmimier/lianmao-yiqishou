@@ -240,14 +240,16 @@
   ],
   "cat": {
     "enabled": true,
-    "intervalMin": 20,
-    "intervalMax": 28,
+    "intervalMin": 13,
+    "intervalMax": 19,
     "maxMischief": 1,
     "catCount": 1,
     "catIds": [
       "cow"
     ],
-    "catfightEnabled": false
+    "catfightEnabled": false,
+    "walkSeconds": 1.3,
+    "prepareSeconds": 1.4
   },
   "stars": {
     "two": {

@@ -1,7 +1,7 @@
 // 猫咪亲密度养成、台词、故事章节、成就勋章、小鱼干与无尽模式自动测试
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CAT_PROFILES, catBondInfo, pickCatLine } from '../assets/scripts/logic/CatCatalog';
+import { CAT_PROFILES, catBondInfo, partnerSkillCost, pickCatLine } from '../assets/scripts/logic/CatCatalog';
 import {
   ACHIEVEMENTS,
   CHAPTERS,
@@ -12,7 +12,11 @@ import {
   countClaimableAchievements,
   storyOfLevel,
 } from '../assets/scripts/logic/ContentSystem';
-import { buildEndlessLevel, buildSpeedRushLevel } from '../assets/scripts/logic/DailyChallenge';
+import { buildEndlessLevel, buildNightmareLevel, buildSpeedRushLevel } from '../assets/scripts/logic/DailyChallenge';
+import { GameState } from '../assets/scripts/logic/GameState';
+import { readFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { validateLevel } from '../assets/scripts/logic/LevelValidator';
 import { solveLevel } from '../assets/scripts/logic/Solver';
 
@@ -91,4 +95,65 @@ test('极速 60 秒大扫除:配置合法、含磁吸道具、60 秒倒计时且
   assert.equal(lv.timeLimitSeconds, 60);
   assert.ok(lv.items.some((i) => i.magnet), '极速大扫除应包含磁吸双收物品');
   assert.equal(solveLevel(lv, 30000).verdict, 'solvable');
+});
+
+test('四猫专属捣乱技、出战猫搭档大招、纸箱陷阱与噩梦模式全链路验证', () => {
+  for (const p of CAT_PROFILES) {
+    assert.ok(p.enemySkill.name.length >= 2 && p.partnerSkill.name.length >= 2, p.id + ' 应配齐双技能');
+  }
+  assert.equal(partnerSkillCost(0), 7);
+  assert.equal(partnerSkillCost(40), 6);
+  assert.equal(partnerSkillCost(160), 5);
+
+  const lvDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'resources', 'data', 'levels');
+  const lv5 = JSON.parse(readFileSync(join(lvDir, 'level_05.json'), 'utf8'));
+  const lv7 = JSON.parse(readFileSync(join(lvDir, 'level_07.json'), 'utf8'));
+  const lv8 = JSON.parse(readFileSync(join(lvDir, 'level_08.json'), 'utf8'));
+
+  // 1. 纸箱陷阱拍开 + 撤回还原
+  const g5 = new GameState(lv5);
+  const trapIdx = lv5.items.findIndex((it: { boxTrap?: boolean }) => it.boxTrap);
+  assert.ok(trapIdx >= 0 && g5.isBoxTrapped(trapIdx), '第 5 关应包含煤球纸箱陷阱');
+  const rUnbox = g5.tapItem(trapIdx);
+  assert.equal(rUnbox.ok, true);
+  assert.equal(rUnbox.kind, 'unbox');
+  assert.equal(g5.isBoxTrapped(trapIdx), false);
+  assert.ok(g5.undo() >= 0);
+  assert.equal(g5.isBoxTrapped(trapIdx), true, '撤回后纸箱陷阱应恢复');
+
+  // 2. 四只捣乱猫专属技能
+  for (const cid of ['cow', 'tux', 'grey', 'silver']) {
+    const g = new GameState(lv8);
+    const sk = g.applyEnemyCatSkill(cid);
+    assert.ok(sk.skillName.length > 0, cid + ' 捣乱技名不能为空');
+  }
+
+  // 3. 四只出战猫搭档主动大招
+  const gCow = new GameState(lv5);
+  assert.equal(gCow.castPartnerSkill('cow').ok, true);
+  const gTux = new GameState(lv5);
+  const rTux = gTux.castPartnerSkill('tux');
+  assert.equal(rTux.ok, true);
+  assert.ok(rTux.unboxed.length + rTux.revealed.length > 0, '煤球透视拆箱应拆开盲盒或纸箱陷阱');
+  const gGrey = new GameState(lv8);
+  const beforeUndo = gGrey.undosLeft;
+  const rGrey = gGrey.castPartnerSkill('grey');
+  assert.equal(rGrey.ok, true);
+  assert.equal(gGrey.undosLeft, beforeUndo + 1, '团子大招应赠送 +1 次撤回');
+  const gSilver = new GameState(lv7);
+  const rSilver = gSilver.castPartnerSkill('silver');
+  assert.equal(rSilver.ok, true);
+  assert.ok(rSilver.unlockedBins.length > 0 && rSilver.freezeCatSeconds === 20, '汤圆大招应唤醒懒猫并镇压 20 秒');
+
+  // 4. 噩梦模式强化验证（100% 可解 + 双倍鱼干）
+  for (const base of [lv5, lv7, lv8]) {
+    const nm = buildNightmareLevel(base);
+    assert.deepEqual(validateLevel(nm), []);
+    assert.equal(nm.cat.catCount, 4);
+    assert.equal(solveLevel(nm, 30000).verdict, 'solvable', '噩梦模式必须保持可解');
+  }
+  assert.equal(
+    computeWinFishReward({ stars: 3, isFirstClear: false, isDaily: false, isEndless: false, isNightmare: true }),
+    60,
+  );
 });

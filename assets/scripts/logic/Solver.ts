@@ -36,6 +36,26 @@ export function solveState(start: GameState, nodeLimit = 200000): SolveResult {
       return false;
     }
     const moves = g.listMoves();
+    // 拍开纸箱陷阱是严格占优的零代价操作(不占暂存槽、不改箱子状态,只会解锁该物品):
+    // 优先选拍开后能直接入箱的纸箱,避免多只纸箱排列组合引起搜索树无谓膨胀
+    let unboxMove: Move | null = null;
+    for (const m of moves) {
+      if (m.type === 'item' && g.isBoxTrapped(m.index)) {
+        if (!unboxMove || g.bins.canAccept(g.items[m.index].category)) {
+          unboxMove = m;
+          if (g.bins.canAccept(g.items[m.index].category)) break;
+        }
+      }
+    }
+    if (unboxMove) {
+      const next = g.clone();
+      next.apply(unboxMove);
+      path.push(unboxMove);
+      if (dfs(next)) return true;
+      path.pop();
+      dead.add(key);
+      return false;
+    }
     // 入箱的操作排前面(暂存槽取出 > 场上直接入箱 > 放入暂存槽)
     const rank = (m: Move): number => {
       if (m.type === 'slot') return 0;

@@ -66,13 +66,15 @@ export function computeWinFishReward(opts: {
   isDaily: boolean;
   isEndless: boolean;
   isSpeedRush?: boolean;
+  isNightmare?: boolean;
   endlessRound?: number;
 }): number {
   if (opts.isDaily) return 40;
   if (opts.isSpeedRush) return 35;
   if (opts.isEndless) return 22 + Math.min(30, Math.max(0, (opts.endlessRound || 1) - 1) * 4);
   const base = opts.stars >= 3 ? 30 : opts.stars === 2 ? 22 : 15;
-  return base + (opts.isFirstClear ? 20 : 0);
+  const sum = base + (opts.isFirstClear ? 20 : 0);
+  return opts.isNightmare ? sum * 2 : sum;
 }
 
 /** 用于计算成就进度的统一统计快照（与 SaveData 结构解耦，纯数据） */

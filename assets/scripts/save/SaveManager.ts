@@ -63,6 +63,10 @@ export interface SaveData {
   endlessBestRound: number;
   /** 极速 60 秒大扫除历史最快用时（秒，0 = 尚未通关） */
   speedBestSec: number;
+  /** 当前选择的出战猫搭档（cow / tux / grey / silver） */
+  activePartnerCat: string;
+  /** 已在「🔥 噩梦模式」通关的主线关卡 ID 列表 */
+  nightmareCleared: number[];
 }
 
 /** 一份全新的存档 */
@@ -86,6 +90,8 @@ function defaultData(): SaveData {
     maxCombo: 0,
     endlessBestRound: 0,
     speedBestSec: 0,
+    activePartnerCat: 'cow',
+    nightmareCleared: [],
   };
 }
 
@@ -153,6 +159,12 @@ function sanitize(raw: unknown): SaveData {
   if (typeof r.maxCombo === 'number' && isFinite(r.maxCombo)) out.maxCombo = Math.max(0, Math.floor(r.maxCombo));
   if (typeof r.endlessBestRound === 'number' && isFinite(r.endlessBestRound)) out.endlessBestRound = Math.max(0, Math.floor(r.endlessBestRound));
   if (typeof r.speedBestSec === 'number' && isFinite(r.speedBestSec)) out.speedBestSec = Math.max(0, Math.round(r.speedBestSec * 10) / 10);
+  if (typeof r.activePartnerCat === 'string' && ['cow', 'tux', 'grey', 'silver'].includes(r.activePartnerCat)) {
+    out.activePartnerCat = r.activePartnerCat;
+  }
+  if (Array.isArray(r.nightmareCleared)) {
+    out.nightmareCleared = r.nightmareCleared.filter((x): x is number => typeof x === 'number' && Number.isInteger(x) && x > 0);
+  }
   if (r.catBond && typeof r.catBond === 'object') {
     for (const cid of ['cow', 'tux', 'grey', 'silver']) {
       const v = Number((r.catBond as Record<string, unknown>)[cid]);
@@ -397,6 +409,24 @@ class SaveManagerImpl {
       d.speedBestSec = s;
       this.flush();
     }
+  }
+
+  setActivePartnerCat(catId: string): void {
+    if (!['cow', 'tux', 'grey', 'silver'].includes(catId)) return;
+    this.get().activePartnerCat = catId;
+    this.flush();
+  }
+
+  recordNightmareClear(levelId: number): void {
+    const d = this.get();
+    if (d.nightmareCleared.indexOf(levelId) < 0) {
+      d.nightmareCleared.push(levelId);
+      this.flush();
+    }
+  }
+
+  isNightmareCleared(levelId: number): boolean {
+    return this.get().nightmareCleared.indexOf(levelId) >= 0;
   }
 
   getThreeStarCount(): number {

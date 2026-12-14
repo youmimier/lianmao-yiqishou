@@ -250,7 +250,8 @@
       "y": 570,
       "w": 100,
       "h": 100,
-      "layer": 2
+      "layer": 2,
+      "boxTrap": true
     },
     {
       "id": "i19",
@@ -282,7 +283,8 @@
       "y": 450,
       "w": 100,
       "h": 100,
-      "layer": 2
+      "layer": 2,
+      "boxTrap": true
     },
     {
       "id": "i22",
@@ -314,7 +316,8 @@
       "y": 450,
       "w": 100,
       "h": 100,
-      "layer": 2
+      "layer": 2,
+      "boxTrap": true
     },
     {
       "id": "i25",
@@ -625,10 +628,15 @@
   ],
   "cat": {
     "enabled": true,
-    "intervalMin": 20,
-    "intervalMax": 30,
+    "intervalMin": 10,
+    "intervalMax": 15,
     "maxMischief": 4,
-    "walkSeconds": 1.8
+    "walkSeconds": 1.05,
+    "prepareSeconds": 1.15,
+    "catfightEnabled": true,
+    "catfightTriggerMin": 20,
+    "catfightTriggerMax": 34,
+    "catfightWarnSeconds": 2.5
   },
   "stars": {
     "two": {

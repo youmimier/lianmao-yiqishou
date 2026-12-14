@@ -203,9 +203,9 @@
   <script type="module">
     import { GameState } from '/scripts/logic/GameState.ts';
     import { itemW, itemH, ROOM_WIDTH, ROOM_HEIGHT } from '/scripts/logic/Types.ts';
-    import { getSmartHint, makeSafeSolvableCheck, shuffleBoardSafely } from '/scripts/logic/Solver.ts';
+    import { getSmartHint, makeSafeSolvableCheck, shuffleBoardSafely, solveState } from '/scripts/logic/Solver.ts';
     import { CatSystem } from '/scripts/logic/cat/CatSystem.ts';
-    import { CAT_PROFILES, catBondInfo, getCatProfile, isCatUnlocked, pickCatLine, rankForStars } from '/scripts/logic/CatCatalog.ts';
+    import { CAT_PROFILES, catBondInfo, getCatProfile, isCatUnlocked, partnerSkillCost, pickCatLine, rankForStars } from '/scripts/logic/CatCatalog.ts';
     import {
       ACHIEVEMENTS,
       FEED_BOND_XP,
@@ -219,7 +219,7 @@
       countClaimableAchievements,
       storyOfLevel,
     } from '/scripts/logic/ContentSystem.ts';
-    import { buildDailyLevel, buildEndlessLevel, buildSpeedRushLevel, todayDateKey } from '/scripts/logic/DailyChallenge.ts';
+    import { buildDailyLevel, buildEndlessLevel, buildNightmareLevel, buildSpeedRushLevel, todayDateKey } from '/scripts/logic/DailyChallenge.ts';
     import { COLOR, ITEM_NAME, CATEGORY_STYLE, styleOf } from '/scripts/ui/Palette.ts';
     import { GAME_CONFIG } from '/scripts/config/GameConfig.ts';
 
@@ -300,6 +300,8 @@
         maxCombo: 0,
         endlessBestRound: 0,
         speedBestSec: 0,
+        activePartnerCat: 'cow',
+        nightmareCleared: [],
       };
       try {
         const raw = JSON.parse(localStorage.getItem(SAVE_KEY) || localStorage.getItem('lianmao_preview_save_v4') || 'null');
@@ -310,6 +312,8 @@
             catBond: { ...def.catBond, ...(raw.catBond || {}) },
             claimedAchievements: Array.isArray(raw.claimedAchievements) ? raw.claimedAchievements : [],
             unlockedDecors: Array.isArray(raw.unlockedDecors) ? raw.unlockedDecors : [],
+            activePartnerCat: typeof raw.activePartnerCat === 'string' && raw.activePartnerCat ? raw.activePartnerCat : 'cow',
+            nightmareCleared: Array.isArray(raw.nightmareCleared) ? raw.nightmareCleared : [],
           };
         }
       } catch {}
@@ -523,6 +527,10 @@
     let isDailyMode = false;
     let isEndlessMode = false;
     let isSpeedRushMode = false;
+    let isNightmareMode = false;
+    let selectNightmare = false;
+    let partnerEnergy = 0;
+    let catFreezeTimer = 0;
     let speedTimeLeft = 0;
     let speedElapsed = 0;
     let endlessRound = 1;
@@ -640,27 +648,32 @@
     }
     function startDailyChallenge() {
       dailyDateKey = todayDateKey();
-      isDailyMode = true; isEndlessMode = false; isSpeedRushMode = false;
+      isDailyMode = true; isEndlessMode = false; isSpeedRushMode = false; isNightmareMode = false;
       startLevelData(buildDailyLevel(dailyDateKey));
     }
     function startEndlessChallenge(round = 1) {
-      isDailyMode = false; isEndlessMode = true; isSpeedRushMode = false; endlessRound = Math.max(1, Math.floor(round)); dailyDateKey = '';
+      isDailyMode = false; isEndlessMode = true; isSpeedRushMode = false; isNightmareMode = false; endlessRound = Math.max(1, Math.floor(round)); dailyDateKey = '';
       startLevelData(buildEndlessLevel(endlessRound));
     }
     function startSpeedRush() {
-      isDailyMode = false; isEndlessMode = false; isSpeedRushMode = true; dailyDateKey = '';
+      isDailyMode = false; isEndlessMode = false; isSpeedRushMode = true; isNightmareMode = false; dailyDateKey = '';
       startLevelData(buildSpeedRushLevel());
     }
-    function startLevel(idx) {
+    function startLevel(idx, forceNightmare) {
       if (idx < 0 || idx >= levels.length) return;
-      isDailyMode = false; isEndlessMode = false; isSpeedRushMode = false; dailyDateKey = ''; levelIndex = idx;
-      document.getElementById('selLevel').value = String(idx);
-      startLevelData(levels[idx]);
+      isDailyMode = false; isEndlessMode = false; isSpeedRushMode = false;
+      isNightmareMode = forceNightmare !== undefined ? !!forceNightmare : selectNightmare;
+      dailyDateKey = ''; levelIndex = idx;
+      const selEl = document.getElementById('selLevel');
+      if (selEl) selEl.value = String(idx);
+      const baseLv = levels[idx];
+      startLevelData(isNightmareMode ? buildNightmareLevel(baseLv) : baseLv);
     }
     function startLevelData(lv) {
       screen = 'play';
       state = new GameState(lv);
-      streak = 0; lastWinFish = 0; speedTimeLeft = lv.timeLimitSeconds || 0; speedElapsed = 0;
+      streak = 0; partnerEnergy = 0; catFreezeTimer = 0;
+      lastWinFish = 0; speedTimeLeft = lv.timeLimitSeconds || 0; speedElapsed = 0;
       hintsLeft = MAX_HINTS; hintMove = null; hintBeaconTimer = 0; winElapsed = 0;
       lastBinEntries = state.bins.positions.slice();
       fxs.length = 0; floatTexts.length = 0; particles.length = 0; ripples.length = 0; pawPrints.length = 0;
@@ -688,6 +701,7 @@
       if (isDailyMode) flashHint('今日客厅挑战：通关可累计连胜并赢 +40 小鱼干！', 3.6);
       else if (isSpeedRushMode) flashHint('极速 60 秒大扫除：每装满 1 箱奖励 +5 秒，善用磁吸双收！', 3.8);
       else if (isEndlessMode) flashHint(`无尽客厅第 ${endlessRound} 轮：难度递增，看看你能连闯几关！`, 3.6);
+      else if (isNightmareMode) flashHint('🔥 噩梦模式：4猫专属捣乱技全开 + 额外陷阱！善用左下角出战猫大招，通关双倍鱼干！', 4.2);
       else flashHint(LEVEL_TIPS[state.level.id] || storyOfLevel(state.level.id).intro, 3.8);
     }
 
@@ -700,7 +714,7 @@
     function handleWinRecord() {
       const stars = state.stars();
       const isFirstClear = !isDailyMode && !isEndlessMode && !isSpeedRushMode && getBestStars(state.level.id) === 0;
-      const earned = computeWinFishReward({ stars, isFirstClear, isDaily: isDailyMode, isEndless: isEndlessMode, isSpeedRush: isSpeedRushMode, endlessRound });
+      const earned = computeWinFishReward({ stars, isFirstClear, isDaily: isDailyMode, isEndless: isEndlessMode, isSpeedRush: isSpeedRushMode, isNightmare: isNightmareMode, endlessRound });
       lastWinFish = earned;
       save.fish += earned;
       save.catBond[companionCatId] = (save.catBond[companionCatId] || 0) + WIN_BOND_XP;
@@ -710,8 +724,87 @@
         if (save.speedBestSec <= 0 || sec < save.speedBestSec) save.speedBestSec = sec;
       } else if (isEndlessMode) {
         if (endlessRound > save.endlessBestRound) save.endlessBestRound = endlessRound;
-      } else recordWin(state.level.id, stars, state.moveCount);
+      } else {
+        recordWin(state.level.id, stars, state.moveCount);
+        if (isNightmareMode && !save.nightmareCleared.includes(state.level.id)) {
+          save.nightmareCleared.push(state.level.id);
+        }
+      }
       flushSave();
+    }
+
+    function chargePartnerEnergyPreview(amount) {
+      const pid = save.activePartnerCat || 'cow';
+      const cost = partnerSkillCost(save.catBond[pid] || 0);
+      const wasReady = partnerEnergy >= cost;
+      partnerEnergy = Math.min(cost, partnerEnergy + amount);
+      if (!wasReady && partnerEnergy >= cost && state && state.status === 'playing') {
+        const prof = getCatProfile(pid);
+        spawnFloat(-220, -236, `${prof.name}大招就绪!`, [226, 134, 42]);
+        playSfx('drop', 1.24);
+      }
+    }
+
+    function onCastPartnerSkillPreview() {
+      if (showSettings || !state || state.status !== 'playing') return;
+      if (cat && cat.isInputLocked) return;
+      const pid = save.activePartnerCat || 'cow';
+      const prof = getCatProfile(pid);
+      const cost = partnerSkillCost(save.catBond[pid] || 0);
+      if (partnerEnergy < cost) {
+        playSfx('tap');
+        flashHint(`再往箱子收 ${cost - partnerEnergy} 件物品即可释放「${prof.partnerSkill.name}」（去猫舍可切换出战猫）`, 2.8);
+        return;
+      }
+      partnerEnergy = 0;
+      hintMove = null;
+      const res = state.castPartnerSkill(pid);
+      playSfx('win', 1.08);
+      spawnRipple(-250, -302, 140, [238, 154, 72]);
+      burstParticles({ x: 0, y: 120 }, 16, 'confetti');
+      burstParticles({ x: 0, y: 120 }, 8, 'star');
+      comboBanner = { text: `${prof.name}大招·${res.skillName}!!`, t: 0, dur: 1.25 };
+
+      for (const ac of res.autoCollected) {
+        const sp = state.items[ac.itemIndex];
+        if (!sp) continue;
+        const from = ac.from === 'slot' && ac.slotIndex !== undefined ? slotScreenPos(ac.slotIndex) : roomToDesign(sp.x, sp.y);
+        const to = binScreenPos(ac.binPos);
+        fxs.push({
+          kind: 'fly', type: sp.type, category: sp.category, size: itemW(sp) * ROOM_SCALE * ITEM_DRAW_SCALE,
+          from, to, t: 0, dur: 0.28, binIndex: ac.binPos, binCompleted: ac.binCompleted,
+          spinDir: to.x >= from.x ? 1 : -1, trailT: 0,
+        });
+      }
+      for (const idx of res.unboxed) {
+        const sp = state.items[idx];
+        if (sp) burstParticles(roomToDesign(sp.x, sp.y), 6, 'dust');
+      }
+      for (const idx of res.revealed) {
+        const sp = state.items[idx];
+        if (sp) burstParticles(roomToDesign(sp.x, sp.y), 6, 'star');
+      }
+      for (const idx of res.untangled) {
+        const sp = state.items[idx];
+        if (sp) burstParticles(roomToDesign(sp.x, sp.y), 7, 'confetti');
+      }
+      for (const bp of res.unlockedBins) {
+        binPopT[bp] = 0.34;
+        burstParticles(binScreenPos(bp), 8, 'heart');
+      }
+      if (res.bonusUndoGranted > 0) {
+        spawnFloat(0, SLOT_Y + 72, `撤回次数 +${res.bonusUndoGranted}!`, [84, 168, 96]);
+      }
+      if (res.freezeCatSeconds > 0) {
+        catFreezeTimer = Math.max(catFreezeTimer, res.freezeCatSeconds);
+        if (cat && (cat.state === 'WALK' || cat.state === 'PREPARE_MISCHIEF' || cat.state === 'CATFIGHT_WARN')) {
+          cat.tap();
+        }
+        spawnFloat(0, 140, `猫王威压! 镇压 ${res.freezeCatSeconds}s`, [216, 86, 62]);
+      }
+      if (res.status === 'won') { handleWinRecord(); celebrateWin(); }
+      detectBinSwaps();
+      flashHint(`${prof.name}释放【${res.skillName}】：${prof.partnerSkill.desc}`, 3.4);
     }
 
     function handleBinExtrasPreview(r, to) {
@@ -721,6 +814,7 @@
       }
       if (r.magnetPulled) {
         const mp = r.magnetPulled;
+        chargePartnerEnergyPreview(1);
         const pulledSpec = state.items[mp.itemIndex];
         if (pulledSpec) {
           const pullFrom = mp.from === 'slot' && mp.slotIndex !== undefined ? slotScreenPos(mp.slotIndex) : roomToDesign(pulledSpec.x, pulledSpec.y);
@@ -787,9 +881,19 @@
         if (cat) cat.nudge('curious');
         return;
       }
+      if (r.kind === 'unbox') {
+        hintMove = null;
+        playSfx('pick', 1.12);
+        spawnRipple(from.x, from.y, 64, [234, 128, 108]);
+        burstParticles(from, 7, 'dust');
+        burstParticles(from, 5, 'star');
+        spawnFloat(from.x, from.y + 42, '拍飞纸箱!', [218, 102, 72]);
+        return;
+      }
       hintMove = null;
       spawnRipple(from.x, from.y, 56, r.kind === 'bin' ? [238, 154, 72] : [212, 178, 140]);
       streak = r.kind === 'bin' ? streak + 1 : 0;
+      if (r.kind === 'bin') chargePartnerEnergyPreview(1);
       if (streak > save.maxCombo) { save.maxCombo = streak; flushSave(); }
       if (r.kind === 'bin' && streak >= 4 && streak % 2 === 0) { save.fish += 2; flushSave(); }
 
@@ -878,6 +982,7 @@
       hintMove = null;
       spawnRipple(from.x, from.y, 54, [130, 186, 134]);
       streak += 1;
+      chargePartnerEnergyPreview(1);
       if (streak > save.maxCombo) { save.maxCombo = streak; flushSave(); }
       if (streak >= 4 && streak % 2 === 0) { save.fish += 2; flushSave(); }
       if (cat) cat.nudge('happy');
@@ -1042,13 +1147,41 @@
     }
     function updateCat(dt) {
       if (!cat || !state || state.status !== 'playing' || showSettings) return;
+      if (catFreezeTimer > 0) {
+        catFreezeTimer = Math.max(0, catFreezeTimer - dt);
+        catClock += dt;
+        if (catFreezeTimer <= 0) flashHint('猫王威压结束，调皮小猫又开始活动啦！', 2.4);
+        return;
+      }
       cat.update(dt);
       for (const e of cat.drainEvents()) {
         if (e.type === 'mischief') {
           playSfx('cat'); hintMove = null;
           const active = catViews[clamp(Math.floor(cat.activeCat), 0, Math.max(0, catViews.length - 1))];
           if (active) burstParticles(active.pos, 8, 'dust');
-          flashHint('哎呀！调皮小猫把一件物品扒拉走了');
+          const catId = (active && active.id) || 'cow';
+          const prof = getCatProfile(catId);
+          const sk = state.applyEnemyCatSkill(catId, (t) => solveState(t, 1200).verdict === 'solvable');
+          if (sk && (sk.affectedItems.length > 0 || sk.lockedBinPos >= 0)) {
+            shakeAmp = 6; shakeDur = 0.3; shakeT = 0;
+            comboBanner = { text: `${prof.name}发动「${sk.skillName}」!`, t: 0, dur: 1.2 };
+            for (const idx of sk.affectedItems) {
+              const sp = state.items[idx];
+              if (sp) {
+                const p = roomToDesign(sp.x, sp.y);
+                spawnRipple(p.x, p.y, 68, [234, 118, 92]);
+                burstParticles(p, 7, 'dust');
+              }
+            }
+            if (sk.lockedBinPos >= 0) {
+              const bp = binScreenPos(sk.lockedBinPos);
+              spawnRipple(bp.x, bp.y, 88, [234, 118, 92]);
+              burstParticles(bp, 9, 'confetti');
+            }
+            flashHint(`${prof.name}发动【${sk.skillName}】：${prof.enemySkill.desc}`, 3.5);
+          } else {
+            flashHint(`哎呀！${prof.name}把一件物品扒拉走了`);
+          }
         } else if (e.type === 'nudge') {
           nudgeKind = e.kind; nudgeT = 0;
           if (e.kind === 'curious') nudgeDir = -nudgeDir;
@@ -1396,7 +1529,7 @@
       }
     }
 
-    function drawItem(dx, dy, w, h, spec, blocked, locked, readyHighlight, withShadow, matchable, angleRad = 0, mysteryHidden = false, tangleCount = 0) {
+    function drawItem(dx, dy, w, h, spec, blocked, locked, readyHighlight, withShadow, matchable, angleRad = 0, mysteryHidden = false, tangleCount = 0, boxTrap = false) {
       const p = toCanvas(dx, dy);
       const artSz = Math.round(Math.min(w, h) * (blocked ? 0.92 : 1.0));
 
@@ -1484,6 +1617,27 @@
         const mx = dx + artSz * 0.24, my = dy - artSz * 0.3;
         drawRoundRect(mx, my, 48, 22, 11, '#5fb584', '#fffdf8', 1.8);
         drawText('磁吸', mx, my, 12, '#ffffff', '800');
+      }
+
+      // 煤球纸箱扣盖陷阱（猫耳牛皮纸箱盖住物品，轻点一次拍飞！）
+      if (boxTrap && !mysteryHidden) {
+        const bsz = Math.round(artSz * 0.8);
+        ctx.save();
+        ctx.translate(p.x, p.y - 2);
+        const g = ctx.createLinearGradient(0, -bsz / 2, 0, bsz / 2);
+        g.addColorStop(0, 'rgba(228, 186, 134, 0.94)'); g.addColorStop(1, 'rgba(196, 148, 94, 0.94)');
+        roundRectPath(-bsz / 2, -bsz * 0.42, bsz, bsz * 0.86, 15);
+        ctx.fillStyle = g; ctx.fill();
+        ctx.strokeStyle = 'rgba(132, 86, 52, 0.85)'; ctx.lineWidth = 2.2; ctx.stroke();
+        // 两只可爱尖猫耳箱盖
+        ctx.fillStyle = 'rgba(222, 178, 124, 0.96)';
+        ctx.beginPath();
+        ctx.moveTo(-bsz * 0.34, -bsz * 0.42); ctx.lineTo(-bsz * 0.18, -bsz * 0.64); ctx.lineTo(-bsz * 0.04, -bsz * 0.42);
+        ctx.moveTo(bsz * 0.04, -bsz * 0.42); ctx.lineTo(bsz * 0.18, -bsz * 0.64); ctx.lineTo(bsz * 0.34, -bsz * 0.42);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.restore();
+        drawRoundRect(dx, dy - artSz * 0.08, 54, 24, 12, '#e67856', '#fffdf8', 1.8);
+        drawText('拍开', dx, dy - artSz * 0.08, 13, '#ffffff', '800');
       }
 
       if (spec.key) {
@@ -1754,22 +1908,22 @@
             catCardPop[p.id] = 0.42;
           }, '#fbf3e4', COLOR.brown, 'rgba(212,178,140,0.5)', 14);
 
-          drawText(`${p.name} · Lv.${bond.level} ${bond.title}`, -134, cy + 74, 22, COLOR.text, '800', 'left');
-          drawText(bond.isMax ? '满级羁绊' : `${bond.xp}/${bond.nextXp}`, 296, cy + 74, 15, COLOR.wood, '700', 'right');
+          const bondXp = save.catBond[p.id] || 0;
+          const skillCost = partnerSkillCost(bondXp);
+          const isPartner = (save.activePartnerCat || 'cow') === p.id;
+          drawText(`${p.name} · Lv.${bond.level} ${bond.title}`, -134, cy + 78, 21, COLOR.text, '800', 'left');
+          drawText(bond.isMax ? '满级羁绊' : `${bond.xp}/${bond.nextXp}`, 296, cy + 78, 14, COLOR.wood, '700', 'right');
 
           // 亲密度进度条
-          drawRoundRect(82, cy + 44, 424, 11, 5.5, '#f2e5d0', null);
+          drawRoundRect(82, cy + 48, 424, 10, 5, '#f2e5d0', null);
           const bw = Math.max(12, 424 * bond.progress);
-          drawRoundRect(82 - 212 + bw / 2, cy + 44, bw, 11, 5.5, '#ea806c', null);
+          drawRoundRect(82 - 212 + bw / 2, cy + 48, bw, 10, 5, '#ea806c', null);
 
-          // 展示当前亲密度已解锁的最新私密日记
-          const latestDiary = p.diaries.filter((d) => bond.level >= d.minLevel).slice(-1)[0];
-          const dTitle = latestDiary ? `日记「${latestDiary.title}」：` : '';
-          const fullTxt = dTitle + (latestDiary ? latestDiary.text : p.bio);
-          const l1 = fullTxt.slice(0, 24), l2 = fullTxt.slice(24, 48);
-          drawText(l1 + (l2 ? '\n' + l2 : ''), -134, cy - 4, 16, COLOR.brown, '500', 'left', 23);
+          // 展示出战大招与捣乱绝招
+          drawText(`⚡大招「${p.partnerSkill.name}」(${skillCost}能)：${p.partnerSkill.desc}`, -134, cy + 16, 14, [196, 108, 34], '700', 'left');
+          drawText(`🐾捣乱「${p.enemySkill.name}」：${p.enemySkill.desc}`, -134, cy - 16, 14, COLOR.brown, '500', 'left');
 
-          drawPillBtn(`撸一撸 +${PET_BOND_XP}`, -52, cy - 72, 148, 40, () => {
+          drawPillBtn(`撸一撸 +${PET_BOND_XP}`, -74, cy - 72, 126, 38, () => {
             save.catsPetted += 1;
             save.catBond[p.id] = (save.catBond[p.id] || 0) + PET_BOND_XP;
             flushSave();
@@ -1777,9 +1931,9 @@
             playSfx('pet');
             burstParticles({ x: -222, y: cy + 20 }, 6, 'heart');
             spawnFloat(-120, cy + 62, pickCatLine(p.id, 'pet', save.catsPetted), [232, 114, 122]);
-          }, '#fdf0ec', [214, 96, 86], 'rgba(234,128,108,0.45)', 16);
+          }, '#fdf0ec', [214, 96, 86], 'rgba(234,128,108,0.45)', 15);
 
-          drawPillBtn(`喂小鱼干 -${FEED_FISH_COST}`, 142, cy - 72, 184, 40, () => {
+          drawPillBtn(`喂鱼干 -${FEED_FISH_COST}`, 68, cy - 72, 134, 38, () => {
             if (save.fish < FEED_FISH_COST) {
               playSfx('tap');
               flashHint('小鱼干不够啦！通关、赶猫、每日挑战或领成就都能赢小鱼干~');
@@ -1795,7 +1949,16 @@
             burstParticles({ x: -222, y: cy + 20 }, 5, 'heart');
             spawnFloat(-80, cy + 62, pickCatLine(p.id, 'feed', save.fish), [218, 122, 42]);
             flashHint(`${p.name} 吃得超开心！亲密度 +${FEED_BOND_XP}`);
-          }, '#fef0d6', [196, 110, 36], 'rgba(238,154,72,0.55)', 16);
+          }, '#fef0d6', [196, 110, 36], 'rgba(238,154,72,0.55)', 15);
+
+          drawPillBtn(isPartner ? '✓ 出战中' : '设为出战', 216, cy - 72, 136, 38, () => {
+            save.activePartnerCat = p.id;
+            flushSave();
+            catCardPop[p.id] = 0.42;
+            playSfx('combo', 1.18);
+            burstParticles({ x: 216, y: cy - 72 }, 7, 'sparkle');
+            flashHint(`已派「${p.name}」出战！局内充能满释放【${p.partnerSkill.name}】`);
+          }, isPartner ? '#e5f5e5' : '#ee9a48', isPartner ? [64, 146, 72] : '#ffffff', isPartner ? 'rgba(116,184,120,0.65)' : '#d68130', 15);
         } else {
           drawText('神秘小猫', -130, cy + 28, 24, '#8c8074', '800', 'left');
           drawText(`通关至第 ${p.unlockLevel} 关即可解锁猫舍档案与日记`, -130, cy - 22, 18, '#a69a8e', '600', 'left');
@@ -1908,7 +2071,23 @@
       drawPillBtn('← 首页', -284, topSafeY, 114, 42, () => { playSfx('tap'); showHome(); });
       drawText('选择关卡', 0, topSafeY, 38, COLOR.text, '800');
       drawPillBtn('⏱ 极速60秒', 256, topSafeY, 146, 42, () => { playSfx('tap'); startSpeedRush(); }, '#fef0d6', [196, 110, 36], 'rgba(238,154,72,0.6)', 16);
-      drawText(`已收集星级  ${totalStars} / ${maxStars}`, 0, topSafeY - 46, 19, COLOR.brown, '600');
+      drawText(`已收集星级 ${totalStars}/${maxStars}`, -156, topSafeY - 46, 18, COLOR.brown, '700');
+      drawPillBtn(
+        selectNightmare ? '🔥 噩梦模式 (×2鱼)' : '难度: 标准 (点此切噩梦)',
+        142,
+        topSafeY - 46,
+        252,
+        36,
+        () => {
+          playSfx('tap');
+          selectNightmare = !selectNightmare;
+          flashHint(selectNightmare ? '🔥 已开启噩梦模式：4猫狂暴技能全开 + 额外陷阱，通关双倍小鱼干！' : '已切回标准模式', 2.8);
+        },
+        selectNightmare ? '#e66c56' : '#fffdf8',
+        selectNightmare ? '#ffffff' : COLOR.text,
+        selectNightmare ? '#c84d38' : 'rgba(212,178,140,0.55)',
+        15,
+      );
 
       const totalPages = Math.max(1, Math.ceil(levels.length / LEVELS_PER_PAGE));
       selectPage = clamp(selectPage, 0, totalPages - 1);
@@ -1928,12 +2107,17 @@
         const cx = -(2 * CARD_W + GAP_X) / 2 + CARD_W / 2 + c * (CARD_W + GAP_X);
         const cy = topY - CARD_H / 2 - r * (CARD_H + GAP_Y);
         const stars = getBestStars(lv.id), unlocked = lv.id <= unlockedLevel;
+        const nightmareDone = Array.isArray(save.nightmareCleared) && save.nightmareCleared.includes(lv.id);
         const isCurrent = lv.id === Math.min(unlockedLevel, levels.length) && stars === 0;
 
-        const fill = !unlocked ? '#f0eae0' : '#fffdf8';
-        const border = isCurrent ? 'rgba(238,154,72,0.85)' : stars > 0 ? 'rgba(212,178,140,0.48)' : 'rgba(196,184,170,0.36)';
-        drawSoftCard(cx, cy, CARD_W, CARD_H, 26, fill, border, isCurrent ? 22 : 14, isCurrent ? 8 : 5);
-        if (isCurrent) drawRoundRect(cx, cy, CARD_W, CARD_H, 26, null, 'rgba(238,154,72,0.85)', 2.5);
+        const fill = !unlocked ? '#f0eae0' : selectNightmare ? '#fff6f3' : '#fffdf8';
+        const border = selectNightmare && unlocked ? 'rgba(230,108,86,0.78)' : isCurrent ? 'rgba(238,154,72,0.85)' : stars > 0 ? 'rgba(212,178,140,0.48)' : 'rgba(196,184,170,0.36)';
+        drawSoftCard(cx, cy, CARD_W, CARD_H, 26, fill, border, isCurrent || (selectNightmare && unlocked) ? 22 : 14, isCurrent ? 8 : 5);
+        if (isCurrent || (selectNightmare && unlocked)) drawRoundRect(cx, cy, CARD_W, CARD_H, 26, null, selectNightmare ? 'rgba(230,108,86,0.82)' : 'rgba(238,154,72,0.85)', 2.4);
+        if (nightmareDone) {
+          drawRoundRect(cx + CARD_W / 2 - 48, cy + CARD_H / 2 - 18, 78, 22, 11, '#e66c56', null);
+          drawText('🔥噩梦通', cx + CARD_W / 2 - 48, cy + CARD_H / 2 - 18, 12, '#ffffff', '800');
+        }
 
         const badgeCX = cx - CARD_W / 2 + 44, bp = toCanvas(badgeCX, cy + 28);
         ctx.beginPath(); ctx.arc(bp.x, bp.y, 28, 0, Math.PI * 2);
@@ -2006,8 +2190,8 @@
       const topSafeY = Math.min(600, visH / 2 - (tallMode ? 120 : 62));
 
       drawPillBtn('暂停', -296, topSafeY, 92, 40, () => { playSfx('tap'); showSettings = true; confirmReset = false; }, 'rgba(255,253,248,0.92)', COLOR.text, 'rgba(212,178,140,0.45)', 17);
-      drawPillBtn('重玩', -196, topSafeY, 92, 40, () => { playSfx('tap'); if (isDailyMode) startDailyChallenge(); else if (isSpeedRushMode) startSpeedRush(); else if (isEndlessMode) startEndlessChallenge(endlessRound); else startLevel(levelIndex); }, 'rgba(255,253,248,0.92)', COLOR.text, 'rgba(212,178,140,0.45)', 17);
-      drawStickerText(isDailyMode || isEndlessMode || isSpeedRushMode ? level.name : `第 ${level.id} 关 · ${level.name}`, 78, topSafeY, 27, isDailyMode || isEndlessMode || isSpeedRushMode ? [204, 118, 46] : COLOR.text, '#fffdf8', 7);
+      drawPillBtn('重玩', -196, topSafeY, 92, 40, () => { playSfx('tap'); if (isDailyMode) startDailyChallenge(); else if (isSpeedRushMode) startSpeedRush(); else if (isEndlessMode) startEndlessChallenge(endlessRound); else startLevel(levelIndex, isNightmareMode); }, 'rgba(255,253,248,0.92)', COLOR.text, 'rgba(212,178,140,0.45)', 17);
+      drawStickerText(isDailyMode || isEndlessMode || isSpeedRushMode ? level.name : `第 ${level.id} 关 · ${level.name}`, 78, topSafeY, 26, isNightmareMode ? [214, 72, 54] : isDailyMode || isEndlessMode || isSpeedRushMode ? [204, 118, 46] : COLOR.text, '#fffdf8', 7);
 
       const total = state.items.length, done = total - state.remaining, pct = total > 0 ? done / total : 0;
       const barY = topSafeY - 46, barX = -152, barW = 190, barH = 12;
@@ -2032,6 +2216,9 @@
         const urgent = speedTimeLeft <= 12;
         drawRoundRect(248, barY, 146, 30, 15, urgent ? 'rgba(253,228,220,0.96)' : 'rgba(254,240,214,0.96)', urgent ? 'rgba(234,112,86,0.85)' : 'rgba(238,154,72,0.65)', 1.8);
         drawText(`⏱ ${Math.ceil(speedTimeLeft)} 秒`, 248, barY, 18, urgent ? [214, 72, 54] : [196, 110, 36], '800');
+      } else if (catFreezeTimer > 0) {
+        drawRoundRect(248, barY, 148, 28, 14, 'rgba(232,246,232,0.95)', 'rgba(116,184,120,0.75)', 1.6);
+        drawText(`🛡 威压 ${Math.ceil(catFreezeTimer)}s`, 248, barY, 15, [64, 146, 72], '800');
       } else if (cat && level.cat.enabled) {
         drawRoundRect(248, barY, 142, 28, 14, cat.isGone ? 'rgba(232,246,232,0.92)' : 'rgba(253,234,228,0.92)', null);
         drawText(cat.isGone ? '猫咪乖巧' : `猫剩${cat.quotaLeft}次`, 248, barY, 15, cat.isGone ? [84, 148, 90] : [214, 98, 74], '700');
@@ -2133,10 +2320,46 @@
       for (const i of order) {
         const spec = state.items[i], w = itemW(spec) * ROOM_SCALE * ITEM_DRAW_SCALE, h = itemH(spec) * ROOM_SCALE * ITEM_DRAW_SCALE;
         const p = roomToDesign(spec.x, spec.y), blocked = state.isBlocked(i);
-        const tangle = state.tangleOf(i), mysteryHidden = state.isMysteryHidden(i);
-        const matchable = !blocked && tangle <= 0 && !locked && state.bins.canAccept(spec.category);
-        drawItem(p.x, p.y, w, h, spec, blocked, locked, false, true, matchable, 0, mysteryHidden, tangle);
+        const tangle = state.tangleOf(i), mysteryHidden = state.isMysteryHidden(i), boxTrap = state.isBoxTrapped(i);
+        const matchable = !blocked && !boxTrap && tangle <= 0 && !locked && state.bins.canAccept(spec.category);
+        drawItem(p.x, p.y, w, h, spec, blocked, locked, false, true, matchable, 0, mysteryHidden, tangle, boxTrap);
         addHit(p.x, p.y, w, h, () => onTapItem(i));
+      }
+
+      // 左下角：出战猫搭档大招技能按钮（收物品充能，满能发光一击逆转！）
+      if (state.status === 'playing') {
+        const pid = save.activePartnerCat || 'cow';
+        const prof = getCatProfile(pid);
+        const cost = partnerSkillCost(save.catBond[pid] || 0);
+        const eng = Math.min(cost, partnerEnergy);
+        const ready = eng >= cost;
+        const bx = -246, by = -302, bw = 160, bh = 78;
+        const sc = ready ? 1 + 0.045 * Math.sin(uiClock * 5.6) : 1;
+        const bp = toCanvas(bx, by);
+        ctx.save();
+        ctx.translate(bp.x, bp.y); ctx.scale(sc, sc); ctx.translate(-bp.x, -bp.y);
+        if (ready) {
+          const glow = ctx.createRadialGradient(bp.x, bp.y, 16, bp.x, bp.y, 96);
+          glow.addColorStop(0, 'rgba(248, 198, 72, 0.52)');
+          glow.addColorStop(1, 'rgba(248, 198, 72, 0)');
+          ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(bp.x, bp.y, 96, 0, Math.PI * 2); ctx.fill();
+        }
+        drawSoftCard(bx, by, bw, bh, 24, ready ? '#fff3d2' : 'rgba(255,253,248,0.95)', ready ? '#ee9a48' : 'rgba(212,178,140,0.52)', ready ? 22 : 12, 4);
+        if (ready) drawRoundRect(bx, by, bw, bh, 24, null, '#ee9a48', 2.6);
+        const pIm = imgs.cat[pid + '_face'] || imgs.cat[pid + '_idle'] || imgs.cat.idle;
+        if (pIm) {
+          const ip = toCanvas(bx - 48, by + 2);
+          ctx.drawImage(pIm, ip.x - 27, ip.y - 27, 54, 54);
+        }
+        drawText(prof.partnerSkill.name, bx + 26, by + 16, 15, ready ? [196, 102, 28] : COLOR.text, '800');
+        drawText(ready ? '⚡点我放招!' : `${eng}/${cost} 充能`, bx + 26, by - 6, 13, ready ? [216, 86, 62] : COLOR.brown, '700');
+        drawRoundRect(bx + 26, by - 23, 82, 8, 4, '#f0e2cc', null);
+        if (eng > 0) {
+          const fw = Math.max(8, 82 * (eng / cost));
+          drawRoundRect(bx + 26 - 41 + fw / 2, by - 23, fw, 8, 4, ready ? '#ea7454' : '#ee9a48', null);
+        }
+        ctx.restore();
+        addHit(bx, by, bw, bh, onCastPartnerSkillPreview);
       }
 
       // 第 1~7 关剧情主角陪伴猫（94px 大尺寸 + 有机呼吸 + 连收欢呼气泡 + 撸猫加亲密度！）
@@ -2362,7 +2585,7 @@
             const cp = toCanvas(0, 298 + Math.sin(uiClock * 4) * 5);
             ctx.drawImage(catIm, cp.x - 54, cp.y - 54, 108, 108);
           }
-          const winTitle = isDailyMode ? '今日客厅已整理好！' : isSpeedRushMode ? '极速大扫除成功！' : isEndlessMode ? `无尽第 ${endlessRound} 轮通过！` : '整理完成！';
+          const winTitle = isDailyMode ? '今日客厅已整理好！' : isSpeedRushMode ? '极速大扫除成功！' : isEndlessMode ? `无尽第 ${endlessRound} 轮通过！` : isNightmareMode ? '🔥 噩梦通关！(×2鱼干)' : '整理完成！';
           drawText(winTitle, 0, 214, 38, COLOR.text, '800');
           drawStarRow(0, 140, 26, stars, 3, 2.45, winElapsed);
           drawText(`共 ${state.moveCount} 步  ·  暂存槽峰值 ${state.peakSlots} 格`, 0, 76, 20, COLOR.brown, '600');
@@ -2398,12 +2621,12 @@
             }
             drawText(tip, 0, -18, 18, stars === 3 ? [96, 158, 100] : COLOR.wood, '600');
             if (levelIndex + 1 < levels.length) {
-              drawPrimaryPill('下一关', -132, -92, 224, 74, () => { playSfx('tap'); startLevel(levelIndex + 1); }, 'honey', 1, 26);
-              drawPrimaryPill('重玩', 132, -92, 224, 74, () => { playSfx('tap'); startLevel(levelIndex); }, 'soft', 1, 24);
+              drawPrimaryPill('下一关', -132, -92, 224, 74, () => { playSfx('tap'); startLevel(levelIndex + 1, isNightmareMode); }, 'honey', 1, 26);
+              drawPrimaryPill('重玩', 132, -92, 224, 74, () => { playSfx('tap'); startLevel(levelIndex, isNightmareMode); }, 'soft', 1, 24);
             } else {
               drawText('已通关全部主线！去试试无尽挑战吧~', 0, -34, 20, [96, 158, 100], '700');
               drawPrimaryPill('无尽挑战', -132, -100, 224, 72, () => { playSfx('tap'); startEndlessChallenge(1); }, 'honey', 1, 24);
-              drawPrimaryPill('重玩本关', 132, -100, 224, 72, () => { playSfx('tap'); startLevel(levelIndex); }, 'soft', 1, 24);
+              drawPrimaryPill('重玩本关', 132, -100, 224, 72, () => { playSfx('tap'); startLevel(levelIndex, isNightmareMode); }, 'soft', 1, 24);
             }
           }
           drawPillBtn('返回首页', -106, -182, 174, 44, () => { playSfx('tap'); showHome(); });
@@ -2411,7 +2634,7 @@
         } else {
           drawText(isSpeedRushMode && speedTimeLeft <= 0 ? '时间到啦！' : '暂存槽满啦', 0, 198, 42, COLOR.text, '800');
           drawText(isSpeedRushMode && speedTimeLeft <= 0 ? '差一点点就收完了，多触发满箱 +5 秒！' : '暂时没有可收进箱子的物品了', 0, 134, 20, COLOR.brown, '600');
-          drawPrimaryPill('重玩本关', 0, 34, 310, 82, () => { playSfx('tap'); if (isDailyMode) startDailyChallenge(); else if (isSpeedRushMode) startSpeedRush(); else if (isEndlessMode) startEndlessChallenge(endlessRound); else startLevel(levelIndex); }, 'honey', 1, 26);
+          drawPrimaryPill('重玩本关', 0, 34, 310, 82, () => { playSfx('tap'); if (isDailyMode) startDailyChallenge(); else if (isSpeedRushMode) startSpeedRush(); else if (isEndlessMode) startEndlessChallenge(endlessRound); else startLevel(levelIndex, isNightmareMode); }, 'honey', 1, 26);
           if (state.canRevive() && previewShowAd) {
             drawPillBtn('看广告 +1 格，接着玩', 0, -72, 310, 56, onWatchAdDemo, '#fef0d6', [196, 110, 36], 'rgba(238,154,72,0.55)', 21);
           }
@@ -2481,7 +2704,7 @@
       if (inPlay) {
         y -= 66;
         drawPillBtn('继续游戏', -168, y, 152, 48, () => { playSfx('tap'); showSettings = false; }, '#fef0d6', [196, 110, 36], 'rgba(238,154,72,0.55)', 18);
-        drawPillBtn('重玩本关', 0, y, 152, 48, () => { playSfx('tap'); if (isDailyMode) startDailyChallenge(); else if (isSpeedRushMode) startSpeedRush(); else if (isEndlessMode) startEndlessChallenge(endlessRound); else startLevel(levelIndex); });
+        drawPillBtn('重玩本关', 0, y, 152, 48, () => { playSfx('tap'); if (isDailyMode) startDailyChallenge(); else if (isSpeedRushMode) startSpeedRush(); else if (isEndlessMode) startEndlessChallenge(endlessRound); else startLevel(levelIndex, isNightmareMode); });
         drawPillBtn('返回首页', 168, y, 152, 48, () => { playSfx('tap'); showHome(); });
         y -= 66;
       } else y -= 70;
@@ -2513,7 +2736,7 @@
           if (!confirmReset) { confirmReset = true; return; }
           Object.assign(save, {
             unlockedLevel: 1, levels: {}, catsShooed: 0, catsPetted: 0, dailyDoneDate: '', dailyStreak: 0,
-            fish: 30, catBond: { cow: 0, tux: 0, grey: 0, silver: 0 }, claimedAchievements: [], unlockedDecors: [], maxCombo: 0, endlessBestRound: 0,
+            fish: 30, catBond: { cow: 0, tux: 0, grey: 0, silver: 0 }, claimedAchievements: [], unlockedDecors: [], maxCombo: 0, endlessBestRound: 0, speedBestSec: 0, activePartnerCat: 'cow', nightmareCleared: [],
           });
           flushSave(); confirmReset = false; showSettings = false;
           flashHint('游戏进度已重置'); showHome();
@@ -2690,7 +2913,7 @@
     };
     document.getElementById('btnGoHome').onclick = () => { playSfx('tap'); showHome(); };
     document.getElementById('btnTriggerMischief').onclick = () => {
-      if (screen !== 'play' || !cat) { flashHint('请先进入第 8~13 关、每日客厅或无尽第2轮再测试猫捣乱'); return; }
+      if (screen !== 'play' || !cat) { flashHint('请先进入第 4~13 关、噩梦模式或每日客厅再测试猫捣乱与猫技能'); return; }
       cat.checkTimer = 0.05; flashHint('已快进猫咪捣乱倒计时！');
     };
     document.getElementById('btnTriggerFight').onclick = () => {

@@ -13,6 +13,11 @@ export interface CatDiaryEntry {
   text: string;
 }
 
+export interface CatSkillInfo {
+  name: string;
+  desc: string;
+}
+
 export interface CatProfile {
   /** 品种 id，与素材前缀严格一致 */
   id: CatId;
@@ -28,6 +33,10 @@ export interface CatProfile {
   unlockLevel: number;
   /** 代表暖色（RGB） */
   accent: [number, number, number];
+  /** 巡逻捣乱时的专属绝招 */
+  enemySkill: CatSkillInfo;
+  /** 作为玩家出战搭档时的主动大招 */
+  partnerSkill: CatSkillInfo;
   /** 性格分场景台词 */
   lines: Record<CatLineKind, string[]>;
   /** 随亲密度解锁的猫咪小日记 */
@@ -43,6 +52,8 @@ export const CAT_PROFILES: CatProfile[] = [
     favorite: '小球、毛线与一切会滚的东西',
     unlockLevel: 1,
     accent: [98, 88, 82],
+    enemySkill: { name: '飞毛腿乱堆', desc: '扒拉物品的同时带起毛线缠住附近 1 件物品' },
+    partnerSkill: { name: '旋风双收', desc: '自动把 2 件可收物品直接吸进对应箱子！' },
     lines: {
       pet: ['呼噜呼噜~ 好舒服喵！', '再挠挠下巴嘛~', '哼，看在你手法不错的份上！'],
       feed: ['咔哧咔哧！小鱼干真香！', '本大王宣布你是最佳铲屎官！', '还有吗还有吗？喵呜~'],
@@ -65,6 +76,8 @@ export const CAT_PROFILES: CatProfile[] = [
     favorite: '空纸箱、铅笔与亮晶晶的胶带',
     unlockLevel: 4,
     accent: [76, 86, 102],
+    enemySkill: { name: '纸箱扣盖术', desc: '偷扣 2 个封口纸箱盖住场上物品，需先拍开才能拿' },
+    partnerSkill: { name: '透视拆箱', desc: '瞬间拆开全场所有盲盒与纸箱陷阱，并自动收 1 件！' },
     lines: {
       pet: ['翻个肚皮给你摸~', '喵呜！粉肉垫借你捏一下！', '纸箱里好暖和，你也来吗？'],
       feed: ['嚼嚼嚼…幸福到翘尾巴！', '这口小鱼干我给满分！', '吃完更有力气钻箱子啦！'],
@@ -87,6 +100,8 @@ export const CAT_PROFILES: CatProfile[] = [
     favorite: '橙色毛线球、叠高高的书本和围巾',
     unlockLevel: 8,
     accent: [138, 146, 158],
+    enemySkill: { name: '毛线大缠绕', desc: '甩出橙色毛线球，一次性缠住 2 件顶层物品' },
+    partnerSkill: { name: '快刀剪毛线', desc: '瞬间剪断全场所有毛线缠绕，并额外赠送 +1 次撤回！' },
     lines: {
       pet: ['咕噜咕噜…揉成一团啦~', '毛毛被你顺得好软和！', '今天也很乖哦（大概）~'],
       feed: ['啊呜一大口！太满足啦！', '吃完小鱼干再玩会儿毛线~', '谢谢铲屎官投喂！'],
@@ -109,6 +124,8 @@ export const CAT_PROFILES: CatProfile[] = [
     favorite: '毛绒小熊、茶杯与阳光窗台',
     unlockLevel: 10,
     accent: [176, 166, 156],
+    enemySkill: { name: '傲娇霸箱', desc: '直接跳上 1 只空闲箱子打盹占箱，逼你先收别类吵醒它' },
+    partnerSkill: { name: '猫王威压', desc: '唤醒全部占箱懒猫 + 赶走场上捣乱猫并镇压 20 秒！' },
     lines: {
       pet: ['哼，只准摸三下…好吧再加两下', '毛发打理得很体面嘛~', '本喵勉强夸你一句舒服！'],
       feed: ['嗯，这批小鱼干品质上乘。', '看在这么美味的份上，原谅你啦！', '优雅进食中…真香！'],
@@ -203,6 +220,14 @@ export function rankForStars(totalStars: number): PlayerRank {
     if (totalStars >= r.minStars) cur = r;
   }
   return cur;
+}
+
+/** 某只猫的出战大招所需充能件数（亲密度越高充能越快：Lv.1 需 7 件 → Lv.2 需 6 件 → Lv.4 需 5 件） */
+export function partnerSkillCost(bondXp: number): number {
+  const lv = catBondInfo(bondXp).level;
+  if (lv >= 4) return 5;
+  if (lv >= 2) return 6;
+  return 7;
 }
 
 /** 某只猫是否已解锁（unlockedLevel 是“下一关可打的编号”，如通完第 4 关为 5） */

@@ -4,9 +4,9 @@ import { itemW, itemH, ROOM_WIDTH, ROOM_HEIGHT } from '../logic/Types';
 import { GameState } from '../logic/GameState';
 import type { Move } from '../logic/GameState';
 import type { BinQueue } from '../logic/BinQueue';
-import { getSmartHint, makeSafeSolvableCheck, shuffleBoardSafely } from '../logic/Solver';
+import { getSmartHint, makeSafeSolvableCheck, shuffleBoardSafely, solveState } from '../logic/Solver';
 import { CatSystem } from '../logic/cat/CatSystem';
-import { CAT_PROFILES, catBondInfo, getCatProfile, isCatUnlocked, pickCatLine, rankForStars } from '../logic/CatCatalog';
+import { CAT_PROFILES, catBondInfo, getCatProfile, isCatUnlocked, partnerSkillCost, pickCatLine, rankForStars } from '../logic/CatCatalog';
 import {
   ACHIEVEMENTS,
   FEED_BOND_XP,
@@ -21,7 +21,7 @@ import {
   storyOfLevel,
 } from '../logic/ContentSystem';
 import type { AchievementStats } from '../logic/ContentSystem';
-import { buildDailyLevel, buildEndlessLevel, buildSpeedRushLevel, todayDateKey } from '../logic/DailyChallenge';
+import { buildDailyLevel, buildEndlessLevel, buildNightmareLevel, buildSpeedRushLevel, todayDateKey } from '../logic/DailyChallenge';
 import { loadAllLevels } from '../level/LevelLoader';
 import { SaveManager } from '../save/SaveManager';
 import { AudioManager } from '../audio/AudioManager';
@@ -204,6 +204,12 @@ export class GameView extends Component {
   private isDailyMode = false;
   private isEndlessMode = false;
   private isSpeedRushMode = false;
+  private isNightmareMode = false;
+  private selectNightmare = false;
+  private partnerEnergy = 0;
+  private catFreezeTimer = 0;
+  private freezeTimerLabel: Label | null = null;
+  private partnerBtnNode: Node | null = null;
   private speedTimeLeft = 0;
   private speedElapsed = 0;
   private speedTimerLabel: Label | null = null;
@@ -507,6 +513,9 @@ export class GameView extends Component {
     this.catfightFlyTimer = 0;
     this.hideTargetRing();
     this.companionCatNode = null;
+    this.partnerBtnNode = null;
+    this.freezeTimerLabel = null;
+    this.catFreezeTimer = 0;
     for (const v of this.catViews) if (v.node.active) v.node.active = false;
   }
 
@@ -562,6 +571,7 @@ export class GameView extends Component {
     this.isDailyMode = true;
     this.isEndlessMode = false;
     this.isSpeedRushMode = false;
+    this.isNightmareMode = false;
     this.dailyDateKey = key;
     this.startLevelData(dailyLv);
   }
@@ -570,6 +580,7 @@ export class GameView extends Component {
     this.isDailyMode = false;
     this.isEndlessMode = true;
     this.isSpeedRushMode = false;
+    this.isNightmareMode = false;
     this.endlessRound = Math.max(1, Math.floor(round));
     this.dailyDateKey = '';
     this.startLevelData(buildEndlessLevel(this.endlessRound));
@@ -579,18 +590,21 @@ export class GameView extends Component {
     this.isDailyMode = false;
     this.isEndlessMode = false;
     this.isSpeedRushMode = true;
+    this.isNightmareMode = false;
     this.dailyDateKey = '';
     this.startLevelData(buildSpeedRushLevel());
   }
 
-  private startLevel(index: number) {
+  private startLevel(index: number, forceNightmare?: boolean) {
     if (index < 0 || index >= this.levels.length) return;
     this.isDailyMode = false;
     this.isEndlessMode = false;
     this.isSpeedRushMode = false;
+    this.isNightmareMode = forceNightmare !== undefined ? forceNightmare : this.selectNightmare;
     this.dailyDateKey = '';
     this.levelIndex = index;
-    this.startLevelData(this.levels[index]);
+    const baseLv = this.levels[index];
+    this.startLevelData(this.isNightmareMode ? buildNightmareLevel(baseLv) : baseLv);
   }
 
   private startLevelData(level: LevelData) {
@@ -598,6 +612,10 @@ export class GameView extends Component {
     const state = new GameState(level);
     this.state = state;
     this.streak = 0;
+    this.partnerEnergy = 0;
+    this.catFreezeTimer = 0;
+    this.freezeTimerLabel = null;
+    this.partnerBtnNode = null;
     this.lastWinFish = 0;
     this.speedTimeLeft = level.timeLimitSeconds || 0;
     this.speedElapsed = 0;
@@ -648,6 +666,8 @@ export class GameView extends Component {
       this.flashHint('极速 60 秒大扫除：每装满 1 只箱子奖励 +5 秒，善用磁吸双收！', 3.6);
     } else if (this.isEndlessMode) {
       this.flashHint('无尽客厅第 ' + this.endlessRound + ' 轮：难度递增，看看你能连闯几关！', 3.4);
+    } else if (this.isNightmareMode) {
+      this.flashHint('噩梦模式：4只小猫专属技能全开 + 额外陷阱！善用左下角出战猫大招，通关双倍小鱼干！', 4.2);
     } else {
       const st = storyOfLevel(state.level.id);
       const tip = LEVEL_TIPS[state.level.id] || st.intro;
@@ -694,6 +714,15 @@ export class GameView extends Component {
         const p = c.node.position;
         c.node.setPosition(this.tmpVec.set(p.x, c.baseY + dy, 0));
         c.node.setScale(this.tmpVec.set(sx, sy, 1));
+      }
+    }
+
+    if (this.screen === 'play' && this.partnerBtnNode && isValid(this.partnerBtnNode, true)) {
+      const partnerId = SaveManager.get().activePartnerCat || 'cow';
+      const cost = partnerSkillCost(SaveManager.getCatBond(partnerId));
+      if (this.partnerEnergy >= cost) {
+        const s = 1 + 0.055 * Math.sin(this.uiClock * 5.2);
+        this.partnerBtnNode.setScale(this.tmpVec.set(s, s, 1));
       }
     }
 
@@ -759,6 +788,19 @@ export class GameView extends Component {
       if (this.state && this.state.status !== 'playing') {
         for (const v of this.catViews) if (v.node.active) v.node.active = false;
         this.hideTargetRing();
+      }
+      return;
+    }
+
+    if (this.catFreezeTimer > 0) {
+      this.catFreezeTimer = Math.max(0, this.catFreezeTimer - dt);
+      if (this.freezeTimerLabel && isValid(this.freezeTimerLabel.node, true)) {
+        this.freezeTimerLabel.string = '威压 ' + Math.ceil(this.catFreezeTimer) + 's';
+      }
+      this.drawCat(dt);
+      if (this.catFreezeTimer <= 0) {
+        this.flashHint('猫王威压结束，调皮小猫又开始活动啦！', 2.4);
+        this.refresh();
       }
       return;
     }
@@ -974,9 +1016,21 @@ export class GameView extends Component {
       return;
     }
 
+    if (r.kind === 'unbox') {
+      this.clearHintBeacon();
+      AudioManager.play('pick');
+      vibrateLight(SaveManager.get().hapticOn, 'light');
+      this.spawnRipple(from.x, from.y, 64, COLOR.coral);
+      this.burstParticles(from, 6);
+      this.spawnFloatText(from.x, from.y + 40, '拍飞纸箱!', COLOR.coral);
+      this.refresh();
+      return;
+    }
+
     this.clearHintBeacon();
     this.spawnRipple(from.x, from.y, 54, r.kind === 'bin' ? COLOR.honey : COLOR.wood);
     this.streak = r.kind === 'bin' ? this.streak + 1 : 0;
+    if (r.kind === 'bin') this.chargePartnerEnergy(1);
     if (this.streak >= 3) SaveManager.recordMaxCombo(this.streak);
     if (r.kind === 'bin' && this.streak >= 4 && this.streak % 2 === 0) {
       SaveManager.addFish(2);
@@ -1087,6 +1141,7 @@ export class GameView extends Component {
     this.clearHintBeacon();
     this.spawnRipple(from.x, from.y, 52, COLOR.sage);
     this.streak += 1;
+    this.chargePartnerEnergy(1);
     if (this.streak >= 3) SaveManager.recordMaxCombo(this.streak);
     if (this.streak >= 4 && this.streak % 2 === 0) SaveManager.addFish(2);
     if (this.cat) this.cat.nudge('happy');
@@ -1172,6 +1227,7 @@ export class GameView extends Component {
     }
     if (r.magnetPulled) {
       const mp = r.magnetPulled;
+      this.chargePartnerEnergy(1);
       const pulledSpec = this.state.items[mp.itemIndex];
       if (pulledSpec) {
         const pullFrom = mp.from === 'slot' && mp.slotIndex !== undefined
@@ -1221,6 +1277,87 @@ export class GameView extends Component {
     for (let i = 0; i < 4; i++) this.burstParticles({ x: -210 + i * 140, y: 270 }, 7);
   }
 
+  private chargePartnerEnergy(amount: number) {
+    const partnerId = SaveManager.get().activePartnerCat || 'cow';
+    const cost = partnerSkillCost(SaveManager.getCatBond(partnerId));
+    const wasReady = this.partnerEnergy >= cost;
+    this.partnerEnergy = Math.min(cost, this.partnerEnergy + amount);
+    if (!wasReady && this.partnerEnergy >= cost && this.state && this.state.status === 'playing') {
+      const prof = getCatProfile(partnerId);
+      this.spawnFloatText(-232, -238, prof.name + '大招就绪!', COLOR.honey);
+      AudioManager.play('drop');
+    }
+  }
+
+  private onCastPartnerSkill() {
+    if (this.isGamePaused()) return;
+    if (this.cat && this.cat.isInputLocked) return;
+    const state = this.state;
+    if (!state || state.status !== 'playing') return;
+    const partnerId = SaveManager.get().activePartnerCat || 'cow';
+    const prof = getCatProfile(partnerId);
+    const cost = partnerSkillCost(SaveManager.getCatBond(partnerId));
+    if (this.partnerEnergy < cost) {
+      AudioManager.play('tap');
+      const need = cost - this.partnerEnergy;
+      this.flashHint('再往箱子收 ' + need + ' 件物品即可释放「' + prof.partnerSkill.name + '」（猫舍可换出战猫）', 2.8);
+      return;
+    }
+
+    this.partnerEnergy = 0;
+    this.clearHintBeacon();
+    const res = state.castPartnerSkill(partnerId);
+    AudioManager.play('win');
+    vibrateLight(SaveManager.get().hapticOn, 'medium');
+    this.spawnRipple(-260, -304, 130, COLOR.honey);
+    this.burstParticles({ x: 0, y: 120 }, 12);
+    this.spawnFloatText(0, 210, prof.name + '大招·' + res.skillName + '!', COLOR.honey);
+
+    for (const ac of res.autoCollected) {
+      const sp = state.items[ac.itemIndex];
+      if (!sp) continue;
+      const from = ac.from === 'slot' && ac.slotIndex !== undefined
+        ? this.slotScreenPos(ac.slotIndex)
+        : this.itemScreenPos(sp);
+      const to = this.binScreenPos(ac.binPos);
+      this.flyItem(from, to, sp.type, itemW(sp) * ROOM_SCALE * ITEM_DRAW_SCALE, ac.binPos, ac.binCompleted);
+    }
+    for (const idx of res.unboxed) {
+      const sp = state.items[idx];
+      if (sp) this.burstParticles(this.itemScreenPos(sp), 5);
+    }
+    for (const idx of res.revealed) {
+      const sp = state.items[idx];
+      if (sp) this.burstParticles(this.itemScreenPos(sp), 5);
+    }
+    for (const idx of res.untangled) {
+      const sp = state.items[idx];
+      if (sp) this.burstParticles(this.itemScreenPos(sp), 5);
+    }
+    for (const bp of res.unlockedBins) {
+      this.binPopAnims.push({ binIndex: bp, t: 0, dur: 0.3 });
+      this.burstParticles(this.binScreenPos(bp), 8);
+    }
+    if (res.bonusUndoGranted > 0) {
+      this.spawnFloatText(0, SLOT_Y + 72, '撤回次数 +' + res.bonusUndoGranted + '!', COLOR.sage);
+    }
+    if (res.freezeCatSeconds > 0) {
+      this.catFreezeTimer = Math.max(this.catFreezeTimer, res.freezeCatSeconds);
+      if (this.cat && (this.cat.state === 'WALK' || this.cat.state === 'PREPARE_MISCHIEF' || this.cat.state === 'CATFIGHT_WARN')) {
+        this.cat.tap();
+      }
+      this.spawnFloatText(0, 140, '猫王威压! 全场镇压 ' + res.freezeCatSeconds + ' 秒', COLOR.coral);
+    }
+
+    if (res.status === 'won') {
+      this.recordWin();
+      this.celebrateWinShower();
+    }
+    this.flashHint(prof.name + '释放【' + res.skillName + '】：' + prof.partnerSkill.desc, 3.2);
+    this.detectBinSwaps();
+    this.refresh();
+  }
+
   private recordWin() {
     const state = this.state;
     if (!state) return;
@@ -1232,6 +1369,7 @@ export class GameView extends Component {
       isDaily: this.isDailyMode,
       isEndless: this.isEndlessMode,
       isSpeedRush: this.isSpeedRushMode,
+      isNightmare: this.isNightmareMode,
       endlessRound: this.endlessRound,
     });
     this.lastWinFish = fishEarned;
@@ -1241,7 +1379,10 @@ export class GameView extends Component {
     if (this.isDailyMode) SaveManager.recordDailyWin(this.dailyDateKey || todayDateKey());
     else if (this.isSpeedRushMode) SaveManager.recordSpeedClear(this.speedElapsed);
     else if (this.isEndlessMode) SaveManager.recordEndlessRound(this.endlessRound);
-    else SaveManager.recordWin(state.level.id, stars, state.moveCount);
+    else {
+      SaveManager.recordWin(state.level.id, stars, state.moveCount);
+      if (this.isNightmareMode) SaveManager.recordNightmareClear(state.level.id);
+    }
   }
 
   private onWatchAd() {
@@ -1403,7 +1544,31 @@ export class GameView extends Component {
         AudioManager.play('cat');
         vibrateLight(SaveManager.get().hapticOn, 'medium');
         this.clearHintBeacon();
-        this.flashHint('哎呀！猫咪把一件物品扒拉走了');
+        const catId = cat.cats[clamp(Math.floor(cat.activeCat), 0, Math.max(0, cat.cats.length - 1))] || 'cow';
+        const prof = getCatProfile(catId);
+        const sk = this.state
+          ? this.state.applyEnemyCatSkill(catId, (t) => solveState(t, 1200).verdict === 'solvable')
+          : null;
+        if (sk && (sk.affectedItems.length > 0 || sk.lockedBinPos >= 0)) {
+          this.startShake(5, 0.28);
+          this.spawnFloatText(0, 120, prof.name + '发动「' + sk.skillName + '」!', COLOR.coral);
+          for (const idx of sk.affectedItems) {
+            const sp = this.state!.items[idx];
+            if (sp) {
+              const p = this.itemScreenPos(sp);
+              this.spawnRipple(p.x, p.y, 64, COLOR.coral);
+              this.burstParticles(p, 5);
+            }
+          }
+          if (sk.lockedBinPos >= 0) {
+            const bp = this.binScreenPos(sk.lockedBinPos);
+            this.spawnRipple(bp.x, bp.y, 84, COLOR.coral);
+            this.burstParticles(bp, 8);
+          }
+          this.flashHint(prof.name + '发动【' + sk.skillName + '】：' + prof.enemySkill.desc, 3.4);
+        } else {
+          this.flashHint('哎呀！' + prof.name + '把一件物品扒拉走了');
+        }
         this.refresh();
       } else if (e.type === 'nudge') {
         this.nudgeKind = e.kind;
@@ -2299,7 +2464,7 @@ export class GameView extends Component {
         if (this.isDailyMode) this.startDailyChallenge();
         else if (this.isSpeedRushMode) this.startSpeedRush();
         else if (this.isEndlessMode) this.startEndlessChallenge(this.endlessRound);
-        else this.startLevel(this.levelIndex);
+        else this.startLevel(this.levelIndex, this.isNightmareMode);
       });
       this.makeMiniButton(card, '返回首页', 164, y, 148, 48, () => {
         AudioManager.play('tap');
@@ -2429,6 +2594,9 @@ export class GameView extends Component {
       this.drawBins(root, state);
       this.syncBoard();
       this.drawSlots(root, state);
+      if (state.status === 'playing') {
+        this.drawPartnerSkillBtn(root, state);
+      }
       if (!this.cat && state.status === 'playing') {
         this.drawCompanionCat(root);
       }
@@ -2445,7 +2613,7 @@ export class GameView extends Component {
         if (this.isDailyMode) this.startDailyChallenge();
         else if (this.isSpeedRushMode) this.startSpeedRush();
         else if (this.isEndlessMode) this.startEndlessChallenge(this.endlessRound);
-        else this.startLevel(this.levelIndex);
+        else this.startLevel(this.levelIndex, this.isNightmareMode);
       });
 
       if (state.status === 'won') this.drawResult(root, true, state);
@@ -2738,23 +2906,25 @@ export class GameView extends Component {
           this.refresh();
         }, [250, 242, 228], COLOR.brown);
 
-        this.makeLabel(card, p.name + ' · Lv.' + bond.level + ' ' + bond.title, 54, 74, 22, COLOR.text, 390);
+        const bondXp = save.catBond[p.id] || 0;
+        const skillCost = partnerSkillCost(bondXp);
+        const isPartner = (save.activePartnerCat || 'cow') === p.id;
+        this.makeLabel(card, p.name + ' · Lv.' + bond.level + ' ' + bond.title, 54, 78, 22, COLOR.text, 390);
 
         // 亲密度进度条
-        const bar = this.makeNode('bondBar', card, 54, 42, 340, 12);
+        const bar = this.makeNode('bondBar', card, 54, 48, 340, 10);
         const bg = bar.addComponent(Graphics);
         bg.fillColor = rgb(COLOR.beige);
-        bg.roundRect(-170, -6, 340, 12, 6);
+        bg.roundRect(-170, -5, 340, 10, 5);
         bg.fill();
         bg.fillColor = rgb(COLOR.coral);
-        bg.roundRect(-170, -6, Math.max(12, 340 * bond.progress), 12, 6);
+        bg.roundRect(-170, -5, Math.max(12, 340 * bond.progress), 10, 5);
         bg.fill();
 
-        const latestDiary = p.diaries.filter((d) => bond.level >= d.minLevel).slice(-1)[0];
-        const diaryText = latestDiary ? '日记「' + latestDiary.title + '」：' + latestDiary.text : p.bio;
-        this.makeLabel(card, diaryText, 54, -8, 16, COLOR.brown, 386, 23);
+        this.makeLabel(card, '大招「' + p.partnerSkill.name + '」(' + skillCost + '能): ' + p.partnerSkill.desc, 54, 14, 15, COLOR.caramel, 396, 20);
+        this.makeLabel(card, '捣乱技「' + p.enemySkill.name + '」: ' + p.enemySkill.desc, 54, -22, 14, COLOR.brown, 396, 19);
 
-        this.makeMiniButton(card, '撸一撸 +' + PET_BOND_XP, -26, -72, 150, 40, () => {
+        this.makeMiniButton(card, '撸一撸 +' + PET_BOND_XP, -66, -74, 126, 38, () => {
           SaveManager.recordCatPetted();
           SaveManager.addCatBond(p.id, PET_BOND_XP);
           AudioManager.play('pet');
@@ -2764,7 +2934,7 @@ export class GameView extends Component {
           this.refresh();
         }, [253, 232, 224], COLOR.coral);
 
-        this.makeMiniButton(card, '喂鱼干 -' + FEED_FISH_COST, 164, -72, 178, 40, () => {
+        this.makeMiniButton(card, '喂鱼干 -' + FEED_FISH_COST, 72, -74, 134, 38, () => {
           if (!SaveManager.spendFish(FEED_FISH_COST)) {
             AudioManager.play('tap');
             this.flashHint('小鱼干不足！通关、赶猫或领成就都能赢小鱼干~');
@@ -2778,6 +2948,14 @@ export class GameView extends Component {
           this.flashHint(p.name + ' 吃得超开心！亲密度 +' + FEED_BOND_XP);
           this.refresh();
         }, [254, 238, 206], COLOR.caramel);
+
+        this.makeMiniButton(card, isPartner ? '出战中' : '设为出战', 216, -74, 132, 38, () => {
+          SaveManager.setActivePartnerCat(p.id);
+          AudioManager.play('combo');
+          this.burstParticles({ x: 216, y: cy - 74 }, 6);
+          this.flashHint('已切换「' + p.name + '」为出战搭档！大招：' + p.partnerSkill.name);
+          this.refresh();
+        }, isPartner ? [224, 244, 224] : COLOR.honey, isPartner ? COLOR.sage : [255, 253, 249]);
       } else {
         this.makeLabel(card, '???  神秘小猫', 46, 26, 24, COLOR.brown, 360);
         this.makeLabel(card, '通关至第 ' + p.unlockLevel + ' 关即可解锁猫舍档案', 46, -24, 19, COLOR.wood, 360);
@@ -3038,7 +3216,23 @@ export class GameView extends Component {
       this.startSpeedRush();
     }, [254, 238, 206], COLOR.caramel);
     this.makeStickerLabel(root, '选择关卡', 0, 596, 42, COLOR.text, COLOR.cream, 5, 400);
-    this.makeLabel(root, '已收集星级  ' + totalStars + ' / ' + maxStars, 0, 546, 20, COLOR.brown, 440);
+    this.makeLabel(root, '已收集星级 ' + totalStars + '/' + maxStars, -148, 546, 19, COLOR.brown, 250);
+    this.makeMiniButton(
+      root,
+      this.selectNightmare ? '噩梦模式 (×2鱼)' : '难度: 标准',
+      174,
+      546,
+      206,
+      36,
+      () => {
+        AudioManager.play('tap');
+        this.selectNightmare = !this.selectNightmare;
+        this.flashHint(this.selectNightmare ? '已切换噩梦模式：4猫狂暴+陷阱升级，通关双倍小鱼干！' : '已切回标准模式', 2.6);
+        this.refresh();
+      },
+      this.selectNightmare ? COLOR.coral : [255, 252, 246],
+      this.selectNightmare ? [255, 253, 249] : COLOR.text,
+    );
     this.drawCatPeek(root);
 
     const totalPages = Math.max(1, Math.ceil(this.levels.length / LEVELS_PER_PAGE));
@@ -3071,6 +3265,7 @@ export class GameView extends Component {
       const cy = topYCards - CARD_H / 2 - r * (CARD_H + GAP_Y);
 
       const stars = SaveManager.getBestStars(lv.id);
+      const nightmareDone = SaveManager.isNightmareCleared(lv.id);
       const unlocked = GAME_CONFIG.unlockAllLevels || SaveManager.isLevelUnlocked(lv.id);
       const isCurrent = lv.id === Math.min(unlockedLevel, this.levels.length) && stars === 0;
 
@@ -3080,12 +3275,20 @@ export class GameView extends Component {
         CARD_W,
         CARD_H,
         26,
-        unlocked ? [255, 253, 248] : [244, 238, 230],
+        unlocked ? (this.selectNightmare ? [255, 246, 242] : [255, 253, 248]) : [244, 238, 230],
         unlocked ? 250 : 190,
-        isCurrent ? COLOR.honey : COLOR.wood,
-        isCurrent ? 240 : 85,
-        isCurrent ? 3 : 1.5,
+        this.selectNightmare && unlocked ? COLOR.coral : isCurrent ? COLOR.honey : COLOR.wood,
+        this.selectNightmare && unlocked ? 210 : isCurrent ? 240 : 85,
+        this.selectNightmare && unlocked ? 2.5 : isCurrent ? 3 : 1.5,
       );
+      if (nightmareDone) {
+        const nmTag = this.makeNode('nmTag', card, CARD_W / 2 - 48, CARD_H / 2 - 18, 76, 22);
+        const ng = nmTag.addComponent(Graphics);
+        ng.fillColor = rgb(COLOR.coral, 235);
+        ng.roundRect(-38, -11, 76, 22, 11);
+        ng.fill();
+        this.makeLabel(nmTag, '噩梦通', 0, 0, 12, COLOR.cream, 72);
+      }
 
       // 柔和圆徽章
       const badge = this.makeNode('badge', card, badgeCX, 10, badgeR * 2, badgeR * 2);
@@ -3163,6 +3366,64 @@ export class GameView extends Component {
 
   // ===================== 4. 游玩页（纯手绘无框物品 + 轻盈 HUD） =====================
 
+  private drawPartnerSkillBtn(root: Node, _state: GameState) {
+    const partnerId = SaveManager.get().activePartnerCat || 'cow';
+    const prof = getCatProfile(partnerId);
+    const cost = partnerSkillCost(SaveManager.getCatBond(partnerId));
+    const energy = Math.min(cost, this.partnerEnergy);
+    const ready = energy >= cost;
+    const cx = -252;
+    const cy = -302;
+    const w = 148;
+    const h = 76;
+
+    const btn = this.makeNode('partnerSkillBtn', root, cx, cy, w, h);
+    this.drawSoftCardGraphics(
+      btn,
+      w,
+      h,
+      24,
+      ready ? [255, 242, 206] : [255, 252, 246],
+      248,
+      ready ? COLOR.honey : COLOR.wood,
+      ready ? 255 : 130,
+      ready ? 3 : 1.8,
+    );
+
+    const sf = this.catFrames[partnerId + '_face'] || this.catFrames[partnerId + '_idle'] || this.catFrames['idle'];
+    if (sf) {
+      const icon = this.makeNode('pFace', btn, -42, 4, 52, 52);
+      const sp = icon.addComponent(Sprite);
+      sp.sizeMode = Sprite.SizeMode.CUSTOM;
+      sp.spriteFrame = sf;
+      const t = icon.getComponent(UITransform);
+      if (t) t.setContentSize(52, 52);
+    }
+
+    this.makeLabel(btn, prof.partnerSkill.name, 26, 16, 15, ready ? COLOR.caramel : COLOR.text, 88);
+    this.makeLabel(btn, ready ? '点我放招!' : energy + ' / ' + cost + ' 充能', 26, -8, 13, ready ? COLOR.coral : COLOR.brown, 88);
+
+    const bar = this.makeNode('pBar', btn, 26, -24, 78, 8);
+    const bg = bar.addComponent(Graphics);
+    bg.fillColor = rgb(COLOR.beige);
+    bg.roundRect(-39, -4, 78, 8, 4);
+    bg.fill();
+    if (energy > 0) {
+      bg.fillColor = rgb(ready ? COLOR.coral : COLOR.honey);
+      bg.roundRect(-39, -4, Math.max(8, 78 * (energy / cost)), 8, 4);
+      bg.fill();
+    }
+
+    btn.on(Node.EventType.TOUCH_START, () => btn.setScale(this.tmpVec.set(0.94, 0.94, 1)));
+    btn.on(Node.EventType.TOUCH_CANCEL, () => btn.setScale(this.tmpVec.set(1, 1, 1)));
+    btn.on(Node.EventType.TOUCH_END, (ev: EventTouch) => {
+      ev.propagationStopped = true;
+      btn.setScale(this.tmpVec.set(1, 1, 1));
+      this.onCastPartnerSkill();
+    });
+    this.partnerBtnNode = btn;
+  }
+
   private drawCompanionCat(root: Node) {
     const cx = 282;
     const cy = -308;
@@ -3224,10 +3485,16 @@ export class GameView extends Component {
     if (this.isSpeedRushMode) {
       const tNode = this.makeStickerLabel(root, '倒计时 ' + Math.ceil(this.speedTimeLeft) + 's', 252, barY, 19, this.speedTimeLeft <= 12 ? COLOR.coral : COLOR.caramel, COLOR.cream, 3, 150);
       this.speedTimerLabel = tNode.getComponent(Label);
+      this.freezeTimerLabel = null;
+    } else if (this.catFreezeTimer > 0) {
+      const fNode = this.makeStickerLabel(root, '威压 ' + Math.ceil(this.catFreezeTimer) + 's', 252, barY, 18, COLOR.sage, COLOR.cream, 3, 138);
+      this.freezeTimerLabel = fNode.getComponent(Label);
     } else if (this.cat && level.cat.enabled) {
+      this.freezeTimerLabel = null;
       const catText = this.cat.isGone ? '猫咪乖巧' : '猫剩' + this.cat.quotaLeft + '次';
       this.makeStickerLabel(root, catText, 252, barY, 18, this.cat.isGone ? COLOR.sage : COLOR.coral, COLOR.cream, 3, 134);
     } else if (!this.isDailyMode && !this.isEndlessMode) {
+      this.freezeTimerLabel = null;
       const best = SaveManager.getBestStars(level.id);
       if (best > 0) {
         this.drawStarRow(root, 260, barY + 1, 9, best, 3);
@@ -3384,10 +3651,11 @@ export class GameView extends Component {
       const blocked = state.isBlocked(i);
       const tangle = state.tangleOf(i);
       const mysteryHidden = state.isMysteryHidden(i);
-      const matchable = !blocked && tangle <= 0 && !locked && state.bins.canAccept(spec.category);
+      const boxTrap = state.isBoxTrapped(i);
+      const matchable = !blocked && !boxTrap && tangle <= 0 && !locked && state.bins.canAccept(spec.category);
       const key =
         Math.round(spec.x) + ',' + Math.round(spec.y) + ',' + spec.layer + ',' +
-        (blocked ? 1 : 0) + ',' + (locked ? 1 : 0) + ',' + (matchable ? 1 : 0) + ',' + tangle + ',' + (mysteryHidden ? 1 : 0);
+        (blocked ? 1 : 0) + ',' + (locked ? 1 : 0) + ',' + (matchable ? 1 : 0) + ',' + tangle + ',' + (mysteryHidden ? 1 : 0) + ',' + (boxTrap ? 1 : 0);
 
       const entry = this.boardCache.get(i);
       if (entry && entry.node.isValid && entry.stateKey === key) {
@@ -3404,7 +3672,7 @@ export class GameView extends Component {
       const h = itemH(spec) * ROOM_SCALE * ITEM_DRAW_SCALE;
       const p = roomToDesign(spec.x, spec.y);
       const n = this.makeNode('item' + i, this.boardLayer, p.x, p.y, w, h);
-      this.drawItemBody(n, spec.category, spec.type, w, h, blocked, spec.key === true, locked, false, true, spec.layer, matchable, mysteryHidden, tangle, spec.magnet === true);
+      this.drawItemBody(n, spec.category, spec.type, w, h, blocked, spec.key === true, locked, false, true, spec.layer, matchable, mysteryHidden, tangle, spec.magnet === true, boxTrap);
       n.on(Node.EventType.TOUCH_END, (ev: EventTouch) => {
         ev.propagationStopped = true;
         this.onTapItem(i);
@@ -3436,6 +3704,7 @@ export class GameView extends Component {
     mysteryHidden = false,
     tangleCount = 0,
     isMagnet = false,
+    boxTrap = false,
   ) {
     // 1. 有机柔和底影 / 光晕（无方形边框！）
     if (withShadow || matchableCue || readyHighlight) {
@@ -3543,6 +3812,38 @@ export class GameView extends Component {
       mg.roundRect(-23, -10, 46, 20, 10);
       mg.stroke();
       this.makeLabel(mag, '磁吸', 0, 0, 12, COLOR.cream, 44);
+    }
+
+    // 3C. 煤球扣盖纸箱陷阱（先点一次拍飞纸箱，再收物品！）
+    if (boxTrap && !mysteryHidden) {
+      const bxSz = Math.round(Math.min(w, h) * 0.8);
+      const lid = this.makeNode('boxTrapLid', n, 0, 2, bxSz, bxSz);
+      const lg = lid.addComponent(Graphics);
+      lg.fillColor = new Color(214, 172, 122, 232);
+      lg.roundRect(-bxSz / 2, -bxSz / 2, bxSz, bxSz * 0.86, 14);
+      lg.fill();
+      lg.strokeColor = new Color(138, 92, 54, 225);
+      lg.lineWidth = 2.2;
+      lg.roundRect(-bxSz / 2, -bxSz / 2, bxSz, bxSz * 0.86, 14);
+      lg.stroke();
+      // 可爱猫耳箱盖装饰
+      lg.fillColor = new Color(214, 172, 122, 238);
+      lg.moveTo(-bxSz * 0.34, bxSz * 0.34);
+      lg.lineTo(-bxSz * 0.18, bxSz * 0.56);
+      lg.lineTo(-bxSz * 0.04, bxSz * 0.34);
+      lg.close();
+      lg.fill();
+      lg.moveTo(bxSz * 0.04, bxSz * 0.34);
+      lg.lineTo(bxSz * 0.18, bxSz * 0.56);
+      lg.lineTo(bxSz * 0.34, bxSz * 0.34);
+      lg.close();
+      lg.fill();
+      const tag = this.makeNode('boxTrapTag', n, 0, -bxSz * 0.12, 52, 22);
+      const tg = tag.addComponent(Graphics);
+      tg.fillColor = rgb(COLOR.coral, 240);
+      tg.roundRect(-26, -11, 52, 22, 11);
+      tg.fill();
+      this.makeLabel(tag, '拍开', 0, 0, 13, COLOR.cream, 48);
     }
 
     // 4. 关键物品右上角小巧金星
@@ -3698,7 +3999,9 @@ export class GameView extends Component {
           ? '极速大扫除成功！'
           : this.isEndlessMode
             ? '第 ' + this.endlessRound + ' 轮通过！'
-            : '整理完成！';
+            : this.isNightmareMode
+              ? '噩梦通关！(×2鱼干)'
+              : '整理完成！';
       this.makeLabel(panel, winTitle, 0, 178, 40, COLOR.text, 500);
       this.drawStarRow(panel, 0, 106, 26, stars, 3);
       const rewardStr = this.lastWinFish > 0 ? '  ·  获得 +' + this.lastWinFish + ' 小鱼干' : '';
@@ -3729,12 +4032,12 @@ export class GameView extends Component {
         this.makeLabel(panel, starTip, 0, -14, 19, stars === 3 ? COLOR.sage : COLOR.brown, 520);
 
         if (this.levelIndex + 1 < this.levels.length) {
-          this.makeButton(panel, '下一关', -128, -104, 216, 74, () => { AudioManager.play('tap'); this.startLevel(this.levelIndex + 1); });
-          this.makeMiniButton(panel, '重玩本关', 128, -104, 216, 74, () => { AudioManager.play('tap'); this.startLevel(this.levelIndex); });
+          this.makeButton(panel, '下一关', -128, -104, 216, 74, () => { AudioManager.play('tap'); this.startLevel(this.levelIndex + 1, this.isNightmareMode); });
+          this.makeMiniButton(panel, '重玩本关', 128, -104, 216, 74, () => { AudioManager.play('tap'); this.startLevel(this.levelIndex, this.isNightmareMode); });
         } else {
           this.makeLabel(panel, '已通关全部主线关卡！', 0, -54, 24, COLOR.sage, 500);
           this.makeButton(panel, '每日客厅', -128, -120, 216, 72, () => { AudioManager.play('tap'); this.startDailyChallenge(); });
-          this.makeMiniButton(panel, '重玩本关', 128, -120, 216, 72, () => { AudioManager.play('tap'); this.startLevel(this.levelIndex); });
+          this.makeMiniButton(panel, '重玩本关', 128, -120, 216, 72, () => { AudioManager.play('tap'); this.startLevel(this.levelIndex, this.isNightmareMode); });
         }
       }
       this.makeMiniButton(panel, '返回首页', -100, -196, 166, 42, () => { AudioManager.play('tap'); this.showHome(); });
@@ -3751,7 +4054,7 @@ export class GameView extends Component {
         if (this.isDailyMode) this.startDailyChallenge();
         else if (this.isSpeedRushMode) this.startSpeedRush();
         else if (this.isEndlessMode) this.startEndlessChallenge(this.endlessRound);
-        else this.startLevel(this.levelIndex);
+        else this.startLevel(this.levelIndex, this.isNightmareMode);
       });
       if (state.canRevive() && this.canShowAdEntry()) {
         this.makeAdButton(panel, '看广告 +1 格，接着玩', 0, -104, 290, 56, () => this.onWatchAd());

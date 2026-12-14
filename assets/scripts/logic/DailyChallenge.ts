@@ -366,3 +366,66 @@ export function buildSpeedRushLevel(seed = Date.now()): LevelData {
   const lv = buildEndlessLevel(1);
   return { ...lv, id: SPEED_RUSH_LEVEL_ID, name: '极速 60 秒大扫除', timeLimitSeconds: 60 };
 }
+
+/**
+ * 将任意主线关卡实时强化为「🔥 噩梦模式」（100% 保持可解性校验）：
+ * - 四只小猫全员上场狂暴巡逻（间隔 9~14 秒、抬爪反应缩至 1.0 秒、捣乱上限 +2、四猫大暴走提前触发）；
+ * - 若求解器验证 4 格可解，则额外开启猫爪封槽（满 2 箱才开第 5 格）；
+ * - 场上额外扣上 2~3 个煤球纸箱陷阱，并给 2 件顶层物品缠上额外毛线；
+ * - 通关双倍小鱼干奖励 + 专属噩梦通关纪录！
+ */
+export function buildNightmareLevel(base: LevelData): LevelData {
+  const lv: LevelData = {
+    ...base,
+    name: '噩梦 · ' + base.name,
+    bins: base.bins.map((b) => ({ ...b })),
+    items: base.items.map((it) => ({ ...it })),
+    cat: {
+      ...base.cat,
+      enabled: true,
+      catCount: 4,
+      catIds: ['cow', 'tux', 'grey', 'silver'],
+      intervalMin: 9,
+      intervalMax: 14,
+      maxMischief: Math.max(3, (base.cat.maxMischief || 1) + 2),
+      walkSeconds: 1.0,
+      prepareSeconds: 1.0,
+      catfightEnabled: true,
+      catfightMaxPerLevel: 2,
+      catfightTriggerMin: 18,
+      catfightTriggerMax: 28,
+      catfightWarnSeconds: 2.2,
+    },
+    stars: {
+      two: { maxMischief: Math.max(3, (base.cat.maxMischief || 1) + 2), maxPeakSlots: base.slotCapacity },
+      three: { maxMischief: 1, maxPeakSlots: Math.min(base.slotCapacity, Math.max(3, base.stars.three.maxPeakSlots)) },
+    },
+  };
+
+  // 1. 尝试加猫爪封槽（满 2 箱才开第 5 格），必须保证 100% 可解
+  if (!lv.lockedSlotBins && lv.slotCapacity >= 5) {
+    lv.lockedSlotBins = 2;
+    if (solveLevel(lv, 20000).verdict !== 'solvable') delete lv.lockedSlotBins;
+  }
+
+  // 2. 额外扣 3 个煤球纸箱陷阱（一定保持可解）
+  let boxed = 0;
+  for (let i = 0; i < lv.items.length && boxed < 3; i++) {
+    if (!lv.items[i].boxTrap && !lv.items[i].mystery && (lv.items[i].tangle || 0) === 0) {
+      lv.items[i].boxTrap = true;
+      boxed += 1;
+    }
+  }
+
+  // 3. 尝试再缠 2 根毛线（带求解器保底）
+  let tangled = 0;
+  for (let i = lv.items.length - 1; i >= 0 && tangled < 2; i--) {
+    if (lv.items[i].layer > 0 && !lv.items[i].tangle && !lv.items[i].boxTrap) {
+      lv.items[i].tangle = 1;
+      if (solveLevel(lv, 15000).verdict === 'solvable') tangled += 1;
+      else delete lv.items[i].tangle;
+    }
+  }
+
+  return lv;
+}

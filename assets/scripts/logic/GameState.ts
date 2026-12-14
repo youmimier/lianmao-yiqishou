@@ -18,6 +18,7 @@ interface UndoSnapshot {
   itemStatus: ItemStatus[];
   itemTangle: number[];
   itemRevealed: boolean[];
+  itemBoxTrap: boolean[];
   bins: BinQueue;
   slots: SlotBuffer;
   moveCount: number;
@@ -34,13 +35,34 @@ export interface Move {
   index: number;
 }
 
+/** 捣乱猫施放专属技能后的结果 */
+export interface EnemyCatSkillResult {
+  catId: string;
+  skillName: string;
+  affectedItems: number[];
+  lockedBinPos: number;
+}
+
+/** 玩家出战猫搭档施放主动大招后的结果 */
+export interface PartnerSkillResult {
+  ok: boolean;
+  skillName: string;
+  autoCollected: { itemIndex: number; from: 'board' | 'slot'; slotIndex?: number; binPos: number; binCompleted: boolean }[];
+  unboxed: number[];
+  revealed: number[];
+  untangled: number[];
+  unlockedBins: number[];
+  extraUndo: boolean;
+  freezeCatSeconds: number;
+  status: GameStatus;
+}
 /** 点击的结果,界面根据它播放动画 */
 export interface TapResult {
   ok: boolean;
   /** 失败原因(ok=false 时) */
   reason?: 'not-playing' | 'blocked' | 'tangled' | 'not-on-board' | 'slot-empty' | 'slot-full' | 'no-bin';
-  /** 物品去向 */
-  kind?: 'bin' | 'slot';
+  /** 物品去向(unbox = 拍开煤球纸箱陷阱) */
+  kind?: 'bin' | 'slot' | 'unbox';
   /** 被操作的物品下标 */
   itemIndex?: number;
   /** 进入的显示位(kind=bin)或格子号(kind=slot) */
@@ -89,6 +111,8 @@ export class GameState {
   itemTangle: number[];
   /** 神秘盲盒物品是否已被拆开揭晓 */
   itemRevealed: boolean[];
+  /** 煤球纸箱陷阱状态(true = 被扣在纸箱下,点一下拍开纸箱再拿取) */
+  itemBoxTrap: boolean[];
   /**
    * 压住每件物品的物品下标。正常游戏过程中不变;
    * 猫咪扒拉改坐标后会整份重算并替换(不原地修改,避免影响共享它的克隆)。
@@ -113,6 +137,8 @@ export class GameState {
   private undoStack: UndoSnapshot[];
   /** 本关已使用的撤回次数 */
   private undoUsed: number;
+  /** 本关由团子大招等额外赠送的撤回次数 */
+  private bonusUndos: number;
   /** 本关已使用的洗牌整理次数 */
   private shuffleUsed: number;
 
@@ -123,6 +149,7 @@ export class GameState {
     this.itemTangle = this.items.map((it) => (it.tangle && it.tangle > 0 ? Math.floor(it.tangle) : 0));
     this.blockers = shared ? shared.blockers : computeBlockers(this.items);
     this.itemRevealed = this.items.map((it, idx) => !it.mystery || this.blockers[idx].length === 0);
+    this.itemBoxTrap = this.items.map((it) => it.boxTrap === true);
     this.bins = new BinQueue(level.bins, level.visibleBins);
     const lockSlotBins = level.lockedSlotBins && level.lockedSlotBins > 0 && level.slotCapacity >= 2
       ? Math.floor(level.lockedSlotBins)
@@ -137,6 +164,7 @@ export class GameState {
     this.usedReviveGrant = false;
     this.undoStack = [];
     this.undoUsed = 0;
+    this.bonusUndos = 0;
     this.shuffleUsed = 0;
   }
 
@@ -148,6 +176,7 @@ export class GameState {
     g.itemStatus = this.itemStatus.slice();
     g.itemTangle = this.itemTangle.slice();
     g.itemRevealed = this.itemRevealed.slice();
+    g.itemBoxTrap = this.itemBoxTrap.slice();
     g.bins = this.bins.clone();
     g.slots = this.slots.clone();
     g.status = this.status;
@@ -180,6 +209,11 @@ export class GameState {
     return !this.itemRevealed[i] && this.isBlocked(i);
   }
 
+  /** 物品是否正被煤球扣在纸箱陷阱里 */
+  isBoxTrapped(i: number): boolean {
+    return this.itemBoxTrap[i] === true;
+  }
+
   /** 物品当前是否可点击(在场上、没被压住、且没有毛线缠绕) */
   isTappable(i: number): boolean {
     return this.itemStatus[i] === 'board' && !this.isBlocked(i) && this.itemTangle[i] <= 0;
@@ -198,6 +232,15 @@ export class GameState {
     if (this.itemStatus[i] !== 'board') return { ok: false, reason: 'not-on-board' };
     if (this.isBlocked(i)) return { ok: false, reason: 'blocked' };
     if (this.itemTangle[i] > 0) return { ok: false, reason: 'tangled' };
+
+    // 煤球纸箱陷阱：先拍飞纸箱露出物品，不占暂存槽
+    if (this.itemBoxTrap[i]) {
+      this.pushUndoSnapshot(i);
+      this.itemBoxTrap[i] = false;
+      this.moveCount += 1;
+      this.updateStatus();
+      return { ok: true, kind: 'unbox', itemIndex: i, status: this.status };
+    }
 
     const spec = this.items[i];
     const binPos = this.bins.findPosition(spec.category);
@@ -237,6 +280,7 @@ export class GameState {
       itemStatus: this.itemStatus.slice(),
       itemTangle: this.itemTangle.slice(),
       itemRevealed: this.itemRevealed.slice(),
+      itemBoxTrap: this.itemBoxTrap.slice(),
       bins: this.bins.clone(),
       slots: this.slots.clone(),
       moveCount: this.moveCount,
@@ -250,7 +294,7 @@ export class GameState {
 
   /** 本关剩余可用撤回次数 */
   get undosLeft(): number {
-    return Math.max(0, MAX_UNDOS_PER_LEVEL - this.undoUsed);
+    return Math.max(0, MAX_UNDOS_PER_LEVEL + this.bonusUndos - this.undoUsed);
   }
 
   /** 当前是否允许撤回上一步(进行中 + 有历史步 + 有剩余次数) */
@@ -270,6 +314,7 @@ export class GameState {
     this.itemStatus = snap.itemStatus;
     this.itemTangle = snap.itemTangle;
     this.itemRevealed = snap.itemRevealed;
+    this.itemBoxTrap = snap.itemBoxTrap;
     this.bins = snap.bins;
     // 若快照之后玩家通过看广告增加了临时槽,撤回时仅保留广告扩容空格,同时精准还原猫爪封槽状态
     const extraAdCaps = Math.max(0, this.bonus - snap.bonus);
@@ -379,6 +424,178 @@ export class GameState {
     }
     this.updateStatus();
     return { untangled, unlockedBins };
+  }
+
+  /**
+   * 捣乱猫专属绝招（在猫咪完成扒拉后由对局触发，全部带安全检查绝不造死局）：
+   * - cow (奥利奥·飞毛腿乱堆): 给 1 件可点物品缠上 1 层毛线
+   * - tux (煤球·纸箱扣盖术): 给至多 2 件场上物品扣上纸箱陷阱(需先拍开)
+   * - grey (团子·毛线大缠绕): 给至多 2 件可点物品各缠上 1 层毛线
+   * - silver (汤圆·傲娇霸箱): 跳上 1 只空闲在场箱子打盹(lock=2)，保证至少留 1 只可用箱
+   */
+  applyEnemyCatSkill(catId: string, canStillWin?: (trial: GameState) => boolean): EnemyCatSkillResult {
+    const out: EnemyCatSkillResult = { catId, skillName: '', affectedItems: [], lockedBinPos: -1 };
+    if (this.status !== 'playing') return out;
+    const isSafe = (trial: GameState): boolean => (canStillWin ? canStillWin(trial) : trial.hasValidMove());
+
+    if (catId === 'tux') {
+      out.skillName = '纸箱扣盖术';
+      for (let i = 0; i < this.items.length && out.affectedItems.length < 2; i++) {
+        if (this.itemStatus[i] === 'board' && !this.isBlocked(i) && !this.itemBoxTrap[i] && this.itemTangle[i] <= 0) {
+          this.itemBoxTrap[i] = true;
+          out.affectedItems.push(i);
+        }
+      }
+      return out;
+    }
+
+    if (catId === 'silver') {
+      out.skillName = '傲娇霸箱';
+      let openCount = 0;
+      for (let p = 0; p < this.bins.positions.length; p++) {
+        const e = this.bins.positions[p];
+        if (e >= 0 && this.bins.locks[e] === 0) openCount += 1;
+      }
+      if (openCount >= 2) {
+        for (let p = this.bins.positions.length - 1; p >= 0; p--) {
+          const e = this.bins.positions[p];
+          if (e < 0 || this.bins.locks[e] > 0) continue;
+          const trial = this.clone();
+          trial.bins.locks[e] = 2;
+          if (isSafe(trial)) {
+            this.bins.locks[e] = 2;
+            out.lockedBinPos = p;
+            break;
+          }
+        }
+      }
+      return out;
+    }
+
+    // cow (1 件缠线) / grey (2 件缠线)
+    const maxTargets = catId === 'grey' ? 2 : 1;
+    out.skillName = catId === 'grey' ? '毛线大缠绕' : '飞毛腿乱堆';
+    for (let i = 0; i < this.items.length && out.affectedItems.length < maxTargets; i++) {
+      if (this.itemStatus[i] !== 'board' || this.isBlocked(i) || this.itemTangle[i] > 0 || this.itemBoxTrap[i]) continue;
+      const trial = this.clone();
+      trial.itemTangle[i] = 1;
+      if (isSafe(trial)) {
+        this.itemTangle[i] = 1;
+        out.affectedItems.push(i);
+      }
+    }
+    return out;
+  }
+
+  /**
+   * 玩家出战猫搭档主动大招：
+   * - cow (奥利奥·旋风双收): 自动把至多 2 件可收物品直接吸进对应箱子
+   * - tux (煤球·透视拆箱): 拆开全场纸箱陷阱 & 揭晓所有神秘盲盒，并自动收 1 件可收物品
+   * - grey (团子·快刀剪毛线): 剪断全场所有毛线缠绕，并额外赠送 +1 次撤回
+   * - silver (汤圆·猫王威压): 唤醒全部占箱懒猫，并返回 20 秒镇压猫咪时长
+   */
+  castPartnerSkill(catId: string): PartnerSkillResult {
+    const res: PartnerSkillResult = {
+      ok: false,
+      skillName: '',
+      autoCollected: [],
+      unboxed: [],
+      revealed: [],
+      untangled: [],
+      unlockedBins: [],
+      extraUndo: false,
+      freezeCatSeconds: 0,
+      status: this.status,
+    };
+    if (this.status !== 'playing') return res;
+
+    const autoCollectOne = (): boolean => {
+      // 优先清暂存槽里可入箱的物品
+      for (let s = 0; s < this.slots.slots.length; s++) {
+        const idx = this.slots.slots[s];
+        if (idx < 0) continue;
+        const binPos = this.bins.findPosition(this.items[idx].category);
+        if (binPos < 0) continue;
+        this.slots.take(s);
+        const put = this.bins.put(binPos);
+        this.itemStatus[idx] = 'stored';
+        for (const u of this.loosenTangles()) if (res.untangled.indexOf(u) < 0) res.untangled.push(u);
+        for (const b of put.unlockedBins) if (res.unlockedBins.indexOf(b) < 0) res.unlockedBins.push(b);
+        if (put.completed && this.binsToUnlockSlot > 0) {
+          this.binsToUnlockSlot -= 1;
+          if (this.binsToUnlockSlot === 0) this.slots.addSlot();
+        }
+        res.autoCollected.push({ itemIndex: idx, from: 'slot', slotIndex: s, binPos, binCompleted: put.completed });
+        return true;
+      }
+      // 其次吸走场上可点击且可入箱的物品
+      for (let i = 0; i < this.items.length; i++) {
+        if (!this.isTappable(i)) continue;
+        const binPos = this.bins.findPosition(this.items[i].category);
+        if (binPos < 0) continue;
+        this.itemBoxTrap[i] = false;
+        const put = this.bins.put(binPos);
+        this.itemStatus[i] = 'stored';
+        for (const u of this.loosenTangles()) if (res.untangled.indexOf(u) < 0) res.untangled.push(u);
+        for (const b of put.unlockedBins) if (res.unlockedBins.indexOf(b) < 0) res.unlockedBins.push(b);
+        if (put.completed && this.binsToUnlockSlot > 0) {
+          this.binsToUnlockSlot -= 1;
+          if (this.binsToUnlockSlot === 0) this.slots.addSlot();
+        }
+        this.syncRevealed();
+        res.autoCollected.push({ itemIndex: i, from: 'board', binPos, binCompleted: put.completed });
+        return true;
+      }
+      return false;
+    };
+
+    if (catId === 'cow') {
+      res.skillName = '旋风双收';
+      autoCollectOne();
+      autoCollectOne();
+      res.ok = true;
+    } else if (catId === 'tux') {
+      res.skillName = '透视拆箱';
+      for (let i = 0; i < this.items.length; i++) {
+        if (this.itemStatus[i] !== 'board') continue;
+        if (this.itemBoxTrap[i]) {
+          this.itemBoxTrap[i] = false;
+          res.unboxed.push(i);
+        }
+        if (!this.itemRevealed[i]) {
+          this.itemRevealed[i] = true;
+          res.revealed.push(i);
+        }
+      }
+      autoCollectOne();
+      res.ok = true;
+    } else if (catId === 'grey') {
+      res.skillName = '快刀剪毛线';
+      for (let i = 0; i < this.items.length; i++) {
+        if (this.itemStatus[i] === 'board' && this.itemTangle[i] > 0) {
+          this.itemTangle[i] = 0;
+          res.untangled.push(i);
+        }
+      }
+      this.bonusUndos += 1;
+      res.extraUndo = true;
+      res.ok = true;
+    } else {
+      res.skillName = '猫王威压';
+      for (let p = 0; p < this.bins.positions.length; p++) {
+        const e = this.bins.positions[p];
+        if (e >= 0 && this.bins.locks[e] > 0) {
+          this.bins.locks[e] = 0;
+          res.unlockedBins.push(p);
+        }
+      }
+      res.freezeCatSeconds = 20;
+      res.ok = true;
+    }
+
+    this.updateStatus();
+    res.status = this.status;
+    return res;
   }
 
   /** 内部:物品入箱（支持猫薄荷磁吸双收、松开毛线、推进懒猫占箱、满箱解开猫爪封槽） */
@@ -564,10 +781,12 @@ export class GameState {
       const i = this.slots.slots[s];
       if (i >= 0 && this.bins.canAccept(this.items[i].category)) moves.push({ type: 'slot', index: s });
     }
-    // 场上可点击的物品:能入箱,或暂存槽还有空位
+    // 场上可点击的物品:纸箱陷阱可直接拍开,其余能入箱或暂存槽还有空位
     for (let i = 0; i < this.items.length; i++) {
       if (!this.isTappable(i)) continue;
-      if (slotHasSpace || this.bins.canAccept(this.items[i].category)) moves.push({ type: 'item', index: i });
+      if (this.itemBoxTrap[i] || slotHasSpace || this.bins.canAccept(this.items[i].category)) {
+        moves.push({ type: 'item', index: i });
+      }
     }
     return moves;
   }
@@ -581,7 +800,7 @@ export class GameState {
     const slotHasSpace = this.slots.hasSpace;
     for (let i = 0; i < this.items.length; i++) {
       if (!this.isTappable(i)) continue;
-      if (slotHasSpace || this.bins.canAccept(this.items[i].category)) return true;
+      if (this.itemBoxTrap[i] || slotHasSpace || this.bins.canAccept(this.items[i].category)) return true;
     }
     return false;
   }
@@ -607,16 +826,19 @@ export class GameState {
   signature(): string {
     let s = '';
     let hasTangle = false;
+    let hasBox = false;
     for (let i = 0; i < this.itemStatus.length; i++) {
       const st = this.itemStatus[i];
       s += st === 'board' ? 'b' : st === 'slot' ? 's' : 'x';
       if (this.itemTangle[i] > 0) hasTangle = true;
+      if (this.itemBoxTrap[i]) hasBox = true;
     }
     return (
       s +
       '|' +
       this.bins.signature() +
       (hasTangle ? '|T' + this.itemTangle.join(',') : '') +
+      (hasBox ? '|B' + this.itemBoxTrap.map((v) => (v ? '1' : '0')).join('') : '') +
       (this.binsToUnlockSlot > 0 ? '|S' + this.binsToUnlockSlot : '')
     );
   }

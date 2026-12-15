@@ -3,12 +3,12 @@
 
 /** 分类 → 显示名称与柔和手绘标识色(RGB) */
 export const CATEGORY_STYLE: { [category: string]: { name: string; color: [number, number, number] } } = {
-  toy: { name: '玩具箱', color: [242, 168, 92] },
-  stationery: { name: '文具箱', color: [124, 174, 194] },
-  tableware: { name: '餐具箱', color: [148, 192, 138] },
-  book: { name: '书本箱', color: [188, 154, 206] },
-  tool: { name: '工具箱', color: [198, 172, 118] },
-  cloth: { name: '衣物箱', color: [238, 152, 124] },
+  toy: { name: '玩具箱', color: [242, 176, 78] },
+  stationery: { name: '文具箱', color: [118, 172, 204] },
+  tableware: { name: '餐具箱', color: [236, 146, 160] },
+  book: { name: '书本箱', color: [184, 148, 206] },
+  tool: { name: '工具箱', color: [134, 186, 128] },
+  cloth: { name: '衣物箱', color: [238, 144, 96] },
 };
 
 /** 物品种类 → 中文名 */

@@ -294,6 +294,7 @@ export class GameView extends Component {
 
   private adLoading = false;
   private showSettings = false;
+  private diaryCatId = '';
   private confirmReset = false;
   private appHidden = false;
 
@@ -509,6 +510,7 @@ export class GameView extends Component {
 
   private leavePlayCleanup() {
     this.showSettings = false;
+    this.diaryCatId = '';
     this.confirmReset = false;
     this.clearHint();
     this.clearHintBeacon();
@@ -1038,8 +1040,16 @@ export class GameView extends Component {
       vibrateLight(SaveManager.get().hapticOn, 'light');
       this.spawnRipple(from.x, from.y, 44, COLOR.coral);
       if (r.reason === 'blocked') {
-        this.flashHint('被压住了，先收走压在上面的物品');
+        this.flashHint('被压住了，先收走闪红圈的上方物品');
         this.wiggleItem(from, spec.type, size);
+        // 高亮真正压住它的上方物品，一眼看清该先拿谁
+        const blockers = this.state.blockers[i] || [];
+        for (const bi of blockers) {
+          if (this.state.itemStatus[bi] === 'board') {
+            const bp = this.itemScreenPos(this.state.items[bi]);
+            this.spawnRipple(bp.x, bp.y, 58, COLOR.coral);
+          }
+        }
       } else if (r.reason === 'tangled') {
         const left = this.state.tangleOf(i);
         this.flashHint('被毛线缠住啦！往箱子里再收 ' + left + ' 件物品就能解开~');
@@ -2460,9 +2470,77 @@ export class GameView extends Component {
       this.drawSettings(this.overlayLayer);
       return;
     }
+    if (this.diaryCatId) {
+      this.drawDiaryModal(this.overlayLayer, this.diaryCatId);
+      return;
+    }
     if (this.screen === 'play' && this.state && (this.state.status === 'won' || this.state.status === 'lost')) {
       this.drawResult(this.overlayLayer, this.state.status === 'won', this.state);
     }
+  }
+
+  private drawDiaryModal(root: Node, catId: string) {
+    const prof = getCatProfile(catId);
+    const save = SaveManager.get();
+    const bond = catBondInfo(save.catBond[catId] || 0);
+    const vis = this.visibleSize();
+    const maskW = vis.w + 200;
+    const maskH = vis.h + 200;
+    const mask = this.makeNode('diaryMask', root, 0, 0, maskW, maskH);
+    const mg = mask.addComponent(Graphics);
+    mg.fillColor = new Color(64, 46, 34, 130);
+    mg.rect(-maskW / 2, -maskH / 2, maskW, maskH);
+    mg.fill();
+    mask.on(Node.EventType.TOUCH_END, (ev: EventTouch) => {
+      ev.propagationStopped = true;
+      this.diaryCatId = '';
+      this.renderOverlay();
+    });
+
+    const cardW = 604;
+    const cardH = 740;
+    const card = this.makeNode('diaryCard', root, 0, 8, cardW, cardH);
+    this.drawSoftCardGraphics(card, cardW, cardH, 32, [255, 253, 248], 255, COLOR.wood, 100);
+    card.on(Node.EventType.TOUCH_END, (ev: EventTouch) => { ev.propagationStopped = true; });
+
+    const sf = this.catFrames[catId + '_idle'] || this.catFrames['idle'];
+    if (sf) {
+      const icon = this.makeNode('dCat', card, -206, 286, 108, 108);
+      const sp = icon.addComponent(Sprite);
+      sp.sizeMode = Sprite.SizeMode.CUSTOM;
+      sp.spriteFrame = sf;
+      const t = icon.getComponent(UITransform);
+      if (t) t.setContentSize(108, 108);
+    }
+    this.makeLabel(card, prof.name + '的私密日记', 56, 314, 28, COLOR.text, 370, 34, false, 'left');
+    this.makeLabel(card, prof.breed + ' · Lv.' + bond.level + ' ' + bond.title, 56, 276, 16, COLOR.caramel, 370, 22, false, 'left');
+    this.makeLabel(card, '最爱：' + prof.favorite, 56, 246, 15, COLOR.brown, 370, 20, false, 'left');
+
+    for (let i = 0; i < prof.diaries.length; i++) {
+      const d = prof.diaries[i];
+      const unlocked = bond.level >= d.minLevel;
+      const ey = 132 - i * 156;
+      const entry = this.makeNode('diary_' + i, card, 0, ey, 536, 136);
+      this.drawSoftCardGraphics(
+        entry,
+        536,
+        136,
+        22,
+        unlocked ? [255, 248, 236] : [244, 238, 230],
+        250,
+        unlocked ? COLOR.honey : COLOR.wood,
+        unlocked ? 140 : 75,
+      );
+      this.makeLabel(entry, '第 ' + (i + 1) + ' 篇 · 「' + d.title + '」', -12, 38, 19, unlocked ? COLOR.text : COLOR.brown, 480, 24, false, 'left');
+      const body = unlocked ? d.text : '亲密度达到 Lv.' + d.minLevel + ' 自动解锁（当前 Lv.' + bond.level + '，喂小鱼干可快速升温~）';
+      this.makeLabel(entry, body, -12, -16, 16, unlocked ? COLOR.brown : COLOR.wood, 480, 24, true, 'left');
+    }
+
+    this.makeButton(card, '收好日记本', 0, -304, 260, 66, () => {
+      AudioManager.play('tap');
+      this.diaryCatId = '';
+      this.renderOverlay();
+    });
   }
 
   private drawSplashCompliance(root: Node) {
@@ -2983,11 +3061,22 @@ export class GameView extends Component {
       }
 
       if (unlocked) {
-        this.makeMiniButton(card, '姿势:' + poseNames[poseIdx], -228, -76, 120, 32, () => {
+        halo.on(Node.EventType.TOUCH_END, (ev: EventTouch) => {
+          ev.propagationStopped = true;
+          AudioManager.play('tap');
+          this.diaryCatId = p.id;
+          this.renderOverlay();
+        });
+        this.makeMiniButton(card, '姿势:' + poseNames[poseIdx], -248, -76, 86, 32, () => {
           AudioManager.play('tap');
           this.catPoseIndex[p.id] = (poseIdx + 1) % poses.length;
           this.refresh();
         }, [250, 242, 228], COLOR.brown);
+        this.makeMiniButton(card, '日记', -172, -76, 56, 32, () => {
+          AudioManager.play('tap');
+          this.diaryCatId = p.id;
+          this.renderOverlay();
+        }, [255, 244, 218], COLOR.caramel);
 
         const bondXp = save.catBond[p.id] || 0;
         const skillCost = partnerSkillCost(bondXp);
@@ -3816,9 +3905,15 @@ export class GameView extends Component {
         ug.circle(0, 0, Math.min(w, h) * 0.46);
         ug.fill();
       } else if (matchableCue) {
-        ug.fillColor = new Color(255, 236, 178, 86);
-        ug.circle(0, -2, Math.min(w, h) * 0.45);
+        // 对应箱子同色柔光底环：扫一眼就知道能直接入哪只箱子，杜绝分类误判！
+        const catCol = styleOf(category).color;
+        ug.fillColor = new Color(catCol[0], catCol[1], catCol[2], 78);
+        ug.circle(0, -2, Math.min(w, h) * 0.48);
         ug.fill();
+        ug.strokeColor = new Color(catCol[0], catCol[1], catCol[2], 185);
+        ug.lineWidth = 3;
+        ug.circle(0, -2, Math.min(w, h) * 0.48);
+        ug.stroke();
       }
       if (withShadow) {
         const sdy = -h * 0.34 - Math.min(2, layer) * 2;
@@ -3987,7 +4082,8 @@ export class GameView extends Component {
         ? COLOR.honey
         : COLOR.brown;
     const pawTip = state.binsToUnlockSlot > 0 ? '  ·  猫爪封槽(满' + state.binsToUnlockSlot + '箱开)' : '';
-    this.makeLabel(root, '暂存槽  ' + used + ' / ' + cap + (used >= cap ? '（已满）' : '') + pawTip, 0, labelY, 19, labelColor, 540);
+    const warnTip = used >= cap ? '（已满）' : used === cap - 1 ? '（仅剩1格!）' : '';
+    this.makeLabel(root, '暂存槽  ' + used + ' / ' + cap + warnTip + pawTip, 0, labelY, 19, labelColor, 560);
 
     const fightLocked = !!this.cat && this.cat.isInputLocked;
 
@@ -4067,15 +4163,21 @@ export class GameView extends Component {
       const undoText = '撤回 ' + state.undosLeft;
       const hintText = '提示 ' + this.hintsLeft;
       const shufText = '整理 ' + state.shufflesLeft;
+      const uFill: [number, number, number] = state.undosLeft > 0 ? [255, 252, 246] : [242, 236, 228];
+      const uCol: [number, number, number] = state.undosLeft > 0 ? COLOR.text : COLOR.wood;
+      const hFill: [number, number, number] = this.hintsLeft > 0 ? [255, 252, 246] : [242, 236, 228];
+      const hCol: [number, number, number] = this.hintsLeft > 0 ? COLOR.text : COLOR.wood;
+      const sFill: [number, number, number] = state.shufflesLeft > 0 ? [255, 252, 246] : [242, 236, 228];
+      const sCol: [number, number, number] = state.shufflesLeft > 0 ? COLOR.text : COLOR.wood;
       if (showAd) {
-        this.makeMiniButton(root, undoText, -234, ASSIST_Y, 144, 38, () => this.onTapUndo());
-        this.makeMiniButton(root, hintText, -78, ASSIST_Y, 144, 38, () => this.onTapSmartHint());
-        this.makeMiniButton(root, shufText, 78, ASSIST_Y, 144, 38, () => this.onTapShuffle());
+        this.makeMiniButton(root, undoText, -234, ASSIST_Y, 144, 38, () => this.onTapUndo(), uFill, uCol);
+        this.makeMiniButton(root, hintText, -78, ASSIST_Y, 144, 38, () => this.onTapSmartHint(), hFill, hCol);
+        this.makeMiniButton(root, shufText, 78, ASSIST_Y, 144, 38, () => this.onTapShuffle(), sFill, sCol);
         this.makeMiniButton(root, '广告+1格', 234, ASSIST_Y, 144, 38, () => this.onWatchAd(), [254, 236, 198], COLOR.caramel);
       } else {
-        this.makeMiniButton(root, undoText, -196, ASSIST_Y, 174, 40, () => this.onTapUndo());
-        this.makeMiniButton(root, hintText, 0, ASSIST_Y, 174, 40, () => this.onTapSmartHint());
-        this.makeMiniButton(root, shufText, 196, ASSIST_Y, 174, 40, () => this.onTapShuffle());
+        this.makeMiniButton(root, undoText, -196, ASSIST_Y, 174, 40, () => this.onTapUndo(), uFill, uCol);
+        this.makeMiniButton(root, hintText, 0, ASSIST_Y, 174, 40, () => this.onTapSmartHint(), hFill, hCol);
+        this.makeMiniButton(root, shufText, 196, ASSIST_Y, 174, 40, () => this.onTapShuffle(), sFill, sCol);
       }
     }
   }

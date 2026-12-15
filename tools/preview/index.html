@@ -563,7 +563,7 @@
     let hintsLeft = MAX_HINTS;
     let hintMove = null, hintBeaconTimer = 0;
     let hintText = '', hintTimer = 0;
-    let showSettings = false, confirmReset = false;
+    let showSettings = false, confirmReset = false, diaryCatId = '';
     let shakeT = 0, shakeDur = 0, shakeAmp = 0, shakeOffset = { x: 0, y: 0 };
     let lastBinEntries = [];
     const binPopT = {};
@@ -638,16 +638,16 @@
     }
 
     function showHome() {
-      screen = 'home'; showSettings = false; confirmReset = false; hintText = ''; hintMove = null; fxs.length = 0; pawPrints.length = 0;
+      screen = 'home'; showSettings = false; diaryCatId = ''; confirmReset = false; hintText = ''; hintMove = null; fxs.length = 0; pawPrints.length = 0;
     }
     function showLevelSelect() {
-      screen = 'select'; showSettings = false; confirmReset = false; hintText = ''; hintMove = null; fxs.length = 0;
+      screen = 'select'; showSettings = false; diaryCatId = ''; confirmReset = false; hintText = ''; hintMove = null; fxs.length = 0;
       const unlocked = Math.min(Math.max(1, save.unlockedLevel), Math.max(1, levels.length));
       selectPage = Math.floor((unlocked - 1) / LEVELS_PER_PAGE);
     }
     function showGallery(tab = 'cats') {
       galleryTab = tab;
-      screen = 'gallery'; showSettings = false; confirmReset = false; hintText = ''; hintMove = null; fxs.length = 0;
+      screen = 'gallery'; showSettings = false; diaryCatId = ''; confirmReset = false; hintText = ''; hintMove = null; fxs.length = 0;
     }
     function startDailyChallenge() {
       dailyDateKey = todayDateKey();
@@ -878,8 +878,15 @@
         spawnRipple(from.x, from.y, 44, [234, 128, 108]);
         burstParticles(from, 3, 'dust');
         if (r.reason === 'blocked') {
-          flashHint('被压住了，先收走压在上面的物品');
+          flashHint('被压住了，先收走闪红圈的上方物品');
           fxs.push({ kind: 'wiggle', type: spec.type, category: spec.category, size, from, to: from, t: 0, dur: 0.22, binIndex: -1, binCompleted: false, spinDir: 1, trailT: 0 });
+          const blockers = state.blockers[i] || [];
+          for (const bi of blockers) {
+            if (state.itemStatus[bi] === 'board') {
+              const bp = roomToDesign(state.items[bi].x, state.items[bi].y);
+              spawnRipple(bp.x, bp.y, 60, [234, 118, 92]);
+            }
+          }
         } else if (r.reason === 'tangled') {
           const left = state.tangleOf(i);
           flashHint(`被毛线缠住啦！先往箱子里再收 ${left} 件物品就能解开~`);
@@ -1589,10 +1596,19 @@
         g.addColorStop(0, 'rgba(130, 198, 136, 0.4)'); g.addColorStop(1, 'rgba(130, 198, 136, 0)');
         ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, artSz * 0.62, 0, Math.PI * 2); ctx.fill();
       } else if (matchable) {
-        const pulse = 0.3 + 0.08 * Math.sin(uiClock * 3.8);
-        const g = ctx.createRadialGradient(p.x, p.y + 4, artSz * 0.08, p.x, p.y + 4, artSz * 0.56);
-        g.addColorStop(0, `rgba(255, 224, 132, ${pulse})`); g.addColorStop(1, 'rgba(255, 224, 132, 0)');
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y + 4, artSz * 0.56, 0, Math.PI * 2); ctx.fill();
+        // 对应箱子同色柔光底环：一眼区分可直收物品及其归属箱子颜色，杜绝误判！
+        const catCol = styleOf(spec.category).color;
+        const pulse = 0.28 + 0.1 * Math.sin(uiClock * 3.8);
+        const rad = artSz * 0.54;
+        const g = ctx.createRadialGradient(p.x, p.y + 2, artSz * 0.12, p.x, p.y + 2, rad);
+        g.addColorStop(0, `rgba(${catCol[0]}, ${catCol[1]}, ${catCol[2]}, ${pulse + 0.14})`);
+        g.addColorStop(1, `rgba(${catCol[0]}, ${catCol[1]}, ${catCol[2]}, 0)`);
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y + 2, rad, 0, Math.PI * 2); ctx.fill();
+        ctx.save();
+        ctx.beginPath(); ctx.arc(p.x, p.y + 2, artSz * 0.46, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(${catCol[0]}, ${catCol[1]}, ${catCol[2]}, ${0.55 + 0.2 * Math.sin(uiClock * 3.8)})`;
+        ctx.lineWidth = 2.6; ctx.stroke();
+        ctx.restore();
       }
 
       if (withShadow) {
@@ -1956,11 +1972,16 @@
         }
 
         if (unlocked) {
-          drawPillBtn('姿势: ' + poseNames[poseIdx], -222, cy - 74, 126, 32, () => {
+          addHit(-222, cy + 12, 124, 124, () => { playSfx('tap'); diaryCatId = p.id; });
+          drawPillBtn('姿势:' + poseNames[poseIdx], -252, cy - 74, 86, 32, () => {
             playSfx('tap');
             catPoseIdx[p.id] = (poseIdx + 1) % poses.length;
             catCardPop[p.id] = 0.42;
-          }, '#fbf3e4', COLOR.brown, 'rgba(212,178,140,0.5)', 14);
+          }, '#fbf3e4', COLOR.brown, 'rgba(212,178,140,0.5)', 13);
+          drawPillBtn('日记', -172, cy - 74, 58, 32, () => {
+            playSfx('tap');
+            diaryCatId = p.id;
+          }, '#fff4da', [196, 110, 36], 'rgba(238,154,72,0.55)', 14);
 
           const bondXp = save.catBond[p.id] || 0;
           const skillCost = partnerSkillCost(bondXp);
@@ -2474,11 +2495,22 @@
       const L = slotLayout(), labelY = SLOT_Y + L.size / 2 + 25, used = state.slots.used, danger = used >= L.cap - 1;
       const lblCol = used >= L.cap ? [214, 86, 70] : danger ? [212, 126, 48] : COLOR.brown;
       const pawSuffix = state.binsToUnlockSlot > 0 ? ` · 猫爪封槽(满${state.binsToUnlockSlot}箱开)` : '';
-      drawText(`暂存槽  ${used} / ${L.cap}${used >= L.cap ? '（已满）' : ''}${pawSuffix}`, 0, labelY, 18, lblCol, '700');
+      const warnSuffix = used >= L.cap ? '（已满）' : used === L.cap - 1 ? '（仅剩1格!）' : '';
+      drawText(`暂存槽  ${used} / ${L.cap}${warnSuffix}${pawSuffix}`, 0, labelY, 18, lblCol, '700');
 
       for (let s = 0; s < L.cap; s++) {
         const pos = slotScreenPos(s), idx = state.slots.slots[s];
-        drawRoundRect(pos.x, pos.y, L.size, L.size, 22, idx < 0 ? '#f1e4cf' : '#f8efe0', danger && idx < 0 ? 'rgba(234,128,108,0.65)' : 'rgba(212,178,140,0.42)', 1.5);
+        const warnPulse = danger && idx < 0 ? 0.55 + 0.35 * Math.sin(uiClock * 7) : 0;
+        drawRoundRect(
+          pos.x,
+          pos.y,
+          L.size,
+          L.size,
+          22,
+          idx < 0 ? (danger ? 'rgba(253,234,226,0.92)' : '#f1e4cf') : '#f8efe0',
+          danger && idx < 0 ? `rgba(234,112,86,${warnPulse})` : 'rgba(212,178,140,0.42)',
+          danger && idx < 0 ? 2.4 : 1.5,
+        );
         if (idx >= 0) {
           const spec = state.items[idx], canPlace = state.bins.canAccept(spec.category);
           const bounceY = canPlace && !locked ? Math.abs(Math.sin(uiClock * 4.4 + s)) * 6 : 0;
@@ -2511,15 +2543,16 @@
       if (state.status === 'playing' && !locked) {
         const showAd = previewShowAd && state.canGrantTemporarySlots();
         const uTxt = `撤回 (${state.undosLeft})`, hTxt = `提示 (${hintsLeft})`, sTxt = `整理 (${state.shufflesLeft})`;
+        const uBg = state.undosLeft > 0 ? '#fffdf8' : '#efe7db', hBg = hintsLeft > 0 ? '#fffdf8' : '#efe7db', sBg = state.shufflesLeft > 0 ? '#fffdf8' : '#efe7db';
         if (showAd) {
-          drawPillBtn(uTxt, -242, ASSIST_Y, 148, 42, onTapUndo, '#fffdf8', state.undosLeft > 0 ? COLOR.text : '#b5a89c', 'rgba(212,178,140,0.45)', 17);
-          drawPillBtn(hTxt, -82, ASSIST_Y, 148, 42, onTapSmartHint, '#fffdf8', hintsLeft > 0 ? COLOR.text : '#b5a89c', 'rgba(212,178,140,0.45)', 17);
-          drawPillBtn(sTxt, 78, ASSIST_Y, 148, 42, onTapShuffle, '#fffdf8', state.shufflesLeft > 0 ? COLOR.text : '#b5a89c', 'rgba(212,178,140,0.45)', 17);
+          drawPillBtn(uTxt, -242, ASSIST_Y, 148, 42, onTapUndo, uBg, state.undosLeft > 0 ? COLOR.text : '#b5a89c', 'rgba(212,178,140,0.45)', 17);
+          drawPillBtn(hTxt, -82, ASSIST_Y, 148, 42, onTapSmartHint, hBg, hintsLeft > 0 ? COLOR.text : '#b5a89c', 'rgba(212,178,140,0.45)', 17);
+          drawPillBtn(sTxt, 78, ASSIST_Y, 148, 42, onTapShuffle, sBg, state.shufflesLeft > 0 ? COLOR.text : '#b5a89c', 'rgba(212,178,140,0.45)', 17);
           drawPillBtn('广告+1格', 238, ASSIST_Y, 148, 42, onWatchAdDemo, '#fef0d6', [196, 110, 36], 'rgba(238,154,72,0.55)', 17);
         } else {
-          drawPillBtn(uTxt, -206, ASSIST_Y, 182, 42, onTapUndo, '#fffdf8', state.undosLeft > 0 ? COLOR.text : '#b5a89c', 'rgba(212,178,140,0.45)', 18);
-          drawPillBtn(hTxt, 0, ASSIST_Y, 182, 42, onTapSmartHint, '#fffdf8', hintsLeft > 0 ? COLOR.text : '#b5a89c', 'rgba(212,178,140,0.45)', 18);
-          drawPillBtn(sTxt, 206, ASSIST_Y, 182, 42, onTapShuffle, '#fffdf8', state.shufflesLeft > 0 ? COLOR.text : '#b5a89c', 'rgba(212,178,140,0.45)', 18);
+          drawPillBtn(uTxt, -206, ASSIST_Y, 182, 42, onTapUndo, uBg, state.undosLeft > 0 ? COLOR.text : '#b5a89c', 'rgba(212,178,140,0.45)', 18);
+          drawPillBtn(hTxt, 0, ASSIST_Y, 182, 42, onTapSmartHint, hBg, hintsLeft > 0 ? COLOR.text : '#b5a89c', 'rgba(212,178,140,0.45)', 18);
+          drawPillBtn(sTxt, 206, ASSIST_Y, 182, 42, onTapShuffle, sBg, state.shufflesLeft > 0 ? COLOR.text : '#b5a89c', 'rgba(212,178,140,0.45)', 18);
         }
       }
 
@@ -2814,6 +2847,39 @@
       drawPrimaryPill('完成', 0, 8 - cardH / 2 + 56, 270, 68, () => { playSfx('tap'); showSettings = false; confirmReset = false; }, 'honey', 1, 24);
     }
 
+    function renderDiaryModal() {
+      if (!diaryCatId) return;
+      const prof = getCatProfile(diaryCatId);
+      const bond = catBondInfo(save.catBond[diaryCatId] || 0);
+      ctx.fillStyle = 'rgba(66, 44, 28, 0.46)';
+      ctx.fillRect(0, 0, visW, visH);
+      addHit(0, 0, visW, visH, () => { playSfx('tap'); diaryCatId = ''; });
+
+      const cardW = 606, cardH = 748;
+      drawSoftCard(0, 8, cardW, cardH, 34, '#fffdf8', 'rgba(212,178,140,0.48)', 30, 12);
+      addHit(0, 8, cardW, cardH, () => {});
+
+      const im = imgs.cat[diaryCatId + '_idle'] || imgs.cat.idle;
+      if (im) {
+        const cp = toCanvas(-204, 290);
+        ctx.drawImage(im, cp.x - 54, cp.y - 54, 108, 108);
+      }
+      drawText(`${prof.name}的私密日记`, -128, 320, 28, COLOR.text, '800', 'left');
+      drawText(`${prof.breed} · Lv.${bond.level} ${bond.title}`, -128, 282, 16, [196, 110, 36], '700', 'left');
+      drawText(`最爱：${prof.favorite}`, -128, 252, 15, COLOR.brown, '500', 'left');
+
+      prof.diaries.forEach((d, idx) => {
+        const unlocked = bond.level >= d.minLevel;
+        const ey = 140 - idx * 156;
+        drawSoftCard(0, ey, 538, 136, 22, unlocked ? '#fff8ec' : '#f3ede4', unlocked ? 'rgba(238,154,72,0.55)' : 'rgba(196,184,170,0.4)', 10, 4);
+        drawText(`${unlocked ? '📖' : '🔒'} 第 ${idx + 1} 篇 · 「${d.title}」`, -244, ey + 38, 18, unlocked ? COLOR.text : '#8c8074', '800', 'left');
+        const body = unlocked ? d.text : `亲密度达到 Lv.${d.minLevel} 自动解锁（当前 Lv.${bond.level}，喂小鱼干可快速升温~）`;
+        drawWrappedText(body, -244, ey - 16, 488, 16, unlocked ? COLOR.brown : '#a69a8e', '500', 'left', 23, 3);
+      });
+
+      drawPrimaryPill('收好日记本', 0, -304, 270, 68, () => { playSfx('tap'); diaryCatId = ''; }, 'honey', 1, 24);
+    }
+
     function renderHintBar() {
       if (!hintText) return;
       const lines = wrapTextLines(hintText, 596, 17, '600', 2);
@@ -2945,6 +3011,7 @@
       else if (screen === 'play') renderPlay();
       renderVfxLayers();
       renderSettings();
+      renderDiaryModal();
       renderHintBar();
       ctx.restore();
       requestAnimationFrame(tick);

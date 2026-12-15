@@ -248,10 +248,10 @@ export interface RoomDecorDef {
 }
 
 export const ROOM_DECORS: RoomDecorDef[] = [
-  { id: 'decor_bear', name: '地毯小熊', desc: '摆在阳光地毯边，奥利奥最爱靠着打盹', costFish: 25, iconKind: 'item', iconKey: 'bear', homeX: -268, homeY: -36, homeSize: 78 },
-  { id: 'decor_ball', name: '彩虹皮球', desc: '点一下会弹跳冒泡的客厅玩具球', costFish: 35, iconKind: 'item', iconKey: 'ball', homeX: -122, homeY: -44, homeSize: 64 },
-  { id: 'decor_cup', name: '午后暖茶', desc: '放在客厅一角的温热花茶杯，香气袅袅', costFish: 45, iconKind: 'item', iconKey: 'cup', homeX: 274, homeY: 46, homeSize: 68 },
-  { id: 'decor_scarf', name: '软绒围巾', desc: '团子和汤圆冬天最爱的暖烘烘窝垫', costFish: 60, iconKind: 'item', iconKey: 'scarf', homeX: -252, homeY: 224, homeSize: 76 },
+  { id: 'decor_bear', name: '地毯小熊', desc: '摆在阳光地毯边，奥利奥最爱靠着打盹', costFish: 25, iconKind: 'item', iconKey: 'bear', homeX: -222, homeY: -48, homeSize: 74 },
+  { id: 'decor_ball', name: '彩虹皮球', desc: '点一下会弹跳冒泡的客厅玩具球', costFish: 35, iconKind: 'item', iconKey: 'ball', homeX: -120, homeY: -54, homeSize: 62 },
+  { id: 'decor_cup', name: '午后暖茶', desc: '稳稳摆在木茶几上的温热花茶杯', costFish: 45, iconKind: 'item', iconKey: 'cup', homeX: -294, homeY: 36, homeSize: 58 },
+  { id: 'decor_scarf', name: '软绒围巾', desc: '铺在南瓜软垫上的暖烘烘猫咪窝垫', costFish: 60, iconKind: 'item', iconKey: 'scarf', homeX: 282, homeY: 16, homeSize: 78 },
 ];
 
 export function countClaimableAchievements(stats: AchievementStats, claimedIds: string[]): number {

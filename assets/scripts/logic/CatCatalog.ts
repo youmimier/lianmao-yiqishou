@@ -52,8 +52,8 @@ export const CAT_PROFILES: CatProfile[] = [
     favorite: '小球、毛线与一切会滚的东西',
     unlockLevel: 1,
     accent: [98, 88, 82],
-    enemySkill: { name: '飞毛腿乱堆', desc: '扒拉物品的同时带起毛线缠住附近 1 件物品' },
-    partnerSkill: { name: '旋风双收', desc: '自动把 2 件可收物品直接吸进对应箱子！' },
+    enemySkill: { name: '飞毛腿乱堆', desc: '扒拉物品并甩毛线缠住 1 件物品' },
+    partnerSkill: { name: '旋风双收', desc: '自动吸走 2 件匹配物品直接入箱' },
     lines: {
       pet: ['呼噜呼噜~ 好舒服喵！', '再挠挠下巴嘛~', '哼，看在你手法不错的份上！'],
       feed: ['咔哧咔哧！小鱼干真香！', '本大王宣布你是最佳铲屎官！', '还有吗还有吗？喵呜~'],
@@ -76,8 +76,8 @@ export const CAT_PROFILES: CatProfile[] = [
     favorite: '空纸箱、铅笔与亮晶晶的胶带',
     unlockLevel: 4,
     accent: [76, 86, 102],
-    enemySkill: { name: '纸箱扣盖术', desc: '偷扣 2 个封口纸箱盖住场上物品，需先拍开才能拿' },
-    partnerSkill: { name: '透视拆箱', desc: '瞬间拆开全场所有盲盒与纸箱陷阱，并自动收 1 件！' },
+    enemySkill: { name: '纸箱扣盖术', desc: '扣上 2 个猫耳纸箱，需先拍开' },
+    partnerSkill: { name: '透视拆箱', desc: '拆开全场盲盒与纸箱并自动收 1 件' },
     lines: {
       pet: ['翻个肚皮给你摸~', '喵呜！粉肉垫借你捏一下！', '纸箱里好暖和，你也来吗？'],
       feed: ['嚼嚼嚼…幸福到翘尾巴！', '这口小鱼干我给满分！', '吃完更有力气钻箱子啦！'],
@@ -100,8 +100,8 @@ export const CAT_PROFILES: CatProfile[] = [
     favorite: '橙色毛线球、叠高高的书本和围巾',
     unlockLevel: 8,
     accent: [138, 146, 158],
-    enemySkill: { name: '毛线大缠绕', desc: '甩出橙色毛线球，一次性缠住 2 件顶层物品' },
-    partnerSkill: { name: '快刀剪毛线', desc: '瞬间剪断全场所有毛线缠绕，并额外赠送 +1 次撤回！' },
+    enemySkill: { name: '毛线大缠绕', desc: '甩出毛线球一次性缠住 2 件物品' },
+    partnerSkill: { name: '快刀剪毛线', desc: '剪断全场全部毛线并赠送 +1 撤回' },
     lines: {
       pet: ['咕噜咕噜…揉成一团啦~', '毛毛被你顺得好软和！', '今天也很乖哦（大概）~'],
       feed: ['啊呜一大口！太满足啦！', '吃完小鱼干再玩会儿毛线~', '谢谢铲屎官投喂！'],
@@ -124,8 +124,8 @@ export const CAT_PROFILES: CatProfile[] = [
     favorite: '毛绒小熊、茶杯与阳光窗台',
     unlockLevel: 10,
     accent: [176, 166, 156],
-    enemySkill: { name: '傲娇霸箱', desc: '直接跳上 1 只空闲箱子打盹占箱，逼你先收别类吵醒它' },
-    partnerSkill: { name: '猫王威压', desc: '唤醒全部占箱懒猫 + 赶走场上捣乱猫并镇压 20 秒！' },
+    enemySkill: { name: '傲娇霸箱', desc: '跳上 1 只空闲箱子打盹占箱' },
+    partnerSkill: { name: '猫王威压', desc: '唤醒全部懒猫并镇压捣乱猫 20 秒' },
     lines: {
       pet: ['哼，只准摸三下…好吧再加两下', '毛发打理得很体面嘛~', '本喵勉强夸你一句舒服！'],
       feed: ['嗯，这批小鱼干品质上乘。', '看在这么美味的份上，原谅你啦！', '优雅进食中…真香！'],

@@ -60,8 +60,8 @@ const ROOM_MIN_X = ROOM_LEFT;
 const ROOM_MAX_X = ROOM_LEFT + ROOM_WIDTH * ROOM_SCALE;
 const ROOM_MIN_Y = ROOM_TOP - ROOM_HEIGHT * ROOM_SCALE;
 const ROOM_MAX_Y = ROOM_TOP;
-const SLOT_Y = -454;
-const ASSIST_Y = -546;
+const SLOT_Y = -444;
+const ASSIST_Y = -534;
 const BIN_W = 200;
 const BIN_H = 128;
 const SLOT_SIZE = 100;
@@ -77,12 +77,11 @@ const ACHIEVE_PER_PAGE = 4;
 
 function catHomeAt(i: number, n: number): { x: number; y: number } {
   const k = Math.max(1, n);
-  const w = ROOM_MAX_X - ROOM_MIN_X;
-  const x = ROOM_MIN_X + (w * (i + 0.5)) / k;
-  return {
-    x: clamp(x, ROOM_MIN_X + CAT_RADIUS, ROOM_MAX_X - CAT_RADIUS),
-    y: ROOM_MIN_Y + CAT_RADIUS + 8,
-  };
+  // 左侧 x ∈ [-332, -168] 专留给左下角出战猫大招按钮，巡逻猫稳落在地毯前缘右侧区域，绝不遮挡大招按钮和底排物品
+  const minX = k === 1 ? 150 : -106;
+  const maxX = 278;
+  const x = k === 1 ? 220 : minX + ((maxX - minX) * i) / (k - 1);
+  return { x, y: -302 };
 }
 
 const LEVEL_TIPS: { [levelId: number]: string } = {
@@ -357,7 +356,7 @@ export class GameView extends Component {
   private safeBottomHintY(): number {
     const vis = this.visibleSize();
     const bottomInset = getSafeBottomInset(vis.w, vis.h);
-    return Math.max(-608, -vis.h / 2 + bottomInset + 28);
+    return Math.max(-632, -vis.h / 2 + bottomInset + 36);
   }
 
   private isGamePaused(): boolean {
@@ -2441,8 +2440,8 @@ export class GameView extends Component {
       g1.rect(-bgW / 2, 336, bgW, 84);
       g1.fill();
 
-      // 底部轻盈圆角奶米收纳托盘（柔阴影 + 1.5px 细边，不压抑画面）
-      const tray = this.makeNode('slotTray', this.bgLayer, 0, -464, 656, 214);
+      // 底部轻盈圆角奶米收纳托盘（柔阴影 + 1.5px 细边，底部与提示条留足 36px 呼吸间距）
+      const tray = this.makeNode('slotTray', this.bgLayer, 0, -456, 656, 214);
       this.drawSoftCardGraphics(tray, 656, 214, 30, [255, 250, 240], 238, COLOR.wood, 110);
     }
   }
@@ -3206,9 +3205,9 @@ export class GameView extends Component {
     if (!list || list.length === 0) return false;
     const single = list.length === 1;
     const size = single ? 52 : 24;
-    const cx = cardW / 2 - 14 - size / 2;
-    const cy = -cardH / 2 + 16 + size / 2;
-    const half = Math.round(size * 0.55);
+    const half = Math.round(size * 0.56);
+    const cx = single ? cardW / 2 - 14 - size / 2 : cardW / 2 - 16 - size / 2 - half;
+    const cy = single ? -cardH / 2 + 16 + size / 2 : -cardH / 2 + 16 + size / 2 + half;
     const spots = single
       ? [{ x: cx, y: cy }]
       : [{ x: cx - half, y: cy + half }, { x: cx + half, y: cy + half },

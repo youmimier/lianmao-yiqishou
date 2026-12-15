@@ -235,8 +235,8 @@
     const ROOM_MAX_X = ROOM_LEFT + ROOM_WIDTH * ROOM_SCALE;
     const ROOM_MIN_Y = ROOM_TOP - ROOM_HEIGHT * ROOM_SCALE;
     const ROOM_MAX_Y = ROOM_TOP;
-    const SLOT_Y = -454;
-    const ASSIST_Y = -546;
+    const SLOT_Y = -444;
+    const ASSIST_Y = -534;
     const BIN_W = 200;
     const BIN_H = 128;
     const SLOT_SIZE = 100;
@@ -573,8 +573,11 @@
 
     function flashHint(txt, sec = 2.4) { hintText = txt; hintTimer = sec; }
     function catHomeAt(i, n) {
-      const k = Math.max(1, n), w = ROOM_MAX_X - ROOM_MIN_X;
-      return { x: clamp(ROOM_MIN_X + (w * (i + 0.5)) / k, ROOM_MIN_X + CAT_RADIUS, ROOM_MAX_X - CAT_RADIUS), y: ROOM_MIN_Y + CAT_RADIUS + 10 };
+      const k = Math.max(1, n);
+      const minX = k === 1 ? 150 : -106;
+      const maxX = 278;
+      const x = k === 1 ? 220 : minX + ((maxX - minX) * i) / (k - 1);
+      return { x, y: -302 };
     }
     function slotLayout() {
       const cap = state ? state.slots.capacity : 5;
@@ -1562,7 +1565,7 @@
         topG.addColorStop(1, 'rgba(255,250,242,0)');
         ctx.fillStyle = topG; ctx.fillRect(0, 0, visW, visH * 0.34);
 
-        drawSoftCard(0, -472, 672, 232, 30, 'rgba(255,252,246,0.93)', 'rgba(212,178,140,0.4)', 24, 10);
+        drawSoftCard(0, -458, 672, 224, 30, 'rgba(255,252,246,0.93)', 'rgba(212,178,140,0.4)', 24, 10);
       }
       // 阳光微尘粒子（home & play）
       if (kind === 'home' || kind === 'play') {
@@ -1825,7 +1828,7 @@
           spawnRipple(c.x, c.y, 72, [234, 128, 108]);
           burstParticles({ x: c.x, y: c.y + 34 }, 6, 'heart');
           burstParticles({ x: c.x, y: c.y + 28 }, 3, 'note');
-          spawnFloat(c.x, c.y + 84, `+${PET_BOND_XP} 亲密度`, [232, 114, 122]);
+          spawnFloat(c.x, c.y + 108, `+${PET_BOND_XP} 亲密度`, [232, 114, 122]);
         });
       });
 
@@ -2195,8 +2198,9 @@
 
         const artList = CARD_ART[lv.name.replace(/[!！?？。.，,、\s]+$/, '')];
         if (artList) {
-          const single = artList.length === 1, sz = single ? 52 : 24;
-          const acx = cx + CARD_W / 2 - 12 - sz / 2, acy = cy - CARD_H / 2 + 14 + sz / 2, half = Math.round(sz * 0.54);
+          const single = artList.length === 1, sz = single ? 52 : 24, half = Math.round(sz * 0.56);
+          const acx = single ? cx + CARD_W / 2 - 14 - sz / 2 : cx + CARD_W / 2 - 16 - sz / 2 - half;
+          const acy = single ? cy - CARD_H / 2 + 16 + sz / 2 : cy - CARD_H / 2 + 16 + sz / 2 + half;
           const spots = single ? [{ x: acx, y: acy }] : [
             { x: acx - half, y: acy + half }, { x: acx + half, y: acy + half },
             { x: acx - half, y: acy - half }, { x: acx + half, y: acy - half },
@@ -2814,7 +2818,7 @@
       if (!hintText) return;
       const lines = wrapTextLines(hintText, 596, 17, '600', 2);
       const bh = lines.length > 1 ? 64 : 44;
-      const y = Math.max(-604, -visH / 2 + bh / 2 + 12);
+      const y = Math.max(-632, -visH / 2 + bh / 2 + 16);
       drawSoftCard(0, y, 644, bh, bh / 2, 'rgba(91, 58, 41, 0.92)', 'rgba(255,253,248,0.22)', 14, 4);
       drawText(lines.join('\n'), 0, y, 17, '#fffdf8', '600', 'center', 24);
     }

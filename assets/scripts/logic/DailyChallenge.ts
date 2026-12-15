@@ -8,6 +8,7 @@
  */
 import type { BinSpec, ItemSpec, LevelData } from './Types';
 import { validateLevel } from './LevelValidator';
+import { computeBlockers } from './Occlusion';
 import { solveLevel } from './Solver';
 
 /** 固定 6 大分类及其对应物品类型（与 Palette.ts / 资源目录完全一致） */
@@ -408,10 +409,11 @@ export function buildNightmareLevel(base: LevelData): LevelData {
     if (solveLevel(lv, 20000).verdict !== 'solvable') delete lv.lockedSlotBins;
   }
 
-  // 2. 额外扣 3 个煤球纸箱陷阱（一定保持可解）
+  // 2. 额外扣 3 个煤球纸箱陷阱（仅扣在未被压住的顶层物品上，清爽不遮挡且一定可解）
+  const blockers = computeBlockers(lv.items);
   let boxed = 0;
-  for (let i = 0; i < lv.items.length && boxed < 3; i++) {
-    if (!lv.items[i].boxTrap && !lv.items[i].mystery && (lv.items[i].tangle || 0) === 0) {
+  for (let i = lv.items.length - 1; i >= 0 && boxed < 3; i--) {
+    if (blockers[i].length === 0 && !lv.items[i].boxTrap && !lv.items[i].mystery && (lv.items[i].tangle || 0) === 0) {
       lv.items[i].boxTrap = true;
       boxed += 1;
     }

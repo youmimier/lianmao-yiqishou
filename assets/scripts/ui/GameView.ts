@@ -298,6 +298,7 @@ export class GameView extends Component {
 
   private adLoading = false;
   private showSettings = false;
+  private showPrivacy = false;
   private diaryCatId = '';
   private confirmReset = false;
   private appHidden = false;
@@ -366,7 +367,7 @@ export class GameView extends Component {
 
   private isGamePaused(): boolean {
     if (this.screen !== 'play') return true;
-    if (this.showSettings || this.adLoading || this.appHidden) return true;
+    if (this.showSettings || this.showPrivacy || this.adLoading || this.appHidden) return true;
     if (!this.state || this.state.status !== 'playing') return true;
     return false;
   }
@@ -514,6 +515,7 @@ export class GameView extends Component {
 
   private leavePlayCleanup() {
     this.showSettings = false;
+    this.showPrivacy = false;
     this.diaryCatId = '';
     this.confirmReset = false;
     this.clearHint();
@@ -670,6 +672,7 @@ export class GameView extends Component {
     this.catfightFlyTimer = 0;
     this.adLoading = false;
     this.showSettings = false;
+    this.showPrivacy = false;
     this.confirmReset = false;
     if (this.companionCatNode && isValid(this.companionCatNode, true)) {
       this.companionCatNode.removeFromParent();
@@ -2565,6 +2568,10 @@ export class GameView extends Component {
       this.drawSplashCompliance(this.overlayLayer);
       return;
     }
+    if (this.showPrivacy) {
+      this.drawPrivacyModal(this.overlayLayer);
+      return;
+    }
     if (this.showSettings) {
       this.drawSettings(this.overlayLayer);
       return;
@@ -2781,7 +2788,10 @@ export class GameView extends Component {
     this.makeMiniButton(card, '用户隐私保护指引', -122, y, 224, 44, () => {
       AudioManager.play('tap');
       openPrivacyContract((ok) => {
-        if (!ok) this.flashHint('微信小游戏真机环境中可打开平台隐私保护指引');
+        if (!ok) {
+          this.showPrivacy = true;
+          this.renderOverlay();
+        }
       });
     });
     this.makeMiniButton(card, '复制联系邮箱', 122, y, 224, 44, () => {
@@ -2817,7 +2827,51 @@ export class GameView extends Component {
     this.makeButton(card, '完成', 0, -cardH / 2 + 54, 260, 66, () => {
       AudioManager.play('tap');
       this.showSettings = false;
+      this.showPrivacy = false;
       this.confirmReset = false;
+      this.renderOverlay();
+    });
+  }
+
+  private drawPrivacyModal(root: Node) {
+    const vis = this.visibleSize();
+    const maskW = vis.w + 200;
+    const maskH = vis.h + 200;
+    const mask = this.makeNode('privacyMask', root, 0, 0, maskW, maskH);
+    const mg = mask.addComponent(Graphics);
+    mg.fillColor = new Color(64, 46, 34, 130);
+    mg.rect(-maskW / 2, -maskH / 2, maskW, maskH);
+    mg.fill();
+    mask.on(Node.EventType.TOUCH_END, (ev: EventTouch) => {
+      ev.propagationStopped = true;
+      this.showPrivacy = false;
+      this.renderOverlay();
+    });
+
+    const cardW = 584;
+    const cardH = 720;
+    const card = this.makeNode('privacyCard', root, 0, 10, cardW, cardH);
+    this.drawSoftCardGraphics(card, cardW, cardH, 32, [255, 253, 248], 255, COLOR.wood, 100);
+    card.on(Node.EventType.TOUCH_END, (ev: EventTouch) => {
+      ev.propagationStopped = true;
+    });
+
+    this.makeLabel(card, '用户隐私保护指引', 0, cardH / 2 - 52, 30, COLOR.text, 520);
+    this.makeLabel(card, '《' + GAME_CONFIG.gameName + '》 · ' + GAME_CONFIG.copyrightHolder, 0, cardH / 2 - 96, 17, COLOR.brown, 520);
+
+    const body =
+      '一、不收集个人信息声明\n' +
+      '本游戏为纯单机休闲小游戏，不收集、不存储、不上传您的微信号、昵称、头像、手机号、地理位置、相册或好友关系等任何个人隐私信息。\n\n' +
+      '二、本地存档说明\n' +
+      '您的关卡进度、星级与音效设置仅保存在当前设备的本地缓存中，卸载小游戏或在设置页点击“重置游戏进度”即可全部清除。\n\n' +
+      '三、开发者联系方式\n' +
+      '如对本隐私保护指引有任何疑问或建议，请联系邮箱：' + GAME_CONFIG.contactEmail;
+
+    this.makeLabel(card, body, 0, 14, 19, COLOR.text, 500, 30, true, 'left');
+
+    this.makeButton(card, '我知道了', 0, -cardH / 2 + 58, 260, 64, () => {
+      AudioManager.play('tap');
+      this.showPrivacy = false;
       this.renderOverlay();
     });
   }

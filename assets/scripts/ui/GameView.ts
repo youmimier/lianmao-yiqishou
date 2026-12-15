@@ -74,6 +74,7 @@ const CAT_DRAW_SIZE = 94;
 const LEVELS_PER_PAGE = 8;
 const MAX_HINTS_PER_LEVEL = 3;
 const ACHIEVE_PER_PAGE = 4;
+const NAP_WAKE_SECONDS = 14;
 
 function catHomeAt(i: number, n: number): { x: number; y: number } {
   const k = Math.max(1, n);
@@ -89,9 +90,9 @@ const LEVEL_TIPS: { [levelId: number]: string } = {
   2: '暂时没有对应箱子时，物品会先放进底部暂存槽',
   3: '箱子装满自动换新，底部「撤回 / 提示 / 整理」随时可用',
   4: '奥利奥首次来巡逻捣乱！它走近或抬爪时，快点猫赶走它！',
-  5: '新机关「神秘盲盒」：封口纸箱要挪开上层物品才能拆箱揭晓！',
+  5: '新机关「神秘盲盒」：点问号箱可先摇盒探类别，移开上方物品即可拆箱！',
   6: '新机关「毛线缠绕」：被橙色毛线缠住的物品，往箱子里收其他物品就能解开！',
-  7: '新机关「懒猫占箱」：箱子上有小猫睡着了！先往其他箱子收满件数吵醒它！',
+  7: '新机关「懒猫占箱」：往其它箱收件立刻吵醒，或等倒计时自然醒来！',
   8: '四只小猫全员巡逻 + 随时大暴走！快点任意一只猫就能拦住！',
 };
 
@@ -226,6 +227,9 @@ export class GameView extends Component {
   private catPoseIndex: { [id: string]: number } = { cow: 0, tux: 0, grey: 0, silver: 0 };
   private state: GameState | null = null;
   private hintsLeft = MAX_HINTS_PER_LEVEL;
+  private lastWarnedSlots = -1;
+  private binNapTimers: number[] = [0, 0, 0];
+  private binLockLabels: (Label | null)[] = [null, null, null];
   private hintMove: Move | null = null;
   private hintBeaconTimer = 0;
   private hintBeaconNode: Node | null = null;
@@ -527,6 +531,9 @@ export class GameView extends Component {
     this.partnerBtnNode = null;
     this.freezeTimerLabel = null;
     this.catFreezeTimer = 0;
+    this.lastWarnedSlots = -1;
+    this.binNapTimers = [0, 0, 0];
+    this.binLockLabels = [null, null, null];
     for (const v of this.catViews) if (v.node.active) v.node.active = false;
   }
 
@@ -632,6 +639,9 @@ export class GameView extends Component {
     this.speedElapsed = 0;
     this.speedTimerLabel = null;
     this.hintsLeft = MAX_HINTS_PER_LEVEL;
+    this.lastWarnedSlots = -1;
+    this.binNapTimers = state.bins.positions.map((_, p) => (state.bins.lockCount(p) > 0 ? NAP_WAKE_SECONDS : 0));
+    this.binLockLabels = [null, null, null];
     this.lastBinEntries = state.bins.positions.slice();
     this.binPopAnims = [];
     this.clearHint();
@@ -802,6 +812,46 @@ export class GameView extends Component {
       return;
     }
 
+    // 懒猫占箱自然睡醒倒计时：既可往其它箱收件立刻吵醒，也会随倒计时自然翻身醒来
+    if (!this.isGamePaused() && this.state && this.state.status === 'playing') {
+      const q = this.state.bins;
+      let wokeAny = false;
+      for (let p = 0; p < q.visible; p++) {
+        const lockLeft = q.lockCount(p);
+        if (lockLeft > 0) {
+          if (!this.binNapTimers[p] || this.binNapTimers[p] <= 0) {
+            this.binNapTimers[p] = NAP_WAKE_SECONDS;
+          }
+          const prevSec = Math.ceil(this.binNapTimers[p]);
+          this.binNapTimers[p] = Math.max(0, this.binNapTimers[p] - dt);
+          const curSec = Math.ceil(this.binNapTimers[p]);
+          const lbl = this.binLockLabels[p];
+          if (curSec !== prevSec && lbl && isValid(lbl.node, true)) {
+            lbl.string = '收别类' + lockLeft + '件 · ' + curSec + 's';
+          }
+          if (this.binNapTimers[p] <= 0) {
+            const wakeRes = this.state.wakeLockedBinStep(p);
+            const bPos = this.binScreenPos(p);
+            this.binPopAnims.push({ binIndex: p, t: 0, dur: 0.3 });
+            this.spawnRipple(bPos.x, bPos.y, 78, wakeRes.woke ? COLOR.sage : COLOR.honey);
+            this.burstParticles(bPos, wakeRes.woke ? 8 : 5);
+            this.spawnFloatText(
+              bPos.x,
+              bPos.y + 44,
+              wakeRes.woke ? '懒猫睡醒离开啦!' : '懒猫翻身! 剩' + wakeRes.remainingLock + '件',
+              wakeRes.woke ? COLOR.sage : COLOR.honey,
+            );
+            AudioManager.play('pet');
+            this.binNapTimers[p] = wakeRes.remainingLock > 0 ? NAP_WAKE_SECONDS : 0;
+            wokeAny = true;
+          }
+        } else {
+          this.binNapTimers[p] = 0;
+        }
+      }
+      if (wokeAny) this.refresh();
+    }
+
     // 极速 60 秒倒计时推进
     if (this.isSpeedRushMode && !this.isGamePaused() && this.state && this.state.status === 'playing' && this.speedTimeLeft > 0) {
       this.speedTimeLeft = Math.max(0, this.speedTimeLeft - dt);
@@ -940,14 +990,17 @@ export class GameView extends Component {
     this.lastBinEntries = state.bins.positions.slice();
     AudioManager.play('pick');
     vibrateLight(SaveManager.get().hapticOn, 'light');
+    this.spawnRipple(-196, ASSIST_Y, 54, [78, 146, 204]);
+    this.spawnFloatText(-196, ASSIST_Y + 34, '已撤回! 剩' + state.undosLeft + '次', [54, 108, 156]);
     this.refresh();
+    this.checkSlotSpaceWarning();
     const spec = state.items[restoredIdx];
     if (spec && state.itemStatus[restoredIdx] === 'board') {
       const p = this.itemScreenPos(spec);
       this.popItem(p, spec.type, itemW(spec) * ROOM_SCALE * ITEM_DRAW_SCALE);
-      this.spawnFloatText(p.x, p.y + 42, '已撤回', COLOR.brown);
+      this.spawnFloatText(p.x, p.y + 42, '已撤回', [54, 108, 156]);
     }
-    this.flashHint('已撤回上一步（剩余 ' + state.undosLeft + ' 次）');
+    this.flashHint('已撤回上一步，物品已放回原位（剩余 ' + state.undosLeft + ' 次）');
   }
 
   private onTapSmartHint() {
@@ -971,15 +1024,17 @@ export class GameView extends Component {
     this.hintBeaconTimer = 3.2;
     AudioManager.play('drop');
     vibrateLight(SaveManager.get().hapticOn, 'light');
+    this.spawnRipple(0, ASSIST_Y, 54, [236, 158, 42]);
+    this.spawnFloatText(0, ASSIST_Y + 34, '金圈指路! 剩' + this.hintsLeft + '次', [172, 102, 22]);
     if (move.type === 'slot') {
       const idx = state.slots.slots[move.index];
       const name = idx >= 0 ? ITEM_NAME[state.items[idx].type] || '暂存物品' : '暂存物品';
-      this.flashHint('提示：把暂存槽里的「' + name + '」收进箱子！', 2.8);
+      this.flashHint('提示：把暂存槽里的「' + name + '」收进箱子！（剩 ' + this.hintsLeft + ' 次）', 2.8);
     } else {
       const spec = state.items[move.index];
       const name = ITEM_NAME[spec.type] || '这件物品';
       const toBin = state.bins.canAccept(spec.category);
-      this.flashHint('提示：先点金圈里的「' + name + '」' + (toBin ? '直接入箱！' : '腾出下层空间！'), 2.8);
+      this.flashHint('提示：先点金圈里的「' + name + '」' + (toBin ? '直接入箱！' : '腾出下层空间！') + '（剩 ' + this.hintsLeft + ' 次）', 2.8);
     }
     this.refresh();
   }
@@ -1002,6 +1057,8 @@ export class GameView extends Component {
     }
     AudioManager.play('combo');
     vibrateLight(SaveManager.get().hapticOn, 'medium');
+    this.spawnRipple(196, ASSIST_Y, 58, COLOR.sage);
+    this.spawnFloatText(196, ASSIST_Y + 34, '安全洗牌! 剩' + state.shufflesLeft + '次', [56, 128, 68]);
     this.catfightFlying = [];
     for (const m of moves) {
       const spec = state.items[m.itemIndex];
@@ -1018,7 +1075,7 @@ export class GameView extends Component {
     }
     this.catfightFlyTimer = FX_FLY_DUR + 0.03;
     this.spawnFloatText(0, 20, '整理洗牌！', COLOR.sage);
-    this.flashHint('已重新整理地毯，把需要的物品翻到上层啦！');
+    this.flashHint('已重新整理地毯，把需要的物品翻到上层啦！（剩 ' + state.shufflesLeft + ' 次）');
     this.refresh();
   }
 
@@ -1036,13 +1093,17 @@ export class GameView extends Component {
     const r = this.state.tapItem(i);
 
     if (!r.ok) {
-      AudioManager.play('tap');
       vibrateLight(SaveManager.get().hapticOn, 'light');
-      this.spawnRipple(from.x, from.y, 44, COLOR.coral);
-      if (r.reason === 'blocked') {
-        this.flashHint('被压住了，先收走闪红圈的上方物品');
+      if (r.reason === 'blocked' && this.state.isMysteryHidden(i)) {
+        // 问号盲盒零成本摇盒探测：透出局部类别线索并在纸箱上盖类别角标，不再纯靠盲猜！
+        this.state.peekMysteryItem(i);
+        const catSt = styleOf(spec.category);
+        const shortChar = catSt.name.slice(0, 1);
+        AudioManager.play('pick');
+        this.spawnRipple(from.x, from.y, 58, catSt.color);
         this.wiggleItem(from, spec.type, size);
-        // 高亮真正压住它的上方物品，一眼看清该先拿谁
+        this.spawnFloatText(from.x, from.y + 42, '像【' + shortChar + '类】!', catSt.color);
+        this.flashHint('摇了摇盲盒…感觉是【' + catSt.name + '】物品！移开红圈物品即可拆箱', 3.4);
         const blockers = this.state.blockers[i] || [];
         for (const bi of blockers) {
           if (this.state.itemStatus[bi] === 'board') {
@@ -1050,14 +1111,30 @@ export class GameView extends Component {
             this.spawnRipple(bp.x, bp.y, 58, COLOR.coral);
           }
         }
-      } else if (r.reason === 'tangled') {
-        const left = this.state.tangleOf(i);
-        this.flashHint('被毛线缠住啦！往箱子里再收 ' + left + ' 件物品就能解开~');
-        this.wiggleItem(from, spec.type, size);
-      } else if (r.reason === 'slot-full') {
-        const name = ITEM_NAME[spec.type] || '这件';
-        this.flashHint('「' + name + '」没对应箱子，且暂存槽已满');
-        this.wiggleItem(from, spec.type, size);
+        this.refresh();
+      } else {
+        AudioManager.play('tap');
+        this.spawnRipple(from.x, from.y, 44, COLOR.coral);
+        if (r.reason === 'blocked') {
+          this.flashHint('被压住了，先收走闪红圈的上方物品');
+          this.wiggleItem(from, spec.type, size);
+          // 高亮真正压住它的上方物品，一眼看清该先拿谁
+          const blockers = this.state.blockers[i] || [];
+          for (const bi of blockers) {
+            if (this.state.itemStatus[bi] === 'board') {
+              const bp = this.itemScreenPos(this.state.items[bi]);
+              this.spawnRipple(bp.x, bp.y, 58, COLOR.coral);
+            }
+          }
+        } else if (r.reason === 'tangled') {
+          const left = this.state.tangleOf(i);
+          this.flashHint('被毛线缠住啦！往箱子里再收 ' + left + ' 件物品就能解开~');
+          this.wiggleItem(from, spec.type, size);
+        } else if (r.reason === 'slot-full') {
+          const name = ITEM_NAME[spec.type] || '这件';
+          this.flashHint('「' + name + '」没对应箱子，且暂存槽已满');
+          this.wiggleItem(from, spec.type, size);
+        }
       }
       if (this.cat) this.cat.nudge('curious');
       return;
@@ -1107,6 +1184,7 @@ export class GameView extends Component {
 
     this.detectBinSwaps();
     this.refresh();
+    this.checkSlotSpaceWarning();
 
     if (r.target !== undefined) {
       const to = r.kind === 'bin' ? this.binScreenPos(r.target) : this.slotScreenPos(r.target);
@@ -1215,6 +1293,7 @@ export class GameView extends Component {
 
     this.detectBinSwaps();
     this.refresh();
+    this.checkSlotSpaceWarning();
 
     if (r.target !== undefined) {
       const to = this.binScreenPos(r.target);
@@ -1292,12 +1371,30 @@ export class GameView extends Component {
     }
   }
 
+  /** 暂存槽提前空间预警：只剩最后 1 格时主动弹出黄色提醒，避免毫无预期地陷入死局 */
+  private checkSlotSpaceWarning() {
+    if (!this.state || this.state.status !== 'playing') return;
+    const used = this.state.slots.used;
+    const cap = this.state.slots.capacity;
+    if (used < cap - 1) {
+      this.lastWarnedSlots = -1;
+      return;
+    }
+    if (used === cap - 1 && this.lastWarnedSlots !== used) {
+      this.lastWarnedSlots = used;
+      this.spawnRipple(0, SLOT_Y, 108, [236, 174, 42]);
+      this.spawnFloatText(0, SLOT_Y + 64, '注意！仅剩最后 1 格!', [206, 128, 18]);
+      this.flashHint('暂存槽只剩最后 1 格！优先直收进箱，或用下方撤回 / 整理', 3.4);
+    }
+  }
+
   private detectBinSwaps() {
     if (!this.state) return;
     const cur = this.state.bins.positions;
     for (let p = 0; p < cur.length; p++) {
       if (cur[p] !== this.lastBinEntries[p] && cur[p] >= 0) {
         this.binPopAnims.push({ binIndex: p, t: 0, dur: 0.26 });
+        this.binNapTimers[p] = this.state.bins.lockCount(p) > 0 ? NAP_WAKE_SECONDS : 0;
       }
     }
     this.lastBinEntries = cur.slice();
@@ -1408,6 +1505,7 @@ export class GameView extends Component {
     this.flashHint(prof.name + '释放【' + res.skillName + '】：' + prof.partnerSkill.desc, 3.2);
     this.detectBinSwaps();
     this.refresh();
+    this.checkSlotSpaceWarning();
   }
 
   private recordWin() {
@@ -1624,6 +1722,7 @@ export class GameView extends Component {
             }
           }
           if (sk.lockedBinPos >= 0) {
+            this.binNapTimers[sk.lockedBinPos] = NAP_WAKE_SECONDS;
             const bp = this.binScreenPos(sk.lockedBinPos);
             this.spawnRipple(bp.x, bp.y, 84, COLOR.coral);
             this.burstParticles(bp, 8);
@@ -3687,6 +3786,7 @@ export class GameView extends Component {
 
   private drawBins(root: Node, state: GameState) {
     const q = state.bins;
+    this.binLockLabels = [null, null, null];
     const gap = 20;
     const totalW = q.visible * BIN_W + (q.visible - 1) * gap;
     for (let p = 0; p < q.visible; p++) {
@@ -3720,7 +3820,11 @@ export class GameView extends Component {
         if (t) t.setContentSize(BIN_H - 2, BIN_H - 2);
 
         if (lockLeft > 0) {
-          // 懒猫趴在箱子上打盹！
+          if (!this.binNapTimers[p] || this.binNapTimers[p] <= 0) {
+            this.binNapTimers[p] = NAP_WAKE_SECONDS;
+          }
+          const sec = Math.max(1, Math.ceil(this.binNapTimers[p]));
+          // 懒猫趴在箱子上打盹！明确展示「睡着啦 Zzz」与双路径唤醒倒计时
           const napSf = this.catFrames['silver_walk'] || this.catFrames['tux_idle'] || this.catFrames['idle'];
           if (napSf) {
             const nap = this.makeNode('napCat', n, 0, 26, 86, 86);
@@ -3730,22 +3834,37 @@ export class GameView extends Component {
             const nt = nap.getComponent(UITransform);
             if (nt) nt.setContentSize(86, 86);
           }
-          const pill = this.makeNode('lockPill', n, 0, -BIN_H / 2 + 10, 140, 28);
+          const zzz = this.makeNode('napZzz', n, 46, 56, 76, 22);
+          const zg = zzz.addComponent(Graphics);
+          zg.fillColor = new Color(255, 248, 232, 242);
+          zg.roundRect(-38, -11, 76, 22, 11);
+          zg.fill();
+          zg.strokeColor = rgb(COLOR.coral, 185);
+          zg.lineWidth = 1.4;
+          zg.roundRect(-38, -11, 76, 22, 11);
+          zg.stroke();
+          this.makeLabel(zzz, '打盹 Zzz', 0, 0, 12, COLOR.coral, 70);
+
+          const pill = this.makeNode('lockPill', n, 0, -BIN_H / 2 + 10, 166, 28);
           const pg = pill.addComponent(Graphics);
-          pg.fillColor = rgb([253, 232, 224], 250);
-          pg.roundRect(-70, -14, 140, 28, 14);
+          pg.fillColor = rgb([255, 242, 232], 252);
+          pg.roundRect(-83, -14, 166, 28, 14);
           pg.fill();
-          pg.strokeColor = rgb(COLOR.coral, 210);
-          pg.lineWidth = 1.6;
-          pg.roundRect(-70, -14, 140, 28, 14);
+          pg.strokeColor = rgb(COLOR.coral, 220);
+          pg.lineWidth = 1.8;
+          pg.roundRect(-83, -14, 166, 28, 14);
           pg.stroke();
-          this.makeLabel(pill, '再收' + lockLeft + '件醒来', 0, 0, 15, COLOR.coral, 132);
+          const lockLblNode = this.makeLabel(pill, '收别类' + lockLeft + '件 · ' + sec + 's', 0, 0, 14, COLOR.coral, 158);
+          this.binLockLabels[p] = lockLblNode.getComponent(Label);
           n.on(Node.EventType.TOUCH_END, (ev: EventTouch) => {
             if (this.isGamePaused()) return;
             ev.propagationStopped = true;
             AudioManager.play('pet');
             this.shakeBin(p);
-            this.flashHint('懒猫趴在「' + styleOf(spec.category).name + '」上睡着啦！先往别的箱子收 ' + lockLeft + ' 件吵醒它~', 2.6);
+            this.flashHint(
+              '懒猫占着「' + styleOf(spec.category).name + '」打盹！① 往其它箱收 ' + lockLeft + ' 件立刻吵醒 ② 等 ' + Math.max(1, Math.ceil(this.binNapTimers[p])) + ' 秒自然睡醒 ③ 5连收/汤圆大招一键唤醒',
+              3.8,
+            );
           });
         } else {
           const pill = this.makeNode('count', n, 0, -BIN_H / 2 + 10, 106, 26);
@@ -3841,11 +3960,12 @@ export class GameView extends Component {
       const blocked = state.isBlocked(i);
       const tangle = state.tangleOf(i);
       const mysteryHidden = state.isMysteryHidden(i);
+      const mysteryPeeked = state.isMysteryPeeked(i);
       const boxTrap = state.isBoxTrapped(i);
       const matchable = !blocked && !boxTrap && tangle <= 0 && !locked && state.bins.canAccept(spec.category);
       const key =
         Math.round(spec.x) + ',' + Math.round(spec.y) + ',' + spec.layer + ',' +
-        (blocked ? 1 : 0) + ',' + (locked ? 1 : 0) + ',' + (matchable ? 1 : 0) + ',' + tangle + ',' + (mysteryHidden ? 1 : 0) + ',' + (boxTrap ? 1 : 0);
+        (blocked ? 1 : 0) + ',' + (locked ? 1 : 0) + ',' + (matchable ? 1 : 0) + ',' + tangle + ',' + (mysteryHidden ? 1 : 0) + ',' + (mysteryPeeked ? 1 : 0) + ',' + (boxTrap ? 1 : 0);
 
       const entry = this.boardCache.get(i);
       if (entry && entry.node.isValid && entry.stateKey === key) {
@@ -3862,7 +3982,7 @@ export class GameView extends Component {
       const h = itemH(spec) * ROOM_SCALE * ITEM_DRAW_SCALE;
       const p = roomToDesign(spec.x, spec.y);
       const n = this.makeNode('item' + i, this.boardLayer, p.x, p.y, w, h);
-      this.drawItemBody(n, spec.category, spec.type, w, h, blocked, spec.key === true, locked, false, true, spec.layer, matchable, mysteryHidden, tangle, spec.magnet === true, boxTrap);
+      this.drawItemBody(n, spec.category, spec.type, w, h, blocked, spec.key === true, locked, false, true, spec.layer, matchable, mysteryHidden, tangle, spec.magnet === true, boxTrap, mysteryPeeked);
       n.on(Node.EventType.TOUCH_END, (ev: EventTouch) => {
         ev.propagationStopped = true;
         this.onTapItem(i);
@@ -3895,6 +4015,7 @@ export class GameView extends Component {
     tangleCount = 0,
     isMagnet = false,
     boxTrap = false,
+    mysteryPeeked = false,
   ) {
     // 1. 有机柔和底影 / 光晕（无方形边框！）
     if (withShadow || matchableCue || readyHighlight) {
@@ -3923,23 +4044,37 @@ export class GameView extends Component {
       }
     }
 
-    // 2A. 神秘盲盒纸箱（被压住未揭晓时以暖牛皮封口包裹呈现）
+    // 2A. 神秘盲盒纸箱（被压住未揭晓时以暖牛皮封口包裹呈现；点一下可摇盒探测类别并盖彩色提示角标！）
     if (mysteryHidden) {
       const boxSz = Math.round(Math.min(w, h) * 0.78);
+      const catSt = styleOf(category);
       const parcel = this.makeNode('mysteryBox', n, 0, 0, boxSz, boxSz);
       const pg = parcel.addComponent(Graphics);
       pg.fillColor = new Color(196, 158, 114, 240);
       pg.roundRect(-boxSz / 2, -boxSz / 2, boxSz, boxSz, 16);
       pg.fill();
-      pg.strokeColor = new Color(132, 94, 62, 210);
-      pg.lineWidth = 2;
+      pg.strokeColor = mysteryPeeked ? rgb(catSt.color, 245) : new Color(132, 94, 62, 210);
+      pg.lineWidth = mysteryPeeked ? 3 : 2;
       pg.roundRect(-boxSz / 2, -boxSz / 2, boxSz, boxSz, 16);
       pg.stroke();
-      // 封箱纸胶带横条
-      pg.fillColor = new Color(246, 232, 202, 215);
+      // 封箱纸胶带横条（摇盒探测后自动透出对应箱子类别色）
+      pg.fillColor = mysteryPeeked ? rgb(catSt.color, 210) : new Color(246, 232, 202, 215);
       pg.rect(-boxSz / 2 + 4, -8, boxSz - 8, 16);
       pg.fill();
       this.makeLabel(parcel, '?', 0, 0, 34, COLOR.text, boxSz);
+      if (mysteryPeeked) {
+        // 放左上角（上层遮挡物多偏右下，左上角始终露出），一眼看清探测出的类别！
+        const clue = this.makeNode('peekClue', n, -boxSz * 0.34, boxSz * 0.34, 30, 30);
+        const cg = clue.addComponent(Graphics);
+        cg.fillColor = rgb(catSt.color, 250);
+        cg.circle(0, 0, 14);
+        cg.fill();
+        cg.strokeColor = rgb(COLOR.cream, 245);
+        cg.lineWidth = 2;
+        cg.circle(0, 0, 14);
+        cg.stroke();
+        this.makeLabel(clue, catSt.name.slice(0, 1), 0, 0, 14, [255, 253, 249], 26);
+      }
       return;
     }
 
@@ -4075,28 +4210,34 @@ export class GameView extends Component {
     const labelY = SLOT_Y + size / 2 + 26;
 
     const used = state.slots.used;
-    const danger = used >= cap - 1;
-    const labelColor: [number, number, number] = used >= cap
+    const isFull = used >= cap;
+    const isAlmostFull = used === cap - 1;
+    const labelColor: [number, number, number] = isFull
       ? COLOR.coral
-      : danger
-        ? COLOR.honey
+      : isAlmostFull
+        ? [206, 128, 18]
         : COLOR.brown;
     const pawTip = state.binsToUnlockSlot > 0 ? '  ·  猫爪封槽(满' + state.binsToUnlockSlot + '箱开)' : '';
-    const warnTip = used >= cap ? '（已满）' : used === cap - 1 ? '（仅剩1格!）' : '';
-    this.makeLabel(root, '暂存槽  ' + used + ' / ' + cap + warnTip + pawTip, 0, labelY, 19, labelColor, 560);
+    const warnTip = isFull ? '（已满!）' : isAlmostFull ? ' · 仅剩最后1格!' : '';
+    this.makeLabel(root, '暂存槽  ' + used + ' / ' + cap + warnTip + pawTip, 0, labelY, 19, labelColor, 580);
 
     const fightLocked = !!this.cat && this.cat.isInputLocked;
 
     for (let s = 0; s < cap; s++) {
       const cx = -totalW / 2 + size / 2 + s * (size + gap);
       const n = this.makeNode('slot' + s, root, cx, SLOT_Y, size, size);
-      // 柔和凹陷米杏口袋（无厚黑框）
+      // 柔和凹陷米杏口袋（剩余最后 1 格时亮起醒目黄色空间预警！）
       const pocket = this.makeNode('pocket', n, 0, 0, size, size);
       const pg = pocket.addComponent(Graphics);
       const idx = state.slots.slots[s];
       const spec = idx >= 0 ? state.items[idx] : null;
       const canPlace = !!(spec && state.bins.canAccept(spec.category) && !fightLocked);
-      pg.fillColor = canPlace ? new Color(230, 246, 228, 225) : new Color(242, 229, 208, 195);
+      const isLastWarnPocket = isAlmostFull && idx < 0;
+      pg.fillColor = canPlace
+        ? new Color(230, 246, 228, 225)
+        : isLastWarnPocket
+          ? new Color(255, 246, 198, 244)
+          : new Color(242, 229, 208, 195);
       pg.roundRect(-size / 2, -size / 2, size, size, 20);
       pg.fill();
       if (canPlace) {
@@ -4104,9 +4245,15 @@ export class GameView extends Component {
         pg.lineWidth = 2.5;
         pg.roundRect(-size / 2, -size / 2, size, size, 20);
         pg.stroke();
-      } else if (danger && idx < 0) {
-        pg.strokeColor = rgb(COLOR.coral, 130);
-        pg.lineWidth = 1.5;
+      } else if (isLastWarnPocket) {
+        pg.strokeColor = new Color(234, 166, 36, 250);
+        pg.lineWidth = 3;
+        pg.roundRect(-size / 2, -size / 2, size, size, 20);
+        pg.stroke();
+        this.makeLabel(n, '最后1格', 0, 0, 15, [196, 120, 14], size - 10);
+      } else if (isFull && idx < 0) {
+        pg.strokeColor = rgb(COLOR.coral, 160);
+        pg.lineWidth = 1.8;
         pg.roundRect(-size / 2, -size / 2, size, size, 20);
         pg.stroke();
       }
@@ -4160,24 +4307,15 @@ export class GameView extends Component {
 
     if (state.status === 'playing' && !fightLocked) {
       const showAd = state.canGrantTemporarySlots() && this.canShowAdEntry() && !this.adLoading;
-      const undoText = '撤回 ' + state.undosLeft;
-      const hintText = '提示 ' + this.hintsLeft;
-      const shufText = '整理 ' + state.shufflesLeft;
-      const uFill: [number, number, number] = state.undosLeft > 0 ? [255, 252, 246] : [242, 236, 228];
-      const uCol: [number, number, number] = state.undosLeft > 0 ? COLOR.text : COLOR.wood;
-      const hFill: [number, number, number] = this.hintsLeft > 0 ? [255, 252, 246] : [242, 236, 228];
-      const hCol: [number, number, number] = this.hintsLeft > 0 ? COLOR.text : COLOR.wood;
-      const sFill: [number, number, number] = state.shufflesLeft > 0 ? [255, 252, 246] : [242, 236, 228];
-      const sCol: [number, number, number] = state.shufflesLeft > 0 ? COLOR.text : COLOR.wood;
       if (showAd) {
-        this.makeMiniButton(root, undoText, -234, ASSIST_Y, 144, 38, () => this.onTapUndo(), uFill, uCol);
-        this.makeMiniButton(root, hintText, -78, ASSIST_Y, 144, 38, () => this.onTapSmartHint(), hFill, hCol);
-        this.makeMiniButton(root, shufText, 78, ASSIST_Y, 144, 38, () => this.onTapShuffle(), sFill, sCol);
-        this.makeMiniButton(root, '广告+1格', 234, ASSIST_Y, 144, 38, () => this.onWatchAd(), [254, 236, 198], COLOR.caramel);
+        this.makeAssistButton(root, '撤回', state.undosLeft, -234, ASSIST_Y, 144, 42, [234, 245, 254], [116, 170, 214], [54, 108, 156], [78, 146, 204], () => this.onTapUndo());
+        this.makeAssistButton(root, '提示', this.hintsLeft, -78, ASSIST_Y, 144, 42, [255, 246, 218], [234, 174, 62], [172, 102, 22], [236, 158, 42], () => this.onTapSmartHint());
+        this.makeAssistButton(root, '整理', state.shufflesLeft, 78, ASSIST_Y, 144, 42, [234, 248, 236], [118, 186, 126], [56, 128, 68], [96, 176, 106], () => this.onTapShuffle());
+        this.makeMiniButton(root, '广告+1格', 234, ASSIST_Y, 144, 42, () => this.onWatchAd(), [254, 236, 198], COLOR.caramel);
       } else {
-        this.makeMiniButton(root, undoText, -196, ASSIST_Y, 174, 40, () => this.onTapUndo(), uFill, uCol);
-        this.makeMiniButton(root, hintText, 0, ASSIST_Y, 174, 40, () => this.onTapSmartHint(), hFill, hCol);
-        this.makeMiniButton(root, shufText, 196, ASSIST_Y, 174, 40, () => this.onTapShuffle(), sFill, sCol);
+        this.makeAssistButton(root, '撤回', state.undosLeft, -196, ASSIST_Y, 176, 44, [234, 245, 254], [116, 170, 214], [54, 108, 156], [78, 146, 204], () => this.onTapUndo());
+        this.makeAssistButton(root, '提示', this.hintsLeft, 0, ASSIST_Y, 176, 44, [255, 246, 218], [234, 174, 62], [172, 102, 22], [236, 158, 42], () => this.onTapSmartHint());
+        this.makeAssistButton(root, '整理', state.shufflesLeft, 196, ASSIST_Y, 176, 44, [234, 248, 236], [118, 186, 126], [56, 128, 68], [96, 176, 106], () => this.onTapShuffle());
       }
     }
   }
@@ -4374,6 +4512,48 @@ export class GameView extends Component {
     const ol = n.addComponent(LabelOutline);
     ol.color = rgb(outlineColor);
     ol.width = outlineW;
+    return n;
+  }
+
+  /** 分色层次感策略按钮（独立底色 + 圆形剩余次数角标，区分撤回/提示/整理三大功能） */
+  private makeAssistButton(
+    parent: Node,
+    title: string,
+    count: number,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    fill: [number, number, number],
+    borderCol: [number, number, number],
+    textCol: [number, number, number],
+    badgeCol: [number, number, number],
+    onClick: () => void,
+  ): Node {
+    const active = count > 0;
+    const bgFill: [number, number, number] = active ? fill : [242, 237, 230];
+    const bdCol: [number, number, number] = active ? borderCol : [198, 188, 176];
+    const lblCol: [number, number, number] = active ? textCol : [162, 150, 138];
+    const dotCol: [number, number, number] = active ? badgeCol : [188, 178, 166];
+
+    const n = this.makeNode('assist_' + title, parent, x, y, w, h);
+    this.drawSoftCardGraphics(n, w, h, h / 2, bgFill, 246, bdCol, active ? 195 : 115, active ? 1.8 : 1.4);
+    this.makeLabel(n, title, -16, 0, 19, lblCol, w - 58);
+
+    const badge = this.makeNode('countBadge', n, w / 2 - 26, 0, 26, 26);
+    const bg = badge.addComponent(Graphics);
+    bg.fillColor = rgb(dotCol, 245);
+    bg.circle(0, 0, 12.5);
+    bg.fill();
+    this.makeLabel(badge, String(count), 0, 0, 14, [255, 253, 249], 22);
+
+    n.on(Node.EventType.TOUCH_START, () => n.setScale(this.tmpVec.set(0.94, 0.94, 1)));
+    n.on(Node.EventType.TOUCH_CANCEL, () => n.setScale(this.tmpVec.set(1, 1, 1)));
+    n.on(Node.EventType.TOUCH_END, (ev: EventTouch) => {
+      ev.propagationStopped = true;
+      n.setScale(this.tmpVec.set(1, 1, 1));
+      onClick();
+    });
     return n;
   }
 

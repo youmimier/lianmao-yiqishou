@@ -157,3 +157,29 @@ test('四猫专属捣乱技、出战猫搭档大招、纸箱陷阱与噩梦模�
     60,
   );
 });
+
+test('问号盲盒摇盒探测类别与懒猫占箱倒计时自然唤醒验证', () => {
+  const levelsDir = join(dirname(fileURLToPath(import.meta.url)), '../assets/resources/data/levels');
+  const lv5 = JSON.parse(readFileSync(join(levelsDir, 'level_05.json'), 'utf8'));
+  const g5 = new GameState(lv5);
+  const mIdx = g5.items.findIndex((_, i) => g5.isMysteryHidden(i));
+  assert.ok(mIdx >= 0, '第 5 关应有未揭晓的问号盲盒');
+  assert.equal(g5.isMysteryPeeked(mIdx), false);
+  const pk = g5.peekMysteryItem(mIdx);
+  assert.equal(pk.ok, true);
+  assert.equal(pk.category, g5.items[mIdx].category);
+  assert.equal(g5.isMysteryPeeked(mIdx), true);
+  assert.equal(g5.moveCount, 0, '摇盒探测不消耗步数');
+
+  const lv7 = JSON.parse(readFileSync(join(levelsDir, 'level_07.json'), 'utf8'));
+  const g7 = new GameState(lv7);
+  const lockPos = g7.bins.positions.findIndex((_, p) => g7.bins.lockCount(p) > 0);
+  assert.ok(lockPos >= 0, '第 7 关应有懒猫占箱');
+  const beforeLock = g7.bins.lockCount(lockPos);
+  const step1 = g7.wakeLockedBinStep(lockPos);
+  assert.equal(step1.remainingLock, beforeLock - 1);
+  let last = step1;
+  while (last.remainingLock > 0) last = g7.wakeLockedBinStep(lockPos);
+  assert.equal(last.woke, true);
+  assert.equal(g7.bins.lockCount(lockPos), 0);
+});

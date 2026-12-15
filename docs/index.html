@@ -623,6 +623,8 @@ class GameState {
   itemTangle          ;
   /** 神秘盲盒物品是否已被拆开揭晓 */
   itemRevealed           ;
+  /** 神秘盲盒是否已被玩家点击“摇盒探测”得知所属类别 */
+  itemPeeked           ;
   /** 煤球纸箱陷阱状态(true = 被扣在纸箱下,点一下拍开纸箱再拿取) */
   itemBoxTrap           ;
   /**
@@ -661,6 +663,7 @@ class GameState {
     this.itemTangle = this.items.map((it) => (it.tangle && it.tangle > 0 ? Math.floor(it.tangle) : 0));
     this.blockers = shared ? shared.blockers : computeBlockers(this.items);
     this.itemRevealed = this.items.map((it, idx) => !it.mystery || this.blockers[idx].length === 0);
+    this.itemPeeked = this.items.map(() => false);
     this.itemBoxTrap = this.items.map((it) => it.boxTrap === true);
     this.bins = new BinQueue(level.bins, level.visibleBins);
     const lockSlotBins = level.lockedSlotBins && level.lockedSlotBins > 0 && level.slotCapacity >= 2
@@ -719,6 +722,37 @@ class GameState {
   /** 物品是否处于神秘盲盒未揭晓状态 */
   isMysteryHidden(i        )          {
     return !this.itemRevealed[i] && this.isBlocked(i);
+  }
+
+  /** 神秘盲盒是否已被玩家“摇盒探测”知晓类别 */
+  isMysteryPeeked(i        )          {
+    return this.isMysteryHidden(i) && this.itemPeeked[i] === true;
+  }
+
+  /**
+   * 摇一摇问号盲盒：零消耗探测盲盒内物品的大类（不占暂存槽、不扣步数），
+   * 让玩家能凭局部线索做策略判断，告别纯盲猜！
+   */
+  peekMysteryItem(i        )                                                              {
+    if (this.status !== 'playing') return { ok: false };
+    if (this.itemStatus[i] !== 'board' || !this.isMysteryHidden(i)) return { ok: false };
+    const already = this.itemPeeked[i] === true;
+    this.itemPeeked[i] = true;
+    return { ok: true, category: this.items[i].category, alreadyPeeked: already };
+  }
+
+  /**
+   * 懒猫占箱自然打盹倒计时推进：自然醒来减 1 层锁（到 0 即完全离开），
+   * 与「往其它箱子收物品加速吵醒」组成双渠道唤醒机制。
+   */
+  wakeLockedBinStep(binPos        )                                           {
+    if (this.status !== 'playing') return { woke: false, remainingLock: 0 };
+    const e = this.bins.positions[binPos];
+    if (e === undefined || e < 0 || this.bins.locks[e] <= 0) return { woke: false, remainingLock: 0 };
+    this.bins.locks[e] -= 1;
+    const left = this.bins.locks[e];
+    this.updateStatus();
+    return { woke: left === 0, remainingLock: left };
   }
 
   /** 物品是否正被煤球扣在纸箱陷阱里 */
@@ -4236,6 +4270,7 @@ const GAME_CONFIG = {
     const LEVELS_PER_PAGE = 8;
     const ACHIEVE_PER_PAGE = 4;
     const MAX_HINTS = 3;
+    const NAP_WAKE_SECONDS = 14;
     const PREVIEW_CAT_IDS = ['cow', 'tux', 'grey', 'silver'];
 
     const LEVEL_TIPS = {
@@ -4243,9 +4278,9 @@ const GAME_CONFIG = {
       2: '暂时没有对应箱子时，物品会先放进底部暂存槽',
       3: '箱子装满自动换新，底部「撤回 / 提示 / 整理」随时可用',
       4: '奥利奥首次来巡逻捣乱！它走近或抬爪时，快点猫赶走还能赢小鱼干！',
-      5: '新机关「神秘盲盒」：封口纸箱要挪开上层物品才能拆箱揭晓！',
+      5: '新机关「神秘盲盒」：点问号箱可先摇盒探类别，移开上方物品即可拆箱！',
       6: '新机关「毛线缠绕」：被橙色毛线缠住的物品，往箱子里收其他物品就能解开！',
-      7: '新机关「懒猫占箱」：懒猫趴在箱子上睡着了！先往其他箱子收满件数吵醒它！',
+      7: '新机关「懒猫占箱」：往其它箱收件立刻吵醒，或等倒计时自然醒来！',
       8: '四只小猫全员巡逻 + 随时大暴走！快点任意一只猫就能拦住！',
     };
 
@@ -4557,6 +4592,9 @@ const GAME_CONFIG = {
     let streak = 0;
     let comboBanner = { text: '', t: 0, dur: 0.9 };
     let hintsLeft = MAX_HINTS;
+    let lastWarnedSlots = -1;
+    let binNapTimers = [0, 0, 0];
+    const assistPulse = { undo: 0, hint: 0, shuffle: 0 };
     let hintMove = null, hintBeaconTimer = 0;
     let hintText = '', hintTimer = 0;
     let showSettings = false, confirmReset = false, diaryCatId = '';
@@ -4674,6 +4712,9 @@ const GAME_CONFIG = {
       streak = 0; partnerEnergy = 0; catFreezeTimer = 0;
       lastWinFish = 0; speedTimeLeft = lv.timeLimitSeconds || 0; speedElapsed = 0;
       hintsLeft = MAX_HINTS; hintMove = null; hintBeaconTimer = 0; winElapsed = 0;
+      lastWarnedSlots = -1;
+      binNapTimers = state.bins.positions.map((_, p) => (state.bins.lockCount(p) > 0 ? NAP_WAKE_SECONDS : 0));
+      assistPulse.undo = 0; assistPulse.hint = 0; assistPulse.shuffle = 0;
       lastBinEntries = state.bins.positions.slice();
       fxs.length = 0; floatTexts.length = 0; particles.length = 0; ripples.length = 0; pawPrints.length = 0;
       showSettings = false; confirmReset = false;
@@ -4706,9 +4747,26 @@ const GAME_CONFIG = {
       else flashHint(LEVEL_TIPS[state.level.id] || storyOfLevel(state.level.id).intro, 3.8);
     }
 
+    function checkSlotSpaceWarning() {
+      if (!state || state.status !== 'playing') return;
+      const used = state.slots.used, cap = state.slots.capacity;
+      if (used < cap - 1) { lastWarnedSlots = -1; return; }
+      if (used === cap - 1 && lastWarnedSlots !== used) {
+        lastWarnedSlots = used;
+        spawnRipple(0, SLOT_Y, 114, [236, 174, 42]);
+        spawnFloat(0, SLOT_Y + 66, '注意！仅剩最后 1 格!', [206, 128, 18]);
+        flashHint('⚠ 暂存槽只剩最后 1 格！优先直收进箱，或用下方撤回 / 整理', 3.4);
+      }
+    }
+
     function detectBinSwaps() {
       const cur = state.bins.positions;
-      for (let p = 0; p < cur.length; p++) if (cur[p] !== lastBinEntries[p] && cur[p] >= 0) binPopT[p] = 0.3;
+      for (let p = 0; p < cur.length; p++) {
+        if (cur[p] !== lastBinEntries[p] && cur[p] >= 0) {
+          binPopT[p] = 0.3;
+          binNapTimers[p] = state.bins.lockCount(p) > 0 ? NAP_WAKE_SECONDS : 0;
+        }
+      }
       lastBinEntries = cur.slice();
     }
 
@@ -4810,6 +4868,7 @@ const GAME_CONFIG = {
       }
       if (res.status === 'won') { handleWinRecord(); celebrateWin(); }
       detectBinSwaps();
+      checkSlotSpaceWarning();
       flashHint(`${prof.name}释放【${res.skillName}】：${prof.partnerSkill.desc}`, 3.4);
     }
 
@@ -4870,12 +4929,17 @@ const GAME_CONFIG = {
       const size = itemW(spec) * ROOM_SCALE * ITEM_DRAW_SCALE;
       const r = state.tapItem(i);
       if (!r.ok) {
-        playSfx('tap');
-        spawnRipple(from.x, from.y, 44, [234, 128, 108]);
-        burstParticles(from, 3, 'dust');
-        if (r.reason === 'blocked') {
-          flashHint('被压住了，先收走闪红圈的上方物品');
-          fxs.push({ kind: 'wiggle', type: spec.type, category: spec.category, size, from, to: from, t: 0, dur: 0.22, binIndex: -1, binCompleted: false, spinDir: 1, trailT: 0 });
+        if (r.reason === 'blocked' && state.isMysteryHidden(i)) {
+          // 问号盲盒零成本摇盒探测：透出局部类别线索并在纸箱角标盖章
+          state.peekMysteryItem(i);
+          const catSt = styleOf(spec.category);
+          const shortChar = catSt.name.slice(0, 1);
+          playSfx('pick', 1.15);
+          spawnRipple(from.x, from.y, 60, catSt.color);
+          burstParticles(from, 5, 'sparkle');
+          fxs.push({ kind: 'wiggle', type: spec.type, category: spec.category, size, from, to: from, t: 0, dur: 0.24, binIndex: -1, binCompleted: false, spinDir: 1, trailT: 0 });
+          spawnFloat(from.x, from.y + 44, `像【${shortChar}类】!`, catSt.color);
+          flashHint(`摇了摇盲盒…感觉是【${catSt.name}】物品！移开红圈物品即可拆箱`, 3.4);
           const blockers = state.blockers[i] || [];
           for (const bi of blockers) {
             if (state.itemStatus[bi] === 'board') {
@@ -4883,13 +4947,28 @@ const GAME_CONFIG = {
               spawnRipple(bp.x, bp.y, 60, [234, 118, 92]);
             }
           }
-        } else if (r.reason === 'tangled') {
-          const left = state.tangleOf(i);
-          flashHint(`被毛线缠住啦！先往箱子里再收 ${left} 件物品就能解开~`);
-          fxs.push({ kind: 'wiggle', type: spec.type, category: spec.category, size, from, to: from, t: 0, dur: 0.22, binIndex: -1, binCompleted: false, spinDir: 1, trailT: 0 });
-        } else if (r.reason === 'slot-full') {
-          flashHint('「' + (ITEM_NAME[spec.type] || '这件') + '」没对应箱子，且暂存槽已满');
-          fxs.push({ kind: 'wiggle', type: spec.type, category: spec.category, size, from, to: from, t: 0, dur: 0.22, binIndex: -1, binCompleted: false, spinDir: 1, trailT: 0 });
+        } else {
+          playSfx('tap');
+          spawnRipple(from.x, from.y, 44, [234, 128, 108]);
+          burstParticles(from, 3, 'dust');
+          if (r.reason === 'blocked') {
+            flashHint('被压住了，先收走闪红圈的上方物品');
+            fxs.push({ kind: 'wiggle', type: spec.type, category: spec.category, size, from, to: from, t: 0, dur: 0.22, binIndex: -1, binCompleted: false, spinDir: 1, trailT: 0 });
+            const blockers = state.blockers[i] || [];
+            for (const bi of blockers) {
+              if (state.itemStatus[bi] === 'board') {
+                const bp = roomToDesign(state.items[bi].x, state.items[bi].y);
+                spawnRipple(bp.x, bp.y, 60, [234, 118, 92]);
+              }
+            }
+          } else if (r.reason === 'tangled') {
+            const left = state.tangleOf(i);
+            flashHint(`被毛线缠住啦！先往箱子里再收 ${left} 件物品就能解开~`);
+            fxs.push({ kind: 'wiggle', type: spec.type, category: spec.category, size, from, to: from, t: 0, dur: 0.22, binIndex: -1, binCompleted: false, spinDir: 1, trailT: 0 });
+          } else if (r.reason === 'slot-full') {
+            flashHint('「' + (ITEM_NAME[spec.type] || '这件') + '」没对应箱子，且暂存槽已满');
+            fxs.push({ kind: 'wiggle', type: spec.type, category: spec.category, size, from, to: from, t: 0, dur: 0.22, binIndex: -1, binCompleted: false, spinDir: 1, trailT: 0 });
+          }
         }
         if (cat) cat.nudge('curious');
         return;
@@ -4926,6 +5005,7 @@ const GAME_CONFIG = {
       else playSfx(r.kind === 'bin' ? 'drop' : 'pick', pitch);
 
       detectBinSwaps();
+      checkSlotSpaceWarning();
       const to = r.kind === 'bin' ? binScreenPos(r.target) : slotScreenPos(r.target);
       fxs.push({
         kind: 'fly', type: spec.type, category: spec.category, size, from, to,
@@ -5012,6 +5092,7 @@ const GAME_CONFIG = {
       else playSfx('drop', pitch);
 
       detectBinSwaps();
+      checkSlotSpaceWarning();
       const to = binScreenPos(r.target);
       fxs.push({
         kind: 'fly', type: spec.type, category: spec.category, size, from, to,
@@ -5048,14 +5129,18 @@ const GAME_CONFIG = {
       if (restored < 0) return;
       streak = 0; lastBinEntries = state.bins.positions.slice();
       playSfx('pick');
+      assistPulse.undo = 0.34;
+      spawnRipple(-206, ASSIST_Y, 58, [78, 146, 204]);
+      spawnFloat(-206, ASSIST_Y + 34, `已撤回! 剩${state.undosLeft}次`, [54, 108, 156]);
+      checkSlotSpaceWarning();
       const spec = state.items[restored];
       if (spec && state.itemStatus[restored] === 'board') {
         const p = roomToDesign(spec.x, spec.y);
-        spawnRipple(p.x, p.y, 52, COLOR.brown);
+        spawnRipple(p.x, p.y, 52, [78, 146, 204]);
         fxs.push({ kind: 'pop', type: spec.type, category: spec.category, size: itemW(spec) * ROOM_SCALE * ITEM_DRAW_SCALE, from: p, to: p, t: 0, dur: 0.18, binIndex: -1, binCompleted: false, spinDir: 1, trailT: 0 });
-        spawnFloat(p.x, p.y + 42, '已撤回', COLOR.brown);
+        spawnFloat(p.x, p.y + 42, '已撤回', [54, 108, 156]);
       }
-      flashHint('已撤回上一步（剩余 ' + state.undosLeft + ' 次）');
+      flashHint('已撤回上一步，物品已放回原位（剩余 ' + state.undosLeft + ' 次）');
     }
 
     function onTapSmartHint() {
@@ -5065,12 +5150,15 @@ const GAME_CONFIG = {
       if (!m) { flashHint('暂时没有推荐操作'); return; }
       hintsLeft -= 1; hintMove = m; hintBeaconTimer = 3.2;
       playSfx('drop');
+      assistPulse.hint = 0.34;
+      spawnRipple(0, ASSIST_Y, 58, [236, 158, 42]);
+      spawnFloat(0, ASSIST_Y + 34, `金圈指路! 剩${hintsLeft}次`, [172, 102, 22]);
       if (m.type === 'slot') {
         const idx = state.slots.slots[m.index];
-        flashHint('提示：把暂存槽里的「' + (ITEM_NAME[state.items[idx].type] || '暂存物品') + '」收进箱子！', 2.8);
+        flashHint('提示：把暂存槽里的「' + (ITEM_NAME[state.items[idx].type] || '暂存物品') + '」收进箱子！（剩 ' + hintsLeft + ' 次）', 2.8);
       } else {
         const spec = state.items[m.index];
-        flashHint('提示：先点金圈里的「' + (ITEM_NAME[spec.type] || '物品') + '」' + (state.bins.canAccept(spec.category) ? '直接入箱！' : '腾出下层空间！'), 2.8);
+        flashHint('提示：先点金圈里的「' + (ITEM_NAME[spec.type] || '物品') + '」' + (state.bins.canAccept(spec.category) ? '直接入箱！' : '腾出下层空间！') + '（剩 ' + hintsLeft + ' 次）', 2.8);
       }
     }
 
@@ -5080,6 +5168,9 @@ const GAME_CONFIG = {
       const moves = shuffleBoardSafely(state);
       if (!moves.length) { playSfx('tap'); flashHint('当前布局已经很合适啦'); return; }
       playSfx('combo');
+      assistPulse.shuffle = 0.34;
+      spawnRipple(206, ASSIST_Y, 60, [96, 176, 106]);
+      spawnFloat(206, ASSIST_Y + 34, `安全洗牌! 剩${state.shufflesLeft}次`, [56, 128, 68]);
       spawnRipple(0, 10, 190, [130, 186, 134]);
       burstParticles({ x: 0, y: 10 }, 12, 'sparkle');
       catfightFlying = [];
@@ -5095,7 +5186,7 @@ const GAME_CONFIG = {
       }
       catfightFlyTimer = 0.31;
       spawnFloat(0, 32, '微风整理！', [96, 162, 102]);
-      flashHint('已重新整理地毯，把需要的物品翻到上层啦！');
+      flashHint('已重新整理地毯，把需要的物品翻到上层啦！（剩 ' + state.shufflesLeft + ' 次）');
     }
 
     function onWatchAdDemo() {
@@ -5187,6 +5278,7 @@ const GAME_CONFIG = {
               }
             }
             if (sk.lockedBinPos >= 0) {
+              binNapTimers[sk.lockedBinPos] = NAP_WAKE_SECONDS;
               const bp = binScreenPos(sk.lockedBinPos);
               spawnRipple(bp.x, bp.y, 88, [234, 118, 92]);
               burstParticles(bp, 9, 'confetti');
@@ -5509,6 +5601,40 @@ const GAME_CONFIG = {
       addHit(dx, dy, w, h, onClick);
     }
 
+    function drawAssistPillBtn(icon, title, count, dx, dy, w, h, onClick, theme, pulseT = 0) {
+      const active = count > 0;
+      const themes = {
+        undo:    { fill: '#eaf5fe', cushion: '#cde3f5', border: 'rgba(104,162,210,0.68)', text: [46, 100, 148], badge: '#4e92cc' },
+        hint:    { fill: '#fff6da', cushion: '#f4df9e', border: 'rgba(232,168,54,0.72)',  text: [168, 98, 18],  badge: '#ec9e2a' },
+        shuffle: { fill: '#eaf8ec', cushion: '#c8e8cd', border: 'rgba(108,180,118,0.68)', text: [52, 122, 64],  badge: '#60b06a' },
+      };
+      const th = active
+        ? (themes[theme] || themes.undo)
+        : { fill: '#f2ede6', cushion: '#e2d9cd', border: 'rgba(188,176,164,0.52)', text: [158, 146, 134], badge: '#bcb2a6' };
+      const scale = pulseT > 0 ? 1 + 0.08 * Math.sin((pulseT / 0.34) * Math.PI) : 1;
+      const cp = toCanvas(dx, dy);
+      ctx.save();
+      ctx.translate(cp.x, cp.y); ctx.scale(scale, scale); ctx.translate(-cp.x, -cp.y);
+      // 轻立体底托，让底部工具栏与上方暂存槽形成清晰层次感
+      ctx.save();
+      ctx.shadowColor = active ? 'rgba(98, 66, 40, 0.14)' : 'rgba(98, 66, 40, 0.06)';
+      ctx.shadowBlur = 10; ctx.shadowOffsetY = 4;
+      roundRectPath(cp.x - w / 2, cp.y - h / 2 + 3, w, h, h / 2);
+      ctx.fillStyle = th.cushion; ctx.fill();
+      ctx.restore();
+      roundRectPath(cp.x - w / 2, cp.y - h / 2, w, h, h / 2);
+      ctx.fillStyle = th.fill; ctx.fill();
+      ctx.strokeStyle = th.border; ctx.lineWidth = active ? 1.8 : 1.4; ctx.stroke();
+
+      drawText(`${icon} ${title}`, dx - 15, dy, 17, th.text, '800');
+      const bx = cp.x + w / 2 - 23;
+      ctx.beginPath(); ctx.arc(bx, cp.y, 13, 0, Math.PI * 2);
+      ctx.fillStyle = th.badge; ctx.fill();
+      drawText(String(count), dx + w / 2 - 23, dy, 14, '#fffdf9', '800');
+      ctx.restore();
+      addHit(dx, dy, w, h, onClick);
+    }
+
     function drawPrimaryPill(text, dx, dy, w, h, onClick, variant = 'honey', scale = 1, fontSize = 28) {
       const cp = toCanvas(dx, dy), r = h / 2;
       const themes = {
@@ -5583,7 +5709,7 @@ const GAME_CONFIG = {
       }
     }
 
-    function drawItem(dx, dy, w, h, spec, blocked, locked, readyHighlight, withShadow, matchable, angleRad = 0, mysteryHidden = false, tangleCount = 0, boxTrap = false) {
+    function drawItem(dx, dy, w, h, spec, blocked, locked, readyHighlight, withShadow, matchable, angleRad = 0, mysteryHidden = false, tangleCount = 0, boxTrap = false, mysteryPeeked = false) {
       const p = toCanvas(dx, dy);
       const artSz = Math.round(Math.min(w, h) * (blocked ? 0.92 : 1.0));
 
@@ -5612,21 +5738,34 @@ const GAME_CONFIG = {
         drawContactShadow(dx + 2, dy - artSz * 0.36 - depthShift, artSz * 0.35, artSz * 0.12, blocked ? 0.11 : 0.21);
       }
 
-      // 神秘盲盒纸箱（暖牛皮封口箱 + 纸胶带 + 贴纸 ?）
+      // 神秘盲盒纸箱（暖牛皮封口箱 + 纸胶带 + 贴纸 ?；摇盒探测后胶带与角标透出类别线索）
       if (mysteryHidden) {
         const bsz = Math.round(artSz * 0.8);
+        const catSt = styleOf(spec.category);
         ctx.save();
         ctx.translate(p.x, p.y);
         const g = ctx.createLinearGradient(0, -bsz / 2, 0, bsz / 2);
         g.addColorStop(0, '#e3be8d'); g.addColorStop(1, '#c79a64');
         roundRectPath(-bsz / 2, -bsz / 2, bsz, bsz, 16);
         ctx.fillStyle = g; ctx.fill();
-        ctx.strokeStyle = 'rgba(122, 82, 52, 0.72)'; ctx.lineWidth = 2; ctx.stroke();
-        // 封箱米白胶带
-        ctx.fillStyle = 'rgba(252, 240, 214, 0.82)';
+        ctx.strokeStyle = mysteryPeeked ? rgba(catSt.color, 0.96) : 'rgba(122, 82, 52, 0.72)';
+        ctx.lineWidth = mysteryPeeked ? 3 : 2; ctx.stroke();
+        // 封箱胶带：摇盒探测后显露对应箱子颜色
+        ctx.fillStyle = mysteryPeeked ? rgba(catSt.color, 0.82) : 'rgba(252, 240, 214, 0.82)';
         ctx.fillRect(-bsz / 2 + 4, -8, bsz - 8, 16);
         ctx.restore();
         drawStickerText('?', dx, dy + 1, 34, [96, 62, 42], '#fff7e6', 6);
+        if (mysteryPeeked) {
+          // 放左上角（上层物品多偏右下遮挡，左上角永远清晰可见！）
+          const cx = p.x - bsz * 0.34, cy = p.y - bsz * 0.34;
+          ctx.save();
+          ctx.shadowColor = 'rgba(92, 58, 36, 0.28)'; ctx.shadowBlur = 6;
+          ctx.beginPath(); ctx.arc(cx, cy, 14, 0, Math.PI * 2);
+          ctx.fillStyle = rgba(catSt.color, 0.98); ctx.fill();
+          ctx.lineWidth = 2.2; ctx.strokeStyle = '#fffdf8'; ctx.stroke();
+          ctx.restore();
+          drawText(catSt.name.slice(0, 1), dx - bsz * 0.34, dy + bsz * 0.34, 14, '#ffffff', '800');
+        }
         return;
       }
 
@@ -6330,7 +6469,9 @@ const GAME_CONFIG = {
             ctx.restore();
 
             if (lockLeft > 0) {
-              // 懒猫趴在箱子上呼呼大睡！
+              if (!binNapTimers[p] || binNapTimers[p] <= 0) binNapTimers[p] = NAP_WAKE_SECONDS;
+              const sec = Math.max(1, Math.ceil(binNapTimers[p]));
+              // 懒猫趴在箱子上呼呼大睡！明确显示「打盹 Zzz」与「收别类 N 件 · XXs」双路径唤醒
               const napIm = imgs.cat.silver_walk || imgs.cat.tux_idle || imgs.cat.idle;
               const b = Math.sin(uiClock * 2.2 + p) * 0.038;
               if (napIm) {
@@ -6340,20 +6481,15 @@ const GAME_CONFIG = {
                 ctx.drawImage(napIm, -44, -44, 88, 88);
                 ctx.restore();
               }
-              // 飘浮 Zzz
-              const zOff = (uiClock * 18 + p * 7) % 24;
-              ctx.save();
-              ctx.globalAlpha = Math.sin((zOff / 24) * Math.PI) * 0.85;
-              ctx.fillStyle = '#9c7d65'; ctx.font = '800 15px "PingFang SC",sans-serif';
-              ctx.fillText('Zzz', cp.x + 28, cp.y - 46 - zOff);
-              ctx.restore();
+              drawRoundRect(pos.x + 48, pos.y + 52, 74, 22, 11, 'rgba(255,248,232,0.95)', 'rgba(234,128,108,0.65)', 1.5);
+              drawText('打盹 Zzz', pos.x + 48, pos.y + 52, 12, [212, 92, 72], '800');
 
-              drawSoftCard(pos.x, pos.y - BIN_H / 2 + 14, 142, 28, 14, 'rgba(253,234,228,0.96)', 'rgba(234,128,108,0.68)', 8, 2);
-              drawText(`再收 ${lockLeft} 件醒来`, pos.x, pos.y - BIN_H / 2 + 14, 15, [212, 92, 72], '800');
+              drawSoftCard(pos.x, pos.y - BIN_H / 2 + 14, 168, 28, 14, 'rgba(255,242,232,0.98)', 'rgba(234,128,108,0.75)', 8, 2);
+              drawText(`收别类${lockLeft}件 · ${sec}s`, pos.x, pos.y - BIN_H / 2 + 14, 14, [212, 92, 72], '800');
               addHit(pos.x, pos.y, BIN_W - 12, BIN_H, () => {
                 playSfx('pet');
                 binSquashT[p] = 0.22;
-                flashHint(`懒猫趴在「${styleOf(spec.category).name}」上呼呼大睡呢！先往别的箱子收 ${lockLeft} 件吵醒它~`, 2.6);
+                flashHint(`懒猫占着「${styleOf(spec.category).name}」打盹！① 往其它箱收 ${lockLeft} 件立刻吵醒 ② 等 ${Math.max(1, Math.ceil(binNapTimers[p]))} 秒自然睡醒 ③ 5连收/汤圆大招一键唤醒`, 3.8);
               });
             } else {
               drawSoftCard(pos.x, pos.y - BIN_H / 2 + 14, 114, 28, 14, 'rgba(255,253,248,0.95)', 'rgba(212,178,140,0.42)', 8, 2);
@@ -6397,9 +6533,9 @@ const GAME_CONFIG = {
       for (const i of order) {
         const spec = state.items[i], w = itemW(spec) * ROOM_SCALE * ITEM_DRAW_SCALE, h = itemH(spec) * ROOM_SCALE * ITEM_DRAW_SCALE;
         const p = roomToDesign(spec.x, spec.y), blocked = state.isBlocked(i);
-        const tangle = state.tangleOf(i), mysteryHidden = state.isMysteryHidden(i), boxTrap = state.isBoxTrapped(i);
+        const tangle = state.tangleOf(i), mysteryHidden = state.isMysteryHidden(i), mysteryPeeked = state.isMysteryPeeked(i), boxTrap = state.isBoxTrapped(i);
         const matchable = !blocked && !boxTrap && tangle <= 0 && !locked && state.bins.canAccept(spec.category);
-        drawItem(p.x, p.y, w, h, spec, blocked, locked, false, true, matchable, 0, mysteryHidden, tangle, boxTrap);
+        drawItem(p.x, p.y, w, h, spec, blocked, locked, false, true, matchable, 0, mysteryHidden, tangle, boxTrap, mysteryPeeked);
         addHit(p.x, p.y, w, h, () => onTapItem(i));
       }
 
@@ -6487,26 +6623,31 @@ const GAME_CONFIG = {
         }
       }
 
-      // 暂存槽（含猫爪封槽视觉）
-      const L = slotLayout(), labelY = SLOT_Y + L.size / 2 + 25, used = state.slots.used, danger = used >= L.cap - 1;
-      const lblCol = used >= L.cap ? [214, 86, 70] : danger ? [212, 126, 48] : COLOR.brown;
+      // 暂存槽（含提前黄色空间预警 + 猫爪封槽视觉）
+      const L = slotLayout(), labelY = SLOT_Y + L.size / 2 + 25, used = state.slots.used;
+      const isFull = used >= L.cap, isAlmostFull = used === L.cap - 1;
+      const lblCol = isFull ? [214, 86, 70] : isAlmostFull ? [206, 128, 18] : COLOR.brown;
       const pawSuffix = state.binsToUnlockSlot > 0 ? ` · 猫爪封槽(满${state.binsToUnlockSlot}箱开)` : '';
-      const warnSuffix = used >= L.cap ? '（已满）' : used === L.cap - 1 ? '（仅剩1格!）' : '';
-      drawText(`暂存槽  ${used} / ${L.cap}${warnSuffix}${pawSuffix}`, 0, labelY, 18, lblCol, '700');
+      const warnSuffix = isFull ? '（已满!）' : isAlmostFull ? ' · ⚠ 仅剩最后1格!' : '';
+      drawText(`暂存槽  ${used} / ${L.cap}${warnSuffix}${pawSuffix}`, 0, labelY, 18, lblCol, '800');
 
       for (let s = 0; s < L.cap; s++) {
         const pos = slotScreenPos(s), idx = state.slots.slots[s];
-        const warnPulse = danger && idx < 0 ? 0.55 + 0.35 * Math.sin(uiClock * 7) : 0;
+        const isLastWarnPocket = isAlmostFull && idx < 0;
+        const warnPulse = isLastWarnPocket ? 0.65 + 0.35 * Math.sin(uiClock * 7.5) : 0;
         drawRoundRect(
           pos.x,
           pos.y,
           L.size,
           L.size,
           22,
-          idx < 0 ? (danger ? 'rgba(253,234,226,0.92)' : '#f1e4cf') : '#f8efe0',
-          danger && idx < 0 ? `rgba(234,112,86,${warnPulse})` : 'rgba(212,178,140,0.42)',
-          danger && idx < 0 ? 2.4 : 1.5,
+          idx < 0 ? (isLastWarnPocket ? 'rgba(255,246,198,0.96)' : '#f1e4cf') : '#f8efe0',
+          isLastWarnPocket ? `rgba(236,168,36,${warnPulse})` : isFull && idx < 0 ? 'rgba(234,112,86,0.65)' : 'rgba(212,178,140,0.42)',
+          isLastWarnPocket ? 3.2 : 1.5,
         );
+        if (isLastWarnPocket) {
+          drawText('最后1格', pos.x, pos.y, 15, [196, 120, 14], '800');
+        }
         if (idx >= 0) {
           const spec = state.items[idx], canPlace = state.bins.canAccept(spec.category);
           const bounceY = canPlace && !locked ? Math.abs(Math.sin(uiClock * 4.4 + s)) * 6 : 0;
@@ -6535,20 +6676,18 @@ const GAME_CONFIG = {
         });
       }
 
-      // 底部三件套策略工具栏
+      // 底部三件套策略工具栏（分色功能层次 + 圆形剩余次数角标 + 点击回执）
       if (state.status === 'playing' && !locked) {
         const showAd = previewShowAd && state.canGrantTemporarySlots();
-        const uTxt = `撤回 (${state.undosLeft})`, hTxt = `提示 (${hintsLeft})`, sTxt = `整理 (${state.shufflesLeft})`;
-        const uBg = state.undosLeft > 0 ? '#fffdf8' : '#efe7db', hBg = hintsLeft > 0 ? '#fffdf8' : '#efe7db', sBg = state.shufflesLeft > 0 ? '#fffdf8' : '#efe7db';
         if (showAd) {
-          drawPillBtn(uTxt, -242, ASSIST_Y, 148, 42, onTapUndo, uBg, state.undosLeft > 0 ? COLOR.text : '#b5a89c', 'rgba(212,178,140,0.45)', 17);
-          drawPillBtn(hTxt, -82, ASSIST_Y, 148, 42, onTapSmartHint, hBg, hintsLeft > 0 ? COLOR.text : '#b5a89c', 'rgba(212,178,140,0.45)', 17);
-          drawPillBtn(sTxt, 78, ASSIST_Y, 148, 42, onTapShuffle, sBg, state.shufflesLeft > 0 ? COLOR.text : '#b5a89c', 'rgba(212,178,140,0.45)', 17);
+          drawAssistPillBtn('↩', '撤回', state.undosLeft, -242, ASSIST_Y, 148, 42, onTapUndo, 'undo', assistPulse.undo);
+          drawAssistPillBtn('✦', '提示', hintsLeft, -82, ASSIST_Y, 148, 42, onTapSmartHint, 'hint', assistPulse.hint);
+          drawAssistPillBtn('⇄', '整理', state.shufflesLeft, 78, ASSIST_Y, 148, 42, onTapShuffle, 'shuffle', assistPulse.shuffle);
           drawPillBtn('广告+1格', 238, ASSIST_Y, 148, 42, onWatchAdDemo, '#fef0d6', [196, 110, 36], 'rgba(238,154,72,0.55)', 17);
         } else {
-          drawPillBtn(uTxt, -206, ASSIST_Y, 182, 42, onTapUndo, uBg, state.undosLeft > 0 ? COLOR.text : '#b5a89c', 'rgba(212,178,140,0.45)', 18);
-          drawPillBtn(hTxt, 0, ASSIST_Y, 182, 42, onTapSmartHint, hBg, hintsLeft > 0 ? COLOR.text : '#b5a89c', 'rgba(212,178,140,0.45)', 18);
-          drawPillBtn(sTxt, 206, ASSIST_Y, 182, 42, onTapShuffle, sBg, state.shufflesLeft > 0 ? COLOR.text : '#b5a89c', 'rgba(212,178,140,0.45)', 18);
+          drawAssistPillBtn('↩', '撤回', state.undosLeft, -206, ASSIST_Y, 182, 44, onTapUndo, 'undo', assistPulse.undo);
+          drawAssistPillBtn('✦', '提示', hintsLeft, 0, ASSIST_Y, 182, 44, onTapSmartHint, 'hint', assistPulse.hint);
+          drawAssistPillBtn('⇄', '整理', state.shufflesLeft, 206, ASSIST_Y, 182, 44, onTapShuffle, 'shuffle', assistPulse.shuffle);
         }
       }
 
@@ -6939,6 +7078,7 @@ const GAME_CONFIG = {
         }
         for (const k of Object.keys(binPopT)) binPopT[k] = Math.max(0, binPopT[k] - dt);
         for (const k of Object.keys(binSquashT)) binSquashT[k] = Math.max(0, binSquashT[k] - dt);
+        for (const k of Object.keys(assistPulse)) assistPulse[k] = Math.max(0, assistPulse[k] - dt);
         for (let k = fxs.length - 1; k >= 0; k--) {
           const f = fxs[k]; f.t += dt;
           if (f.kind === 'fly') {
@@ -6984,6 +7124,28 @@ const GAME_CONFIG = {
           if (floatTexts[k].t >= floatTexts[k].dur) floatTexts.splice(k, 1);
         }
         if (screen === 'play') {
+          if (!showSettings && state && state.status === 'playing') {
+            const q = state.bins;
+            for (let p = 0; p < q.visible; p++) {
+              const lockLeft = q.lockCount(p);
+              if (lockLeft > 0) {
+                if (!binNapTimers[p] || binNapTimers[p] <= 0) binNapTimers[p] = NAP_WAKE_SECONDS;
+                binNapTimers[p] = Math.max(0, binNapTimers[p] - dt);
+                if (binNapTimers[p] <= 0) {
+                  const wr = state.wakeLockedBinStep(p);
+                  const bp = binScreenPos(p);
+                  binPopT[p] = 0.34;
+                  spawnRipple(bp.x, bp.y, 82, wr.woke ? [130, 186, 134] : [238, 154, 72]);
+                  burstParticles(bp, wr.woke ? 9 : 6, wr.woke ? 'heart' : 'sparkle');
+                  spawnFloat(bp.x, bp.y + 46, wr.woke ? '懒猫睡醒离开啦!' : `懒猫翻身! 剩${wr.remainingLock}件`, wr.woke ? [86, 156, 94] : [214, 132, 34]);
+                  playSfx('pet', 1.08);
+                  binNapTimers[p] = wr.remainingLock > 0 ? NAP_WAKE_SECONDS : 0;
+                }
+              } else {
+                binNapTimers[p] = 0;
+              }
+            }
+          }
           if (isSpeedRushMode && !showSettings && state && state.status === 'playing' && speedTimeLeft > 0) {
             speedTimeLeft = Math.max(0, speedTimeLeft - dt);
             speedElapsed += dt;

@@ -111,6 +111,8 @@ export class GameState {
   itemTangle: number[];
   /** 神秘盲盒物品是否已被拆开揭晓 */
   itemRevealed: boolean[];
+  /** 神秘盲盒是否已被玩家点击“摇盒探测”得知所属类别 */
+  itemPeeked: boolean[];
   /** 煤球纸箱陷阱状态(true = 被扣在纸箱下,点一下拍开纸箱再拿取) */
   itemBoxTrap: boolean[];
   /**
@@ -149,6 +151,7 @@ export class GameState {
     this.itemTangle = this.items.map((it) => (it.tangle && it.tangle > 0 ? Math.floor(it.tangle) : 0));
     this.blockers = shared ? shared.blockers : computeBlockers(this.items);
     this.itemRevealed = this.items.map((it, idx) => !it.mystery || this.blockers[idx].length === 0);
+    this.itemPeeked = this.items.map(() => false);
     this.itemBoxTrap = this.items.map((it) => it.boxTrap === true);
     this.bins = new BinQueue(level.bins, level.visibleBins);
     const lockSlotBins = level.lockedSlotBins && level.lockedSlotBins > 0 && level.slotCapacity >= 2
@@ -207,6 +210,37 @@ export class GameState {
   /** 物品是否处于神秘盲盒未揭晓状态 */
   isMysteryHidden(i: number): boolean {
     return !this.itemRevealed[i] && this.isBlocked(i);
+  }
+
+  /** 神秘盲盒是否已被玩家“摇盒探测”知晓类别 */
+  isMysteryPeeked(i: number): boolean {
+    return this.isMysteryHidden(i) && this.itemPeeked[i] === true;
+  }
+
+  /**
+   * 摇一摇问号盲盒：零消耗探测盲盒内物品的大类（不占暂存槽、不扣步数），
+   * 让玩家能凭局部线索做策略判断，告别纯盲猜！
+   */
+  peekMysteryItem(i: number): { ok: boolean; category?: string; alreadyPeeked?: boolean } {
+    if (this.status !== 'playing') return { ok: false };
+    if (this.itemStatus[i] !== 'board' || !this.isMysteryHidden(i)) return { ok: false };
+    const already = this.itemPeeked[i] === true;
+    this.itemPeeked[i] = true;
+    return { ok: true, category: this.items[i].category, alreadyPeeked: already };
+  }
+
+  /**
+   * 懒猫占箱自然打盹倒计时推进：自然醒来减 1 层锁（到 0 即完全离开），
+   * 与「往其它箱子收物品加速吵醒」组成双渠道唤醒机制。
+   */
+  wakeLockedBinStep(binPos: number): { woke: boolean; remainingLock: number } {
+    if (this.status !== 'playing') return { woke: false, remainingLock: 0 };
+    const e = this.bins.positions[binPos];
+    if (e === undefined || e < 0 || this.bins.locks[e] <= 0) return { woke: false, remainingLock: 0 };
+    this.bins.locks[e] -= 1;
+    const left = this.bins.locks[e];
+    this.updateStatus();
+    return { woke: left === 0, remainingLock: left };
   }
 
   /** 物品是否正被煤球扣在纸箱陷阱里 */

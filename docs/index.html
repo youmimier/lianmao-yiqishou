@@ -5441,6 +5441,21 @@ const GAME_CONFIG = {
       const startY = p.y - ((lines.length - 1) * lh) / 2;
       lines.forEach((line, idx) => ctx.fillText(line, p.x, startY + idx * lh));
     }
+    /** 单行自适应微缩文字（超宽自动平滑缩字号，绝不换行或冲撞相邻文字/按钮！） */
+    function drawFitText(text, dx, dy, maxW, size, color, weight = '600', align = 'center') {
+      const p = toCanvas(dx, dy);
+      const raw = String(text);
+      let fs = size;
+      ctx.font = `${weight} ${fs}px "PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif`;
+      const measured = ctx.measureText(raw).width;
+      if (measured > maxW && measured > 0) {
+        fs = Math.max(10, Math.floor((size * maxW / measured) * 10) / 10);
+        ctx.font = `${weight} ${fs}px "PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif`;
+      }
+      ctx.fillStyle = Array.isArray(color) ? rgba(color) : color;
+      ctx.textAlign = align; ctx.textBaseline = 'middle';
+      ctx.fillText(raw, p.x, p.y, maxW);
+    }
     /** 自动按像素宽度换行（绝不冲出卡片或屏幕！） */
     function wrapTextLines(text, maxW, size, weight = '600', maxLines = 2) {
       ctx.font = `${weight} ${size}px "PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif`;
@@ -6043,12 +6058,12 @@ const GAME_CONFIG = {
       drawBg('select');
       const topSafeY = Math.min(596, visH / 2 - (visH > 1380 ? 78 : 54));
       drawPillBtn('← 首页', -286, topSafeY, 110, 42, () => { playSfx('tap'); showHome(); });
-      drawText('猫舍与成就', -14, topSafeY, 34, COLOR.text, '800');
+      drawFitText('猫舍与成就', -14, topSafeY, 250, 34, COLOR.text, '800', 'center');
 
       drawSoftCard(222, topSafeY, 150, 40, 20, 'rgba(255,247,228,0.96)', 'rgba(238,154,72,0.52)', 10, 3);
       const fp = toCanvas(170, topSafeY);
       drawFishIcon(fp.x, fp.y, 11);
-      drawText(String(save.fish), 234, topSafeY, 19, [196, 110, 36], '800');
+      drawFitText(String(save.fish), 234, topSafeY, 96, 19, [196, 110, 36], '800', 'center');
 
       // 三页签
       const stats = getAchievementStats();
@@ -6071,15 +6086,15 @@ const GAME_CONFIG = {
         );
       });
 
-      if (galleryTab === 'cats') renderCatHouseTab();
-      else if (galleryTab === 'achievements') renderAchievementsTab(stats);
-      else renderDecorTab();
+      if (galleryTab === 'cats') renderCatHouseTab(tabY);
+      else if (galleryTab === 'achievements') renderAchievementsTab(stats, tabY);
+      else renderDecorTab(tabY);
     }
 
-    function renderCatHouseTab() {
+    function renderCatHouseTab(tabY) {
       const poses = ['idle', 'walk', 'mischief', 'runaway'];
       const poseNames = ['发呆', '奔跑', '捣蛋', '溜走'];
-      const cardW = 642, cardH = 224, gapY = 18, startY = 362;
+      const cardW = 642, cardH = 216, gapY = 14, startY = tabY - 142;
 
       CAT_PROFILES.forEach((p, i) => {
         const unlocked = isCatUnlocked(p, save.unlockedLevel);
@@ -6090,8 +6105,8 @@ const GAME_CONFIG = {
 
         drawSoftCard(0, cy, cardW, cardH, 28, unlocked ? '#fffdf8' : '#f2ece2', unlocked ? rgba(p.accent, 0.42) : 'rgba(196,184,170,0.4)', 18, 6);
 
-        const hp = toCanvas(-222, cy + 12);
-        ctx.beginPath(); ctx.arc(hp.x, hp.y, 62, 0, Math.PI * 2);
+        const hp = toCanvas(-222, cy + 14);
+        ctx.beginPath(); ctx.arc(hp.x, hp.y, 58, 0, Math.PI * 2);
         ctx.fillStyle = unlocked ? rgba(p.accent, 0.14) : 'rgba(180,170,158,0.18)'; ctx.fill();
 
         const rawIm = imgs.cat[p.id + '_' + poseKey] || imgs.cat[p.id + '_idle'] || imgs.cat.idle;
@@ -6102,18 +6117,18 @@ const GAME_CONFIG = {
           const jump = pt > 0 ? Math.sin(Math.PI * (1 - pt / 0.42)) * 12 : 0;
           const sc = pt > 0 ? 1 + 0.18 * Math.sin(Math.PI * (1 - pt / 0.42)) : 1;
           ctx.save(); ctx.translate(hp.x, hp.y - jump); ctx.scale(sc * (1 + b), sc * (1 - b));
-          ctx.drawImage(im, -58, -58, 116, 116);
+          ctx.drawImage(im, -54, -54, 108, 108);
           ctx.restore();
         }
 
         if (unlocked) {
-          addHit(-222, cy + 12, 124, 124, () => { playSfx('tap'); diaryCatId = p.id; });
-          drawPillBtn('姿势:' + poseNames[poseIdx], -252, cy - 74, 86, 32, () => {
+          addHit(-222, cy + 14, 120, 120, () => { playSfx('tap'); diaryCatId = p.id; });
+          drawPillBtn('姿势:' + poseNames[poseIdx], -252, cy - 72, 86, 32, () => {
             playSfx('tap');
             catPoseIdx[p.id] = (poseIdx + 1) % poses.length;
             catCardPop[p.id] = 0.42;
           }, '#fbf3e4', COLOR.brown, 'rgba(212,178,140,0.5)', 13);
-          drawPillBtn('日记', -172, cy - 74, 58, 32, () => {
+          drawPillBtn('日记', -172, cy - 72, 58, 32, () => {
             playSfx('tap');
             diaryCatId = p.id;
           }, '#fff4da', [196, 110, 36], 'rgba(238,154,72,0.55)', 14);
@@ -6121,19 +6136,19 @@ const GAME_CONFIG = {
           const bondXp = save.catBond[p.id] || 0;
           const skillCost = partnerSkillCost(bondXp);
           const isPartner = (save.activePartnerCat || 'cow') === p.id;
-          drawText(`${p.name} · Lv.${bond.level} ${bond.title}`, -134, cy + 78, 21, COLOR.text, '800', 'left');
-          drawText(bond.isMax ? '满级羁绊' : `${bond.xp}/${bond.nextXp}`, 296, cy + 78, 14, COLOR.wood, '700', 'right');
+          // 标题与亲密数值各自限宽，且大招/捣乱改用单行自适应 drawFitText，在任意系统字体下零换行重叠！
+          drawFitText(`${p.name} · Lv.${bond.level} ${bond.title}`, -134, cy + 74, 316, 21, COLOR.text, '800', 'left');
+          drawFitText(bond.isMax ? '满级羁绊' : `${bond.xp}/${bond.nextXp}`, 296, cy + 74, 102, 14, COLOR.wood, '700', 'right');
 
           // 亲密度进度条
           drawRoundRect(82, cy + 48, 424, 10, 5, '#f2e5d0', null);
           const bw = Math.max(12, 424 * bond.progress);
           drawRoundRect(82 - 212 + bw / 2, cy + 48, bw, 10, 5, '#ea806c', null);
 
-          // 自动像素宽度换行，彻底杜绝大招/捣乱技文字冲出卡片右边界！
-          drawWrappedText(`⚡大招「${p.partnerSkill.name}」(${skillCost}能)：${p.partnerSkill.desc}`, -134, cy + 20, 424, 14, [196, 108, 34], '700', 'left', 18, 2);
-          drawWrappedText(`🐾捣乱「${p.enemySkill.name}」：${p.enemySkill.desc}`, -134, cy - 22, 424, 14, COLOR.brown, '500', 'left', 18, 2);
+          drawFitText(`⚡大招「${p.partnerSkill.name}」(${skillCost}能)：${p.partnerSkill.desc}`, -134, cy + 20, 428, 14.5, [196, 108, 34], '700', 'left');
+          drawFitText(`🐾捣乱「${p.enemySkill.name}」：${p.enemySkill.desc}`, -134, cy - 16, 428, 14.5, COLOR.brown, '500', 'left');
 
-          drawPillBtn(`撸一撸 +${PET_BOND_XP}`, -74, cy - 72, 126, 38, () => {
+          drawPillBtn(`撸一撸 +${PET_BOND_XP}`, -74, cy - 72, 126, 36, () => {
             save.catsPetted += 1;
             save.catBond[p.id] = (save.catBond[p.id] || 0) + PET_BOND_XP;
             flushSave();
@@ -6143,7 +6158,7 @@ const GAME_CONFIG = {
             spawnFloat(-120, cy + 62, pickCatLine(p.id, 'pet', save.catsPetted), [232, 114, 122]);
           }, '#fdf0ec', [214, 96, 86], 'rgba(234,128,108,0.45)', 15);
 
-          drawPillBtn(`喂鱼干 -${FEED_FISH_COST}`, 68, cy - 72, 134, 38, () => {
+          drawPillBtn(`喂鱼干 -${FEED_FISH_COST}`, 68, cy - 72, 134, 36, () => {
             if (save.fish < FEED_FISH_COST) {
               playSfx('tap');
               flashHint('小鱼干不够啦！通关、赶猫、每日挑战或领成就都能赢小鱼干~');
@@ -6161,7 +6176,7 @@ const GAME_CONFIG = {
             flashHint(`${p.name} 吃得超开心！亲密度 +${FEED_BOND_XP}`);
           }, '#fef0d6', [196, 110, 36], 'rgba(238,154,72,0.55)', 15);
 
-          drawPillBtn(isPartner ? '✓ 出战中' : '设为出战', 216, cy - 72, 136, 38, () => {
+          drawPillBtn(isPartner ? '✓ 出战中' : '设为出战', 216, cy - 72, 136, 36, () => {
             save.activePartnerCat = p.id;
             flushSave();
             catCardPop[p.id] = 0.42;
@@ -6170,17 +6185,17 @@ const GAME_CONFIG = {
             flashHint(`已派「${p.name}」出战！局内充能满释放【${p.partnerSkill.name}】`);
           }, isPartner ? '#e5f5e5' : '#ee9a48', isPartner ? [64, 146, 72] : '#ffffff', isPartner ? 'rgba(116,184,120,0.65)' : '#d68130', 15);
         } else {
-          drawText('神秘小猫', -130, cy + 28, 24, '#8c8074', '800', 'left');
-          drawText(`通关至第 ${p.unlockLevel} 关即可解锁猫舍档案与日记`, -130, cy - 22, 18, '#a69a8e', '600', 'left');
+          drawFitText('神秘小猫', -130, cy + 24, 410, 24, '#8c8074', '800', 'left');
+          drawFitText(`通关至第 ${p.unlockLevel} 关即可解锁猫舍档案与日记`, -130, cy - 22, 416, 17, '#a69a8e', '600', 'left');
         }
       });
     }
 
-    function renderAchievementsTab(stats) {
+    function renderAchievementsTab(stats, tabY) {
       const totalPages = Math.max(1, Math.ceil(ACHIEVEMENTS.length / ACHIEVE_PER_PAGE));
       achievePage = clamp(achievePage, 0, totalPages - 1);
       const slice = ACHIEVEMENTS.slice(achievePage * ACHIEVE_PER_PAGE, achievePage * ACHIEVE_PER_PAGE + ACHIEVE_PER_PAGE);
-      const cardW = 638, cardH = 192, gapY = 20, startY = 368;
+      const cardW = 638, cardH = 182, gapY = 16, startY = tabY - 124;
 
       slice.forEach((a, i) => {
         const cy = startY - i * (cardH + gapY);
@@ -6197,15 +6212,16 @@ const GAME_CONFIG = {
           ctx.drawImage(im, ip.x - 38, ip.y - 38, 76, 76);
         }
 
-        drawText(a.title, -172, cy + 46, 23, COLOR.text, '800', 'left');
-        drawText(a.desc, -172, cy + 6, 17, COLOR.brown, '500', 'left');
+        // 标题/描述严格限宽 296px [-172, +124]，进度条 [-172, +44]，数字 [+56, +140]，绝不撞上右侧领奖按钮 [+151, +297]
+        drawFitText(a.title, -172, cy + 44, 296, 23, COLOR.text, '800', 'left');
+        drawFitText(a.desc, -172, cy + 4, 296, 17, COLOR.brown, '500', 'left');
 
-        drawRoundRect(-46, cy - 42, 248, 12, 6, '#f0e2cc', null);
+        drawRoundRect(-64, cy - 42, 216, 12, 6, '#f0e2cc', null);
         if (cur > 0) {
-          const fw = Math.max(12, 248 * (cur / a.target));
-          drawRoundRect(-46 - 124 + fw / 2, cy - 42, fw, 12, 6, done ? '#82ba86' : '#ee9a48', null);
+          const fw = Math.max(12, 216 * (cur / a.target));
+          drawRoundRect(-64 - 108 + fw / 2, cy - 42, fw, 12, 6, done ? '#82ba86' : '#ee9a48', null);
         }
-        drawText(`${cur}/${a.target}`, 94, cy - 42, 16, COLOR.brown, '700', 'left');
+        drawFitText(`${cur}/${a.target}`, 56, cy - 42, 84, 16, COLOR.brown, '700', 'left');
 
         if (claimed) {
           drawRoundRect(230, cy, 112, 38, 19, '#e8f5e9', null);
@@ -6222,19 +6238,20 @@ const GAME_CONFIG = {
             }
           }, 'honey', 1, 18);
         } else {
-          drawText(`奖 ${a.rewardFish} 鱼干`, 230, cy, 17, COLOR.wood, '700');
+          drawFitText(`奖 ${a.rewardFish} 鱼干`, 230, cy, 126, 17, COLOR.wood, '700', 'center');
         }
       });
 
-      const pageY = -496;
+      const lastBottom = startY - (Math.max(1, slice.length) - 1) * (cardH + gapY) - cardH / 2;
+      const pageY = Math.max(-590, lastBottom - 44);
       if (achievePage > 0) drawPillBtn('← 上一页', -168, pageY, 134, 42, () => { playSfx('tap'); achievePage -= 1; });
       drawText(`第 ${achievePage + 1} / ${totalPages} 页`, 0, pageY, 19, COLOR.brown, '700');
       if (achievePage + 1 < totalPages) drawPillBtn('下一页 →', 168, pageY, 134, 42, () => { playSfx('tap'); achievePage += 1; });
     }
 
-    function renderDecorTab() {
-      drawText('用小鱼干兑换后，小物会直接摆进你的首页阳光客厅里！', 0, 456, 18, COLOR.brown, '600');
-      const cardW = 638, cardH = 194, gapY = 20, startY = 328;
+    function renderDecorTab(tabY) {
+      drawFitText('用小鱼干兑换后，小物会直接摆进你的首页阳光客厅里！', 0, tabY - 46, 620, 17, COLOR.brown, '600', 'center');
+      const cardW = 638, cardH = 182, gapY = 16, startY = tabY - 166;
 
       ROOM_DECORS.forEach((dec, i) => {
         const cy = startY - i * (cardH + gapY);
@@ -6247,9 +6264,8 @@ const GAME_CONFIG = {
           ctx.drawImage(im, ip.x - 42, ip.y - 42, 84, 84);
         }
 
-        drawText(dec.name, -166, cy + 32, 23, COLOR.text, '800', 'left');
-        const l1 = dec.desc.slice(0, 17), l2 = dec.desc.slice(17);
-        drawText(l1 + (l2 ? '\n' + l2 : ''), -166, cy - 22, 16, COLOR.brown, '500', 'left', 23);
+        drawFitText(dec.name, -166, cy + 30, 296, 23, COLOR.text, '800', 'left');
+        drawWrappedText(dec.desc, -166, cy - 20, 296, 16, COLOR.brown, '500', 'left', 22, 2);
 
         if (owned) {
           drawRoundRect(224, cy, 132, 40, 20, '#e8f5e9', null);

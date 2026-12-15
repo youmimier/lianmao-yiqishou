@@ -424,9 +424,9 @@ export class CatSystem {
         this.fight();
         continue;
       }
-      // 开打动作放完 → 散开
+      // 开打动作放完 → 散开；若本关允许打多场(如噩梦模式2场)，重新排下一场
       this.catfightPhase = 'none';
-      this.catfightDueAt = Number.POSITIVE_INFINITY;
+      this.catfightDueAt = this.catfightPending ? this.pickCatfightDue() : Number.POSITIVE_INFINITY;
       this.emit({ type: 'CATFIGHT_END', cats: this.cats.slice(), cancelled: false, time: this.elapsed });
       return left;
     }
@@ -483,7 +483,7 @@ export class CatSystem {
     if (this.catfight.fightSeconds <= 0) {
       this.catfightPhase = 'none';
       this.catfightTimer = 0;
-      this.catfightDueAt = Number.POSITIVE_INFINITY;
+      this.catfightDueAt = this.catfightPending ? this.pickCatfightDue() : Number.POSITIVE_INFINITY;
       this.emit({ type: 'CATFIGHT_END', cats: this.cats.slice(), cancelled: false, time: this.elapsed });
       return;
     }

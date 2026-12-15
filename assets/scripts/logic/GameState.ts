@@ -509,7 +509,7 @@ export class GameState {
     };
     if (this.status !== 'playing') return res;
 
-    const autoCollectOne = (): boolean => {
+    const autoCollectOne = (allowBuried = false): boolean => {
       // 优先清暂存槽里可入箱的物品
       for (let s = 0; s < this.slots.slots.length; s++) {
         const idx = this.slots.slots[s];
@@ -528,32 +528,37 @@ export class GameState {
         res.autoCollected.push({ itemIndex: idx, from: 'slot', slotIndex: s, binPos, binCompleted: put.completed });
         return true;
       }
-      // 其次吸走场上可点击且可入箱的物品
-      for (let i = 0; i < this.items.length; i++) {
-        if (!this.isTappable(i)) continue;
-        const binPos = this.bins.findPosition(this.items[i].category);
-        if (binPos < 0) continue;
-        this.itemBoxTrap[i] = false;
-        const put = this.bins.put(binPos);
-        this.itemStatus[i] = 'stored';
-        for (const u of this.loosenTangles()) if (res.untangled.indexOf(u) < 0) res.untangled.push(u);
-        for (const b of put.unlockedBins) if (res.unlockedBins.indexOf(b) < 0) res.unlockedBins.push(b);
-        if (put.completed && this.binsToUnlockSlot > 0) {
-          this.binsToUnlockSlot -= 1;
-          if (this.binsToUnlockSlot === 0) this.slots.addSlot();
+      // 其次吸走场上可点击且可入箱的物品（优先非纸箱陷阱）
+      for (let pass = 0; pass < (allowBuried ? 2 : 1); pass++) {
+        for (let i = 0; i < this.items.length; i++) {
+          if (this.itemStatus[i] !== 'board') continue;
+          if (pass === 0 && (!this.isTappable(i) || this.itemBoxTrap[i])) continue;
+          const binPos = this.bins.findPosition(this.items[i].category);
+          if (binPos < 0) continue;
+          this.itemBoxTrap[i] = false;
+          this.itemTangle[i] = 0;
+          this.itemRevealed[i] = true;
+          const put = this.bins.put(binPos);
+          this.itemStatus[i] = 'stored';
+          for (const u of this.loosenTangles()) if (res.untangled.indexOf(u) < 0) res.untangled.push(u);
+          for (const b of put.unlockedBins) if (res.unlockedBins.indexOf(b) < 0) res.unlockedBins.push(b);
+          if (put.completed && this.binsToUnlockSlot > 0) {
+            this.binsToUnlockSlot -= 1;
+            if (this.binsToUnlockSlot === 0) this.slots.addSlot();
+          }
+          this.syncRevealed();
+          res.autoCollected.push({ itemIndex: i, from: 'board', binPos, binCompleted: put.completed });
+          return true;
         }
-        this.syncRevealed();
-        res.autoCollected.push({ itemIndex: i, from: 'board', binPos, binCompleted: put.completed });
-        return true;
       }
       return false;
     };
 
     if (catId === 'cow') {
       res.skillName = '旋风双收';
-      autoCollectOne();
-      autoCollectOne();
-      res.ok = true;
+      const got1 = autoCollectOne(true);
+      const got2 = autoCollectOne(true);
+      res.ok = got1 || got2;
     } else if (catId === 'tux') {
       res.skillName = '透视拆箱';
       for (let i = 0; i < this.items.length; i++) {
@@ -567,8 +572,8 @@ export class GameState {
           res.revealed.push(i);
         }
       }
-      autoCollectOne();
-      res.ok = true;
+      const got = autoCollectOne(true);
+      res.ok = res.unboxed.length > 0 || res.revealed.length > 0 || got;
     } else if (catId === 'grey') {
       res.skillName = '快刀剪毛线';
       for (let i = 0; i < this.items.length; i++) {
@@ -593,6 +598,10 @@ export class GameState {
       res.ok = true;
     }
 
+    if (res.ok && res.autoCollected.length > 0) {
+      // 大招已直接吸走物品，清空此前撤回栈防止玩家撤回抹除大招结果却无法退还充能
+      this.undoStack = [];
+    }
     this.updateStatus();
     res.status = this.status;
     return res;
@@ -625,7 +634,7 @@ export class GameState {
       }
       if (pullIdx < 0) {
         for (let j = 0; j < this.items.length; j++) {
-          if (j !== i && this.isTappable(j) && this.items[j].category === spec.category) {
+          if (j !== i && this.isTappable(j) && !this.itemBoxTrap[j] && this.items[j].category === spec.category) {
             pullIdx = j;
             pullFrom = 'board';
             break;

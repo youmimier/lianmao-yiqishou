@@ -1021,7 +1021,7 @@ class GameState {
     };
     if (this.status !== 'playing') return res;
 
-    const autoCollectOne = ()          => {
+    const autoCollectOne = (allowBuried = false)          => {
       // 优先清暂存槽里可入箱的物品
       for (let s = 0; s < this.slots.slots.length; s++) {
         const idx = this.slots.slots[s];
@@ -1040,32 +1040,37 @@ class GameState {
         res.autoCollected.push({ itemIndex: idx, from: 'slot', slotIndex: s, binPos, binCompleted: put.completed });
         return true;
       }
-      // 其次吸走场上可点击且可入箱的物品
-      for (let i = 0; i < this.items.length; i++) {
-        if (!this.isTappable(i)) continue;
-        const binPos = this.bins.findPosition(this.items[i].category);
-        if (binPos < 0) continue;
-        this.itemBoxTrap[i] = false;
-        const put = this.bins.put(binPos);
-        this.itemStatus[i] = 'stored';
-        for (const u of this.loosenTangles()) if (res.untangled.indexOf(u) < 0) res.untangled.push(u);
-        for (const b of put.unlockedBins) if (res.unlockedBins.indexOf(b) < 0) res.unlockedBins.push(b);
-        if (put.completed && this.binsToUnlockSlot > 0) {
-          this.binsToUnlockSlot -= 1;
-          if (this.binsToUnlockSlot === 0) this.slots.addSlot();
+      // 其次吸走场上可点击且可入箱的物品（优先非纸箱陷阱）
+      for (let pass = 0; pass < (allowBuried ? 2 : 1); pass++) {
+        for (let i = 0; i < this.items.length; i++) {
+          if (this.itemStatus[i] !== 'board') continue;
+          if (pass === 0 && (!this.isTappable(i) || this.itemBoxTrap[i])) continue;
+          const binPos = this.bins.findPosition(this.items[i].category);
+          if (binPos < 0) continue;
+          this.itemBoxTrap[i] = false;
+          this.itemTangle[i] = 0;
+          this.itemRevealed[i] = true;
+          const put = this.bins.put(binPos);
+          this.itemStatus[i] = 'stored';
+          for (const u of this.loosenTangles()) if (res.untangled.indexOf(u) < 0) res.untangled.push(u);
+          for (const b of put.unlockedBins) if (res.unlockedBins.indexOf(b) < 0) res.unlockedBins.push(b);
+          if (put.completed && this.binsToUnlockSlot > 0) {
+            this.binsToUnlockSlot -= 1;
+            if (this.binsToUnlockSlot === 0) this.slots.addSlot();
+          }
+          this.syncRevealed();
+          res.autoCollected.push({ itemIndex: i, from: 'board', binPos, binCompleted: put.completed });
+          return true;
         }
-        this.syncRevealed();
-        res.autoCollected.push({ itemIndex: i, from: 'board', binPos, binCompleted: put.completed });
-        return true;
       }
       return false;
     };
 
     if (catId === 'cow') {
       res.skillName = '旋风双收';
-      autoCollectOne();
-      autoCollectOne();
-      res.ok = true;
+      const got1 = autoCollectOne(true);
+      const got2 = autoCollectOne(true);
+      res.ok = got1 || got2;
     } else if (catId === 'tux') {
       res.skillName = '透视拆箱';
       for (let i = 0; i < this.items.length; i++) {
@@ -1079,8 +1084,8 @@ class GameState {
           res.revealed.push(i);
         }
       }
-      autoCollectOne();
-      res.ok = true;
+      const got = autoCollectOne(true);
+      res.ok = res.unboxed.length > 0 || res.revealed.length > 0 || got;
     } else if (catId === 'grey') {
       res.skillName = '快刀剪毛线';
       for (let i = 0; i < this.items.length; i++) {
@@ -1105,6 +1110,10 @@ class GameState {
       res.ok = true;
     }
 
+    if (res.ok && res.autoCollected.length > 0) {
+      // 大招已直接吸走物品，清空此前撤回栈防止玩家撤回抹除大招结果却无法退还充能
+      this.undoStack = [];
+    }
     this.updateStatus();
     res.status = this.status;
     return res;
@@ -1137,7 +1146,7 @@ class GameState {
       }
       if (pullIdx < 0) {
         for (let j = 0; j < this.items.length; j++) {
-          if (j !== i && this.isTappable(j) && this.items[j].category === spec.category) {
+          if (j !== i && this.isTappable(j) && !this.itemBoxTrap[j] && this.items[j].category === spec.category) {
             pullIdx = j;
             pullFrom = 'board';
             break;
@@ -3845,9 +3854,9 @@ class CatSystem {
         this.fight();
         continue;
       }
-      // 开打动作放完 → 散开
+      // 开打动作放完 → 散开；若本关允许打多场(如噩梦模式2场)，重新排下一场
       this.catfightPhase = 'none';
-      this.catfightDueAt = Number.POSITIVE_INFINITY;
+      this.catfightDueAt = this.catfightPending ? this.pickCatfightDue() : Number.POSITIVE_INFINITY;
       this.emit({ type: 'CATFIGHT_END', cats: this.cats.slice(), cancelled: false, time: this.elapsed });
       return left;
     }
@@ -3904,7 +3913,7 @@ class CatSystem {
     if (this.catfight.fightSeconds <= 0) {
       this.catfightPhase = 'none';
       this.catfightTimer = 0;
-      this.catfightDueAt = Number.POSITIVE_INFINITY;
+      this.catfightDueAt = this.catfightPending ? this.pickCatfightDue() : Number.POSITIVE_INFINITY;
       this.emit({ type: 'CATFIGHT_END', cats: this.cats.slice(), cancelled: false, time: this.elapsed });
       return;
     }
@@ -4153,7 +4162,7 @@ function styleOf(category        )                                              
  */
 const GAME_CONFIG = {
   /** 游戏名称（须与微信小游戏后台、备案完全一致） */
-  gameName: '连猫一起收',
+  gameName: '快把猫收进箱子',
 
   /** 当前显示版本号（设置页展示） */
   version: '1.0.0',
@@ -4676,9 +4685,11 @@ const GAME_CONFIG = {
         const ids = cat.cats && cat.cats.length ? cat.cats : ['cow'];
         for (let i = 0; i < ids.length; i++) {
           const home = catHomeAt(i, ids.length);
+          const initDir = i % 2 === 0 ? 1 : -1;
           catViews.push({
-            id: ids[i], pos: { ...home }, home, from: { ...home }, bob: i * 1.7,
-            dirX: i % 2 === 0 ? 1 : -1, lastX: home.x, lastY: home.y, pawTimer: 0,
+            id: ids[i], pos: { ...home }, renderPos: { ...home }, renderHop: 0, renderFacing: initDir, renderLean: 0,
+            home, from: { ...home }, bob: i * 1.7,
+            dirX: initDir, lastX: home.x, lastY: home.y, pawTimer: 0,
             speech: '', speechT: 0,
           });
         }
@@ -4741,11 +4752,16 @@ const GAME_CONFIG = {
         flashHint(`再往箱子收 ${cost - partnerEnergy} 件物品即可释放「${prof.partnerSkill.name}」（去猫舍可切换出战猫）`, 2.8);
         return;
       }
-      partnerEnergy = 0;
       hintMove = null;
       const res = state.castPartnerSkill(pid);
+      if (!res.ok) {
+        playSfx('tap');
+        flashHint('当前没有匹配箱子的物品可吸取，大招能量已为你保留！', 2.6);
+        return;
+      }
+      partnerEnergy = 0;
       playSfx('win', 1.08);
-      spawnRipple(-250, -302, 140, [238, 154, 72]);
+      spawnRipple(-246, -308, 140, [238, 154, 72]);
       burstParticles({ x: 0, y: 120 }, 16, 'confetti');
       burstParticles({ x: 0, y: 120 }, 8, 'star');
       comboBanner = { text: `${prof.name}大招·${res.skillName}!!`, t: 0, dur: 1.25 };
@@ -4777,8 +4793,8 @@ const GAME_CONFIG = {
         binPopT[bp] = 0.34;
         burstParticles(binScreenPos(bp), 8, 'heart');
       }
-      if (res.bonusUndoGranted > 0) {
-        spawnFloat(0, SLOT_Y + 72, `撤回次数 +${res.bonusUndoGranted}!`, [84, 168, 96]);
+      if (res.extraUndo) {
+        spawnFloat(0, SLOT_Y + 72, '撤回次数 +1!', [84, 168, 96]);
       }
       if (res.freezeCatSeconds > 0) {
         catFreezeTimer = Math.max(catFreezeTimer, res.freezeCatSeconds);
@@ -5232,13 +5248,30 @@ const GAME_CONFIG = {
           px = v.from.x + (v.home.x - v.from.x) * k; py = v.from.y + (v.home.y - v.from.y) * k;
           if (fightT >= 0.45) fightPhase = 'none';
         } else if (isActive) {
-          if (cat.state === 'WALK') { px = v.from.x + (target.x - v.from.x) * cat.progress; py = v.from.y + (target.y - v.from.y) * cat.progress; }
-          else if (cat.state === 'RUN_AWAY') { px = v.from.x + (v.home.x - v.from.x) * cat.progress; py = v.from.y + (v.home.y - v.from.y) * cat.progress; }
-          else if (cat.state !== 'IDLE') { px = target.x; py = target.y; }
+          if (cat.state === 'WALK') {
+            const p = smoothStep(cat.progress);
+            px = v.from.x + (target.x - v.from.x) * p; py = v.from.y + (target.y - v.from.y) * p;
+          } else if (cat.state === 'RUN_AWAY') {
+            const p = smoothStep(cat.progress);
+            px = v.from.x + (v.home.x - v.from.x) * p; py = v.from.y + (v.home.y - v.from.y) * p;
+          } else if (cat.state !== 'IDLE') { px = target.x; py = target.y; }
         }
-        const dx = px - v.lastX, dy = py - v.lastY;
+        // 帧率无关指数阻尼平滑：位置、跳起高度、转身朝向与前倾全部无缝过渡
+        const posEase = 1 - Math.exp(-16 * dt);
+        v.renderPos.x += (px - v.renderPos.x) * posEase;
+        v.renderPos.y += (py - v.renderPos.y) * posEase;
+        const dx = v.renderPos.x - v.lastX, dy = v.renderPos.y - v.lastY;
         const moved = Math.hypot(dx, dy);
-        if (Math.abs(dx) > 0.35) v.dirX = dx >= 0 ? 1 : -1;
+        if (Math.abs(dx) > 0.2) v.dirX = dx >= 0 ? 1 : -1;
+        const isMoving = fightPhase === 'warn' || fightPhase === 'return' || (isActive && (cat.state === 'WALK' || cat.state === 'RUN_AWAY'));
+        const targetHop = isMoving ? Math.abs(Math.sin(catClock * 11.5 + v.bob)) * 11 : 0;
+        v.renderHop += (targetHop - v.renderHop) * (1 - Math.exp(-20 * dt));
+        const targetLean = isMoving ? clamp(dx * 0.035, -0.16, 0.16) + Math.sin(catClock * 11.5 + v.bob) * 0.07 : 0;
+        v.renderLean += (targetLean - v.renderLean) * (1 - Math.exp(-14 * dt));
+        const poseNow = fightPhase === 'fight' ? 'mischief' : fightPhase === 'return' ? 'runaway' : isActive ? (cat.state === 'WALK' ? 'walk' : (cat.state === 'PREPARE_MISCHIEF' || cat.state === 'MISCHIEF') ? 'mischief' : cat.state === 'RUN_AWAY' ? 'runaway' : 'idle') : 'idle';
+        const targetFacing = (poseNow === 'walk' || poseNow === 'mischief' || poseNow === 'runaway') ? v.dirX : 1;
+        v.renderFacing += (targetFacing - v.renderFacing) * (1 - Math.exp(-18 * dt));
+        if (Math.abs(v.renderFacing) < 0.08) v.renderFacing = targetFacing >= 0 ? 0.08 : -0.08;
         if (moved > 1.2) {
           v.pawTimer += dt;
           if (v.pawTimer >= 0.16) {
@@ -5246,8 +5279,8 @@ const GAME_CONFIG = {
             spawnPawPrint(v.lastX, v.lastY - 22, Math.atan2(-dy, dx));
           }
         }
-        v.lastX = px; v.lastY = py;
-        v.pos.x = px; v.pos.y = py;
+        v.lastX = v.renderPos.x; v.lastY = v.renderPos.y;
+        v.pos.x = v.renderPos.x; v.pos.y = v.renderPos.y;
       }
     }
 
@@ -5303,6 +5336,30 @@ const GAME_CONFIG = {
       const lines = String(text).split('\n');
       const startY = p.y - ((lines.length - 1) * lh) / 2;
       lines.forEach((line, idx) => ctx.fillText(line, p.x, startY + idx * lh));
+    }
+    /** 自动按像素宽度换行（绝不冲出卡片或屏幕！） */
+    function wrapTextLines(text, maxW, size, weight = '600', maxLines = 2) {
+      ctx.font = `${weight} ${size}px "PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif`;
+      const raw = String(text);
+      const lines = [];
+      let cur = '';
+      for (const ch of raw) {
+        if (ch === '\n') { lines.push(cur); cur = ''; continue; }
+        if (ctx.measureText(cur + ch).width > maxW && cur.length > 0) {
+          lines.push(cur);
+          cur = ch;
+          if (lines.length >= maxLines) break;
+        } else {
+          cur += ch;
+        }
+      }
+      if (cur && lines.length < maxLines) lines.push(cur);
+      return lines;
+    }
+    function drawWrappedText(text, dx, dy, maxW, size, color, weight = '600', align = 'left', lh = size + 6, maxLines = 2) {
+      const lines = wrapTextLines(text, maxW, size, weight, maxLines);
+      drawText(lines.join('\n'), dx, dy, size, color, weight, align, lh);
+      return lines.length;
     }
     function drawStickerText(text, dx, dy, size, fill = COLOR.text, strokeColor = '#fffdf8', strokeWidth = 11) {
       const p = toCanvas(dx, dy);
@@ -5724,15 +5781,18 @@ const GAME_CONFIG = {
       rugCats.forEach((c) => {
         const hs = homePetState[c.id];
         const popT = hs.popT;
-        const breathe = Math.sin(uiClock * 2.5 + c.phase);
-        let sx = 1 + 0.032 * breathe, sy = 1 - 0.032 * breathe, dy = Math.sin(uiClock * 1.9 + c.phase) * 2.5, rot = 0;
+        const breathe = Math.sin(uiClock * 2.4 + c.phase);
+        let sx = 1 + 0.026 * breathe, sy = 1 - 0.026 * breathe;
+        // 锚定底部肉垫贴合地毯呼吸，彻底消除漂浮感
+        let dy = -(1 - sy) * c.sz * 0.28, rot = Math.sin(uiClock * 1.15 + c.phase) * 0.026;
         if (popT > 0) {
           const u = 1 - popT / 0.46;
-          const j = Math.sin(u * Math.PI * 2) * (1 - u);
-          sx = 1 + 0.24 * j;
-          sy = 1 - 0.16 * j + 0.16 * Math.sin(Math.PI * u);
-          dy += Math.sin(Math.PI * u) * 22;
-          rot = Math.sin(u * Math.PI * 3) * 0.08 * (1 - u);
+          const leap = Math.sin(Math.PI * smoothStep(u));
+          const j = Math.sin(u * Math.PI * 2.5) * (1 - u);
+          sx = 1 + 0.18 * j - 0.08 * leap;
+          sy = 1 - 0.14 * j + 0.16 * leap;
+          dy += leap * 22;
+          rot = j * 0.11;
         }
         const pose = popT > 0.08 ? c.funPose : 'idle';
         const im = imgs.cat[c.id + '_' + pose] || imgs.cat[c.id + '_idle'] || imgs.cat.idle;
@@ -5904,9 +5964,9 @@ const GAME_CONFIG = {
           const bw = Math.max(12, 424 * bond.progress);
           drawRoundRect(82 - 212 + bw / 2, cy + 48, bw, 10, 5, '#ea806c', null);
 
-          // 展示出战大招与捣乱绝招
-          drawText(`⚡大招「${p.partnerSkill.name}」(${skillCost}能)：${p.partnerSkill.desc}`, -134, cy + 16, 14, [196, 108, 34], '700', 'left');
-          drawText(`🐾捣乱「${p.enemySkill.name}」：${p.enemySkill.desc}`, -134, cy - 16, 14, COLOR.brown, '500', 'left');
+          // 自动像素宽度换行，彻底杜绝大招/捣乱技文字冲出卡片右边界！
+          drawWrappedText(`⚡大招「${p.partnerSkill.name}」(${skillCost}能)：${p.partnerSkill.desc}`, -134, cy + 20, 424, 14, [196, 108, 34], '700', 'left', 18, 2);
+          drawWrappedText(`🐾捣乱「${p.enemySkill.name}」：${p.enemySkill.desc}`, -134, cy - 22, 424, 14, COLOR.brown, '500', 'left', 18, 2);
 
           drawPillBtn(`撸一撸 +${PET_BOND_XP}`, -74, cy - 72, 126, 38, () => {
             save.catsPetted += 1;
@@ -6263,6 +6323,11 @@ const GAME_CONFIG = {
 
               drawSoftCard(pos.x, pos.y - BIN_H / 2 + 14, 142, 28, 14, 'rgba(253,234,228,0.96)', 'rgba(234,128,108,0.68)', 8, 2);
               drawText(`再收 ${lockLeft} 件醒来`, pos.x, pos.y - BIN_H / 2 + 14, 15, [212, 92, 72], '800');
+              addHit(pos.x, pos.y, BIN_W - 12, BIN_H, () => {
+                playSfx('pet');
+                binSquashT[p] = 0.22;
+                flashHint(`懒猫趴在「${styleOf(spec.category).name}」上呼呼大睡呢！先往别的箱子收 ${lockLeft} 件吵醒它~`, 2.6);
+              });
             } else {
               drawSoftCard(pos.x, pos.y - BIN_H / 2 + 14, 114, 28, 14, 'rgba(255,253,248,0.95)', 'rgba(212,178,140,0.42)', 8, 2);
               const ratio = spec.capacity > 0 ? clamp(q.fills[e] / spec.capacity, 0, 1) : 0;
@@ -6482,9 +6547,13 @@ const GAME_CONFIG = {
           const isActive = i === activeIdx, preparing = isActive && cat.state === 'PREPARE_MISCHIEF', alertOn = preparing || fightPhase === 'warn';
           const isMoving = fightPhase === 'warn' || fightPhase === 'return' || (isActive && (cat.state === 'WALK' || cat.state === 'RUN_AWAY'));
           const pose = fightPhase === 'fight' ? 'mischief' : fightPhase === 'return' ? 'runaway' : isActive ? (cat.state === 'WALK' ? 'walk' : (cat.state === 'PREPARE_MISCHIEF' || cat.state === 'MISCHIEF') ? 'mischief' : cat.state === 'RUN_AWAY' ? 'runaway' : 'idle') : 'idle';
-          const hop = isMoving ? Math.abs(Math.sin(catClock * 12 + v.bob)) * 11 : Math.sin(catClock * 2.2 + v.bob) * 3;
+          const hop = v.renderHop || 0;
           const yy = v.pos.y + hop;
           const cp = toCanvas(v.pos.x, yy);
+
+          // 动态接地椭圆投影（跳起时投影自然变小变淡，动作立体顺滑！）
+          const shScale = clamp(1 - hop * 0.028, 0.62, 1.0);
+          drawContactShadow(v.pos.x, v.pos.y - CAT_DRAW_SIZE * 0.34, 30 * shScale, 9 * shScale, 0.22 * shScale);
 
           if (alertOn) {
             const rad = CAT_DRAW_SIZE / 2 + 12 + Math.sin(catClock * 14 + v.bob) * 4;
@@ -6494,16 +6563,17 @@ const GAME_CONFIG = {
           }
 
           const im = imgs.cat[v.id + '_' + pose] || imgs.cat[pose];
-          const breathe = Math.sin(catClock * 2.8 + v.bob) * 0.032;
+          const breathe = Math.sin(catClock * 2.6 + v.bob) * 0.026;
+          const hopStretch = isMoving ? (hop / 11) * 0.09 - 0.03 : 0;
           const baseSc = (alertOn ? 1.12 : 1) * (cat.state === 'IDLE' && fightPhase === 'none' && i === nudgeCatIdx && nudgeKind === 'happy' ? 1 + 0.16 * Math.sin(Math.PI * nudgeT / 0.35) : 1);
-          const flipX = (pose === 'walk' || pose === 'mischief') ? v.dirX : 1;
-          const lean = isMoving ? Math.sin(catClock * 12 + v.bob) * 0.1 * v.dirX : 0;
+          const flipX = v.renderFacing || 1;
+          const lean = v.renderLean || 0;
           const jitter = fightPhase === 'fight' ? Math.sin(catClock * 36 + v.bob) * 0.16 : preparing ? Math.sin(catClock * 20 + v.bob) * 0.07 : 0;
 
           ctx.save();
           ctx.translate(cp.x, cp.y);
           ctx.rotate(lean + jitter);
-          ctx.scale(baseSc * (1 + breathe) * flipX, baseSc * (1 - breathe));
+          ctx.scale(baseSc * (1 + breathe) * (1 - hopStretch * 0.7) * flipX, baseSc * (1 - breathe) * (1 + hopStretch));
           if (im) ctx.drawImage(im, -CAT_DRAW_SIZE / 2, -CAT_DRAW_SIZE / 2, CAT_DRAW_SIZE, CAT_DRAW_SIZE);
           ctx.restore();
 
@@ -6736,9 +6806,11 @@ const GAME_CONFIG = {
 
     function renderHintBar() {
       if (!hintText) return;
-      const y = Math.max(-610, -visH / 2 + 34);
-      drawSoftCard(0, y, 640, 44, 22, 'rgba(91, 58, 41, 0.9)', 'rgba(255,253,248,0.22)', 14, 4);
-      drawText(hintText, 0, y, 17, '#fffdf8', '600');
+      const lines = wrapTextLines(hintText, 596, 17, '600', 2);
+      const bh = lines.length > 1 ? 64 : 44;
+      const y = Math.max(-604, -visH / 2 + bh / 2 + 12);
+      drawSoftCard(0, y, 644, bh, bh / 2, 'rgba(91, 58, 41, 0.92)', 'rgba(255,253,248,0.22)', 14, 4);
+      drawText(lines.join('\n'), 0, y, 17, '#fffdf8', '600', 'center', 24);
     }
 
     // ===== 主循环 =====
